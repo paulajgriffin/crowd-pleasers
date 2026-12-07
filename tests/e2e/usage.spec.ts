@@ -227,3 +227,199 @@ test('a refused change is in the log, and the page says what it always said', as
     { source: 'server', detail: { method: 'POST', route: '/cooks', code: 'conflict' } },
   ]);
 });
+
+test('the other controls each leave their event, with what the design lists and no words', async ({
+  page,
+  context,
+}, testInfo) => {
+  const desktop = testInfo.project.name === 'desktop';
+  const SOUP = 'Black bean soup with toasted cumin seed crema';
+  const link = 'https://smittenkitchen.com/2010/04/new-york-cheesecake/';
+  // A dish page asks the browser to keep the screen on: stand in for that.
+  await page.addInitScript(() => {
+    localStorage.setItem('crowd-pleasers.person', 'p-penny');
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: async () => ({ release: async () => {}, addEventListener: () => {} }),
+      },
+    });
+  });
+  /** Click something that opens another tab, and close the tab. */
+  const inNewTab = async (click: () => Promise<void>) => {
+    const popup = context.waitForEvent('page');
+    await click();
+    await (await popup).close();
+  };
+
+  // The dish form, opened from the share sheet: a link in its address.
+  await page.goto(`/dishes/new?link=${encodeURIComponent(link)}`);
+  await expect(page.getByRole('heading', { name: 'New dish', level: 1 })).toBeVisible();
+  const { today } = (await (await page.request.get('/api/bootstrap')).json()) as { today: string };
+
+  // Dishes: a search, ended by clearing the field.
+  await nav(page).getByRole('link', { name: 'Dishes' }).click();
+  const search = page.getByRole('searchbox', { name: 'Search dishes' });
+  await search.fill('GRILL');
+  await expect(page.getByRole('main').getByRole('article')).toHaveCount(1);
+  await search.fill('');
+
+  // The dish page: Keep screen on, the multiple, the recipe's link.
+  await page.getByRole('main').getByRole('link', { name: SOUP }).first().click();
+  await expect(page.getByRole('heading', { name: SOUP, level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: 'Keep screen on' }).click();
+  await page
+    .getByRole('group', { name: `${SOUP} amount` })
+    .getByRole('button', { name: 'More' })
+    .click();
+  await inNewTab(() =>
+    page
+      .getByRole('link', { name: /smittenkitchen\.com/ })
+      .first()
+      .click(),
+  );
+
+  // The Plan: a search for a day, and its first result put on that day.
+  await nav(page).getByRole('link', { name: 'Plan' }).click();
+  const tonight = page.locator(`[data-date="${today}"]`);
+  await tonight.getByRole('button', { name: /^Add a dish to / }).click();
+  if (desktop) {
+    const box = page.getByRole('complementary', { name: /^Adding to / });
+    await box.getByRole('searchbox').fill('lemon');
+    await expect(box.getByRole('listitem').filter({ hasText: 'Lemon pasta' })).toBeVisible();
+    await box.getByRole('searchbox').press('Enter');
+    await expect(tonight.getByRole('article').filter({ hasText: 'Lemon pasta' })).toBeVisible();
+    // A recipe box card: Add with the day picked, then another dragged onto a day.
+    await box.getByRole('button', { name: 'Add Miso salmon', exact: true }).click();
+    await expect(tonight.getByRole('article').filter({ hasText: 'Miso salmon' })).toBeVisible();
+    await box.getByRole('button', { name: 'Done' }).click();
+    const lentils = page
+      .getByRole('complementary', { name: /^Recipe box / })
+      .getByRole('listitem')
+      .filter({ hasText: 'Red lentil dal' });
+    await lentils.dragTo(tonight);
+    await expect(tonight.getByRole('article').filter({ hasText: 'Red lentil dal' })).toBeVisible();
+    // Cook: the browser lets through what it lets through.
+    const tabs: Page[] = [];
+    context.on('page', (tab) => tabs.push(tab));
+    await tonight.getByRole('button', { name: 'Cook', exact: true }).click();
+    await expect.poll(() => tabs.length).toBeGreaterThan(0);
+    for (const tab of tabs) await tab.close();
+  } else {
+    const dialog = page.getByRole('dialog', { name: /^Add a dish to / });
+    await dialog.getByRole('combobox').fill('lemon');
+    await expect(page.getByRole('option', { name: /Lemon pasta/ })).toBeVisible();
+    await dialog.getByRole('combobox').press('Enter');
+    await expect(tonight.getByRole('article').filter({ hasText: 'Lemon pasta' })).toBeVisible();
+    // "Add … as a new dish".
+    await dialog.getByRole('combobox').fill('Zarzuela');
+    await page.getByRole('option', { name: 'Add "Zarzuela" as a new dish' }).click();
+    await expect(tonight.getByRole('article').filter({ hasText: 'Zarzuela' })).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+
+  // Ideas: a Discover card opened on its site.
+  await nav(page).getByRole('link', { name: 'Ideas' }).click();
+  const discover = page.getByRole('region', { name: 'Discover' });
+  await inNewTab(() =>
+    discover
+      .getByRole('link', { name: /^Open / })
+      .first()
+      .click(),
+  );
+
+  // Groceries: days, a multiplier, an item added by hand, a tick, ticks cleared.
+  await nav(page).getByRole('link', { name: 'Groceries' }).click();
+  await expect(page.getByRole('heading', { name: /to buy$/ })).toBeVisible();
+  if (!desktop) await page.getByRole('button', { name: /^Shopping for/ }).click();
+  await page.getByRole('group', { name: 'Days' }).getByRole('button').nth(6).click();
+  await page
+    .getByRole('group', { name: `${SOUP} amount` })
+    .getByRole('button', { name: 'Less' })
+    .click();
+  await page.getByRole('textbox', { name: /Add an item/ }).fill('2 lb apples');
+  await page.getByRole('textbox', { name: /Add an item/ }).press('Enter');
+  await page.getByRole('checkbox', { name: /apples/ }).click();
+  await page.getByRole('button', { name: 'Clear ticks' }).click();
+
+  // Household: the two toggles.
+  await nav(page).getByRole('link', { name: 'Household' }).click();
+  await page.getByRole('button', { name: 'Show holidays' }).click();
+  await page.getByRole('button', { name: 'Show food days' }).click();
+  await nav(page).getByRole('link', { name: 'Plan' }).click();
+
+  const log = await logWith(page, 'setting_switched');
+  const device = log.events.filter((e) => e.source === 'device');
+  const named = (name: string) => device.filter((e) => e.name === name);
+  const details = (name: string) => named(name).map((e) => e.detail);
+
+  // The dish form knew it was opened with a link in its address.
+  expect(named('screen_opened')[0]).toMatchObject({
+    screen: '/dishes/new',
+    detail: { withLink: true },
+  });
+  expect(named('dishes_searched').filter((e) => e.screen === '/dishes')).toMatchObject([
+    { detail: { found: 1 } },
+  ]);
+  expect(named('screen_opened').find((e) => e.screen === '/dishes/:id')).toMatchObject({
+    dishId: 'd-soup',
+  });
+  expect(named('keep_screen_on_switched')).toMatchObject([
+    { dishId: 'd-soup', detail: { on: true } },
+  ]);
+  // The soup is at ×2 on the fixtures' list; here it has no cook, so it starts at ×1.
+  expect(named('dish_multiple_changed')).toMatchObject([
+    { dishId: 'd-soup', cookId: null, detail: { multiple: 1.5 } },
+  ]);
+  expect(named('recipe_link_opened')).toMatchObject([{ dishId: 'd-soup', screen: '/dishes/:id' }]);
+
+  // "lemon" finds one dish; on a phone, "Zarzuela" then finds none and is added as new.
+  expect(named('dishes_searched').filter((e) => e.screen === '/')).toMatchObject(
+    [1, ...(desktop ? [] : [0])].map((found) => ({ planDtLocal: today, detail: { found } })),
+  );
+  const puts = named('dish_put_on_day');
+  expect(puts.map((e) => (e.detail as { control: string }).control)).toEqual(
+    desktop ? ['search_result', 'box_add', 'box_drag'] : ['search_result', 'new_dish'],
+  );
+  // Each press is joined to the cook it added, and to no other.
+  const added = log.events.filter((e) => e.name === 'cook_added');
+  expect(added.map((e) => e.actionId)).toEqual(puts.map((e) => e.actionId));
+  expect(added.map((e) => e.dishId)).toEqual(puts.map((e) => e.dishId));
+  expect(new Set(puts.map((e) => e.actionId)).size).toBe(puts.length);
+  for (const e of puts) expect(e).toMatchObject({ screen: '/', planDtLocal: today });
+  if (desktop) {
+    expect(named('cook_pressed')).toHaveLength(1);
+    const cooked = named('cook_pressed')[0]!.detail as { recipes: number; opened: number };
+    expect(named('cook_pressed')[0]!.planDtLocal).toBe(today);
+    expect(cooked.recipes).toBeGreaterThanOrEqual(2);
+    expect(cooked.opened).toBeGreaterThanOrEqual(1);
+  } else {
+    expect(named('cook_pressed')).toHaveLength(0);
+  }
+
+  expect(named('discover_opened')).toHaveLength(1);
+  expect(named('discover_opened')[0]!.detail).toEqual({
+    itemId: expect.stringMatching(/^[\w-]+$/),
+  });
+
+  expect(named('groceries_days_changed')).toHaveLength(1);
+  expect(named('groceries_multiplier_changed')).toMatchObject([
+    { dishId: 'd-soup', detail: { multiplier: expect.any(Number) } },
+  ]);
+  expect(named('groceries_multiplier_changed')[0]!.cookId).not.toBeNull();
+  expect(details('groceries_item_added')).toEqual([{}]);
+  expect(named('groceries_line_ticked')).toMatchObject([{ detail: { on: true, ticked: 1 } }]);
+  expect(details('groceries_ticks_cleared')).toEqual([{}]);
+
+  expect(details('setting_switched')).toEqual([
+    { setting: 'holidays', on: false },
+    { setting: 'food_days', on: false },
+  ]);
+
+  // Never the words: what was searched for, typed or added by hand. ("lemon" is
+  // left out: the fixtures' ids are words, and Lemon pasta's is `d-lemon-pasta`.)
+  const text = JSON.stringify(log.events).toLowerCase();
+  for (const word of ['grill', 'zarzuela', 'apples', 'smittenkitchen.com/2010']) {
+    expect(text, word).not.toContain(word);
+  }
+});
