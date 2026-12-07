@@ -346,7 +346,34 @@ Done means Paula has cooked a dinner from it.
 
 ## 18. After the MVP plan: the usage log (2026-12-07)
 
-Paula added a usage log: the household's own record of what in the app is used, on which device and entered under whose name, kept on the home machine and shown nowhere in the app (design section 5, **Usage log**; decision log **Usage log**). **Not built yet.** This is the plan. It covers collecting the log. How the log is read is open (design section 13) and is not part of this build.
+Paula added a usage log: the household's own record of what in the app is used, on which device and entered under whose name, kept on the home machine and shown nowhere in the app (design section 5, **Usage log**; decision log **Usage log**). **Built 2026-12-07** by the orchestrator on `agent/usage-log`, in its own worktree (it touches the frozen contract, the schema, the server core and the app shell); not merged, not deployed. It covers collecting the log. How the log is read is open (design section 13) and was not built. No screen changes how it looks, and the kit is not touched. What was built, against the ten steps below:
+
+1. Contract: `src/shared/usage.ts`, exported through `types.ts`. `USAGE_EVENTS` names 42 events, 25 the server records and 17 the page reports, each with a strict shape for its detail. A screen is checked as a route's pattern: a part with a digit in it (an id, a date) is refused. The headers are `X-Usage-Person`, `X-Usage-Layout`, `X-Usage-Screen` and `X-Usage-Action`. The day note's kind became a shared rule, `noteKind` in `rules.ts`, which the Plan's icon (`features/plan/noteIcon.ts`) now reads.
+2. Schema: `device` and `usage_event` as design section 5 lists them, migration `0010_usage_log`. `usage_event.source` has a check (`server` or `device`). No existing table changed.
+3. Server core, `src/server/usage.ts`: the clock (microseconds, never the same twice; after a restart it starts after the latest event stored, so a clock set back cannot repeat a time), `c.var.usage.record`, refused changes from `errorResponse`, `APP_VERSION` in `config.ts`. `utcOffsetMinutes` is in `shared/dates.ts` beside `todayIn`. In `app.ts` the context is now set before the body size limit, so a change refused for its size is recorded too.
+4. The device cookie, `cp_device`, in `routes/bootstrap.ts`: `HttpOnly`, `SameSite=Lax`, 400 days, `Secure` over `https`, and sent only to `/api` (`Path=/api`), since nothing else needs it. A cookie whose row is gone (the data was reset or restored) keeps its id, so the browser stays the same device.
+5. `routes/usage.ts`, as planned. A batch that is not one (no build, more than 50 events) is refused as `invalid` and not recorded as a refused change.
+6. A `record` call after each change in the six route files. Where a request succeeds without changing anything there is no event: a rating saved with the same values, a move to the same day with no place given, removing a note or photo that is not there. A change that takes others with it records them too: the days a dish comes off when it is archived or deleted are each a cook removed, and putting an archived dish on a day is also a dish restored.
+7. Client plumbing as planned, with one addition: the queue is also sent **before the person, layout or screen changes**, so that each event goes out under the headers it happened under (the headers are per request, and a batch can otherwise span two screens). `startUsage` in `main.tsx` sets the layout before the first request, since the bootstrap request is made before `Layout.tsx` is drawn and the cookie depends on it.
+8. `track` calls on the screens, and nothing drawn changed (no CSS or kit file is in the diff). Decided while building:
+   - Ideas and Groceries know what they showed only once their data has loaded, so their "screen opened" waits for it (`useScreenDetail`), dated when the screen opened, and goes out without it after 5 seconds.
+   - A search is reported once the typing has paused for 1.5 seconds, or when it ends before that (the field cleared, a result picked, the screen left): `useSearchReport`.
+   - "A dish put on a day" names five controls: `box_add`, `box_drag`, `search_result`, `new_dish`, `ideas_card` (with its shelf). Schedule on the dish page is not one of the design's controls: its cook is recorded by the server with the screen `/dishes/:id` and no action id.
+   - Cook pressed carries how many recipes the day has as well as how many tabs opened, so blocked tabs show.
+   - Keep screen on is recorded when pressed, also when the browser then refuses it.
+   - The first "who are you?" on a device has no screen, since the picker is not a route.
+9. The build's version, as planned. Checked: a build with `APP_VERSION` set carries it in the page's code. Not checked: building the image, since this machine has no Docker.
+10. `CLAUDE.md`, and this section.
+
+Tests: `tests/rules/usage.test.ts` (141), `tests/server/usage.test.ts` (28), `tests/web/usage.test.ts` (12), `tests/server/migrations.test.ts` (the new tables; no existing table gains a column), and `tests/e2e/usage.spec.ts` (3 at each size, through `GET /api/__test/usage`): the three journeys; a refused change; and every other control pressed once. `pnpm check` and `pnpm e2e` pass. `E2E_API=fake pnpm e2e` fails the same four specs as on `main` (the core loop at both sizes, the Plan's two desktop drag specs); the usage spec is skipped there.
+
+Not covered by a test: a grocery line dragged to another section, and the app shown again after a minute out of sight. Both were read against the code only.
+
+Still to check by hand on the deployed app, as planned: one device for each browser across a day's visits, the cookie `HttpOnly` and `Secure`, and the count of devices not growing while nobody uses the app.
+
+For whoever builds on the log next: an event's detail is strict, so a new fact about an event (a suggested card, say) is a change to `src/shared/usage.ts` first.
+
+The plan as written before the build:
 
 To be built by the orchestrator on `agent/usage-log`, in its own worktree, because it touches the frozen contract, the schema, the server core and the app shell. No screen changes how it looks, and the kit is not touched.
 

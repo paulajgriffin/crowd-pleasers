@@ -47,6 +47,10 @@ seems wrong, stop and say so; change it first, then the code.
   rules for cooking from the dish page (design section 5, Cooking amounts): a recipe's
   lines at a multiple, built on the grocery reader. (It also finds the ingredients each
   step names, which no screen shows since the cooking view went: design 6.12.)
+- `src/shared/usage.ts` — the usage log's contract (design section 5, Usage log),
+  exported through `types.ts`: `USAGE_EVENTS` (every event, who records it, and a strict
+  shape of what its detail may hold: never typed text), the input of `POST /api/usage`,
+  and `USAGE_HEADERS`. A new event, or a new key in a detail, is added here first.
 - `src/shared/fixtures.ts` — the dev dataset (design section 10), relative to today.
 - `src/web/api` — the `Api` interface. Screens get it with `useApi()` and never call
   `fetch`. `VITE_API=http` (default) uses the real server; `VITE_API=fake` runs entirely
@@ -57,15 +61,23 @@ seems wrong, stop and say so; change it first, then the code.
   who you are), `useGoBack()`, `useWakeLock(wanted)` (keeps the screen on while wanted),
   `useKeepScreenOn()` (the dish page's switch, in `preferences.ts`), and `multipliers.ts`
   (each cook's multiplier on this device, shared by Groceries and the dish page).
+  `usage.ts` is the page's side of the usage log: `useUsage()` gives a screen
+  `track(name, about, detail, actionId?)` and `newActionId()`, for what happens on the
+  device that the server cannot see. Events wait in a queue and go out a few at a time;
+  nothing there throws, holds up a screen or shows an error. `Layout.tsx` reports each
+  screen opened (`useScreenDetail` adds what Ideas and Groceries showed), and
+  `useSearchReport` a search.
 - `src/web/features/<area>` — the screens.
 - `src/web/api/http/` — the http Api, one file per area, using `request`/`upload`
-  from `client.ts`.
+  from `client.ts`. Every request carries the usage log's headers (the picked person,
+  the layout, the screen, from `api/usage-context.ts`), and an action id when a call is
+  given one (`cooks.create(input, actionId)`), which joins a change to what was pressed.
 
 ### Server (`src/server`)
 
 - `app.ts` — the Hono app: `/api/*`, `/photos/*`, and the built client in production.
-  A middleware puts `db`, `photos`, `household`, `today`, `now()`, `newId()` and
-  `views()` on `c.var` for every API route (see `context.ts`).
+  A middleware puts `db`, `photos`, `household`, `today`, `now()`, `newId()`,
+  `views()` and `usage` on `c.var` for every API route (see `context.ts`).
 - `routes/<area>.ts` — `people.ts`, `dishes.ts`, `plan.ts`, `rating.ts`, `bootstrap.ts`.
   `fetch-guard.ts` is the only way the server fetches the internet (link previews,
   photos from recipe pages); `link-preview.ts` reads a page's title and image.
@@ -78,6 +90,13 @@ seems wrong, stop and say so; change it first, then the code.
   built app (`pnpm build`, `pnpm start`), where pages may not use inline scripts,
   `eval`, or scripts and requests to other sites.
   `testing.ts` is end-to-end test support (`E2E=1`, never in production).
+- `usage.ts` — the usage log (design section 5, Usage log). **After a change succeeds,
+  call `c.var.usage.record(name, about, detail)`** with what design section 5's table
+  lists for it: ids, dates, counts and fixed words, never anything typed. It checks the
+  detail against the contract and never throws; a refused change is recorded from
+  `errorResponse`. `routes/bootstrap.ts` gives a browser its device cookie, only when
+  the request carries the app's layout header (the container's health check does not);
+  `routes/usage.ts` takes what the page reports. Nothing reads the log: no route, no view.
 - **Build responses with `c.var.views()`** (the shared view builders over the
   household's rows), never with hand-written SQL aggregates. Enforce rules with
   `enforce(check…)` and validate input with `jsonBody(c, Schema)` / `parse()` from
@@ -104,6 +123,7 @@ server), never from the device clock.
 - `pnpm build` then `pnpm start` — production: one server on `PORT` serving everything
 - `pnpm check` — typecheck, lint, format check, unit tests
 - `pnpm e2e` — Playwright at phone and desktop sizes against the real server (reset before
-  each test, canned outbound fetches); `E2E_API=fake pnpm e2e` runs them on the fake.
+  each test, canned outbound fetches); `E2E_API=fake pnpm e2e` runs them on the fake
+  (which records no usage log, so `usage.spec.ts` is skipped there).
   Specs import `test`/`expect` from `tests/e2e/fixtures.ts`.
 - `pnpm format` — Prettier
