@@ -1,0 +1,71 @@
+/* Shelf: a titled row of cards that scrolls sideways (Shelf.tsx). */
+
+.cp-shelf {
+  --shelf-card: 156px;
+  --shelf-gutter: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.cp-shelf__head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.cp-shelf__titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.cp-shelf__title {
+  font-size: var(--text-lg);
+}
+.cp-shelf__subtitle {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+.cp-shelf__pager {
+  display: flex;
+  gap: var(--space-1);
+  flex: none;
+}
+
+/* The row runs to the screen edges on a phone, so a card scrolls in from the
+   edge; the padding keeps the first card in line with the page and leaves room
+   for the cards' shadows. */
+.cp-shelf__row {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0 calc(-1 * var(--shelf-gutter));
+  padding: var(--space-2) var(--shelf-gutter) var(--space-3);
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--shelf-gutter);
+  scrollbar-width: none;
+}
+.cp-shelf__row::-webkit-scrollbar {
+  display: none;
+}
+.cp-shelf__item {
+  display: flex;
+  flex: 0 0 var(--shelf-card);
+  scroll-snap-align: start;
+}
+.cp-shelf__item > * {
+  flex: 1;
+}
+
+@media (min-width: 900px) {
+  .cp-shelf {
+    --shelf-card: 200px;
+    --shelf-gutter: var(--space-2);
+  }
+  .cp-shelf__row {
+    scroll-snap-type: x proximity;
+  }
+}

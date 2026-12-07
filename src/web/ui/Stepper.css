@@ -1,0 +1,45 @@
+/* Stepper: − value + (design 6.11, a dish's multiplier). */
+
+.cp-stepper {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  background: var(--paper-raised);
+}
+.cp-stepper__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap);
+  height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+.cp-stepper__btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.cp-stepper__btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+.cp-stepper__btn:disabled {
+  color: var(--line-strong);
+  cursor: default;
+}
+.cp-stepper__value {
+  min-width: 3.25em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--ink);
+}
+.cp-stepper--muted .cp-stepper__value {
+  font-weight: 600;
+  color: var(--ink-faint);
+}

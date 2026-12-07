@@ -1,0 +1,12 @@
+dist/
+data/
+data-*/
+node_modules/
+playwright-report/
+test-results/
+pnpm-lock.yaml
+docs/
+scratch_initial_notes.md
+.claude/
+src/server/db/migrations/
+coverage/

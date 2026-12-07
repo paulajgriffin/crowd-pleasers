@@ -1,0 +1,345 @@
+# Crowd Pleasers: Implementation Plan
+
+Status: Phase 3 complete, 2026-11-10. Next: Paula uses the real app, then Phase 4. Implements `docs/design.md`. Where the two disagree, the design doc wins and this plan gets fixed.
+
+**Reading this from outside the household.** This is the plan the app was built from, kept as it was written, with a record of each later piece of work. "Agents" are AI coding agents, each working to the rules in `CLAUDE.md`; Paula owns the project and approved each gate. The mockups it refers to under `docs/design-iterations/` are not in the repository: they were drawn on the household's own plan and photos, so they are kept privately.
+
+## 1. Shape of the build
+
+```
+Phase 0  Mockup
+  0.1  Scaffold, shared contract, UI kit, app shell      1 agent
+       -- style check: Paula looks at the kit --
+  0.2  Screens on fake data                              3 agents in parallel
+  0.3  Assemble and consistency pass                     1 agent
+       == GATE: Paula approves the mockup ==
+Phase 1  Foundation: server, database, photos, harness   1 agent
+Phase 2  API by area                                     3 agents in parallel
+Phase 3  Integration                                     1 agent
+       == GATE: Paula uses the real app ==
+Phase 4  Deploy to the home machine                      1 agent, with Paula
+```
+
+Agents run in parallel in exactly two places, and only after the things they share are fixed: the UI kit and data contract before 0.2, and the database schema, photo store and contract before Phase 2. Everything that defines a shared thing is done by one agent.
+
+The main Claude Code session is the **orchestrator**. It runs the single-agent steps (itself or by delegating), starts the parallel agents, merges their branches, runs the checks, and stops at each gate.
+
+## 2. How the mockup becomes the app
+
+The design doc requires that approved screens are kept, not redrawn. Four mechanisms make that true.
+
+1. **One data interface.** Screens never call `fetch`. They call an `Api` interface (`src/web/api`) with one method per route in design section 9. It has two implementations: `fake` (in memory, used for the mockup) and `http` (calls the real server). A build setting picks one. Moving from mockup to app is switching that setting, not editing screens.
+2. **One contract.** Every request and response shape is a zod schema in `src/shared/types.ts`, written in 0.1 from what the screens need. The fake, the server and the screens all import it. It is frozen when the mockup is approved.
+3. **One set of rules.** Activity, "counted", cook average, dish stats, per-person averages, cover photo choice and search ranking are pure functions in `src/shared/rules.ts`. The fake uses them in the browser; the server uses the same functions on rows loaded from SQLite instead of separate SQL aggregates. The two cannot disagree.
+4. **One dataset and one set of end-to-end tests.** The fixture data in design section 10 lives in one module that feeds both the fake and the database seed. The Playwright specs written against the fake in 0.3 must pass unchanged against the real server in Phase 3.
+
+## 3. Repo layout and ownership
+
+| Path | Contents | Written in | May be changed later by |
+| --- | --- | --- | --- |
+| `CLAUDE.md` | The rules in section 4, pointers to both docs | 0.1 | Orchestrator |
+| `src/shared/` | `types.ts`, `rules.ts`, `views.ts` (builds every view from rows), `dates.ts`, `fixtures.ts` | 0.1 | Orchestrator only |
+| `src/web/ui/` | Design tokens and the UI kit | 0.1 | Orchestrator only (see rule 4) |
+| `src/web/app/` | Entry, routes, layout, navigation, name chip, who-are-you picker | 0.1 | Orchestrator only |
+| `src/web/api/` | `Api` interface, `fake/`, `http/` (one file per area) | 0.1 (fake), 1 (http stubs) | Phase 2 agents, own area file only |
+| `src/web/features/cooks/` | `CookMenu` (Move to another day, Remove), shared by Plan and cook summary | 0.2 (before agents) | Orchestrator only |
+| `src/web/features/plan/` | Plan grid and list, add in place, move, remove | 0.2 S1 | — |
+| `src/web/features/rate/` | Day rating sheet, cook summary | 0.2 S2 | — |
+| `src/web/features/dishes/`, `features/household/` | Dishes list, dish page, dish form, Household | 0.2 S3 | — |
+| `src/web/features/ideas/` | Ideas tab (design 6.9), added after Phase 3 | Ideas, 2026-11-15 | — |
+| `src/server/` core | App, config, database schema and migrations, time, photo store, first run | 1 | Orchestrator only |
+| `src/server/routes/` | One file per area, stubbed in Phase 1 | 1 (stubs) | Phase 2 agents, own area file only |
+| `tests/` | `rules/`, `api/<area>`, `e2e/`, `helpers/` | Each phase | Own area only |
+
+## 4. Rules for every agent
+
+These go into `CLAUDE.md` so every session loads them.
+
+1. Read `docs/design.md` in full before writing anything.
+2. **Scope.** Build only what design section 3 lists as in. Nothing from "Not in the MVP", including a small version of it. If a task seems to need one, stop and report.
+3. **Read first, edit on purpose.** Every record opens read-only. Ratings are edited only on the day rating sheet.
+4. **Kit only.** Screens are composed from `src/web/ui`. Do not style a one-off button, field, star or card inside a feature. If the kit lacks something, add it under `src/web/ui` in a separate commit whose message starts with `kit:` and list it in the final report.
+5. **Stay in your folders** (section 3). Do not edit `src/shared`, `src/web/app` or the server core. If the contract or schema looks wrong, stop and report instead of working around it.
+6. **Dependencies.** Use the stack in design section 9. Adding any other package needs the orchestrator's agreement.
+7. **Isolation.** Parallel agents work in their own git worktree on branch `agent/<task id>`, with their own ports and data directory from `.env.local` (git-ignored). Commit in small steps.
+8. **Look at your work.** For any screen, take screenshots at phone (390×844) and desktop (1440×900) sizes and check them against the design doc before reporting.
+9. **Report honestly.** The final report says what was built, what was not, any deviation from the design doc, and any `kit:` commits. Typecheck, lint and tests must pass, or the report says which do not.
+
+## 5. Phase 0: Mockup
+
+Goal: a clickable app on fake data, with no server, that Paula can use on her phone and desktop to judge flows and look.
+
+### 0.1 Scaffold, contract, kit, shell (one agent)
+
+Builds:
+
+- Project: pnpm, TypeScript, Vite, React, React Router, TanStack Query, ESLint, Prettier, Vitest, Playwright with two projects (phone 390×844, desktop 1440×900). `CLAUDE.md`. `.gitignore` covering worktrees, data and `.env.local`.
+- `src/shared/types.ts`: schemas for the six entities and for every route in design section 9.
+- `src/shared/rules.ts` and `dates.ts`, with unit tests covering every row of "Derived values" in design section 5 and the activity rule.
+- `src/shared/fixtures.ts`: the dataset in design section 10, with dates relative to today.
+- `src/web/api`: the `Api` interface and the complete fake. The fake enforces the rules in design section 7 (one dish per day, move and delete guards, empty feedback rows removed), adds a short artificial delay, keeps photos as in-memory object URLs, and returns canned link previews for the seed links.
+- Design tokens (warm cookbook, design section 8) with bundled fonts.
+- UI kit: Button (primary, quiet, danger), IconButton, Stars (input and display, phone and compact sizes), Card, PhotoTile with the initial placeholder, DishCard, Field (text, textarea, date), search field with results list, Menu, ConfirmDialog, page and sheet headers, NameChip, Saved mark, EmptyState, PhotoInput with browser-side downsizing.
+- App shell: top bar on desktop, bottom tabs on phone, name chip, who-are-you picker, all routes registered with placeholder pages.
+- `/kit` gallery page showing every kit component plus three composed samples: one Plan day column with dish cards, one rating-sheet section, one cook summary block.
+
+Done when: rule tests pass; the gallery renders at both sizes; the picker works and persists.
+
+**Style check (Paula).** Open `/kit` on a phone and a desktop. This is a quick look at palette, fonts, stars and cards before three agents build the screens on them. Changes are made here, by the same agent.
+
+### 0.2 Screens (three agents in parallel)
+
+Each agent builds its screens against the fake, exactly as specified in the design section named, with Playwright screenshot specs at both sizes.
+
+| Agent | Owns | Builds | Design sections |
+| --- | --- | --- | --- |
+| S1 Plan | `features/plan/` | Week grid and day list; future, today and past day states; add in place with search, "add as new dish" and the disabled "already on this day" row; Move to another day; Remove with confirmation; Earlier and Show more | 6.1, 7 |
+| S2 Rate and review | `features/rate/` | Day rating sheet (sections per dish, row per person, current person first and expanded, tap-to-save stars, tap again to clear, comment autosave, "I made it", photos, Done); cook summary with Rate / Edit ratings that opens the sheet scrolled to that dish | 6.2, 6.3 |
+| S3 Dishes and household | `features/dishes/`, `features/household/` | Dishes list with search and sort; dish page with headline stats, per-person averages and history; dish form with link preview proposal, photo upload and the delete guard; Household list, edit, add and remove guard | 6.4 to 6.7 |
+
+Done when (each): every bullet of its design sections is visibly true at both sizes; screenshots reviewed; no styling outside the kit except `kit:` commits.
+
+### 0.3 Assemble and consistency pass (one agent)
+
+- Merge S1, S2, S3. Reconcile any `kit:` commits into one kit with no duplicates.
+- Click through the whole loop on the fake at both sizes and fix anything that differs between screens (spacing, headings, button order, empty states, wording).
+- Check each screen against design section 6 line by line and fix gaps.
+- Write the end-to-end specs for the core loop and the rules (list in Phase 3), running against the fake.
+- Add `pnpm dev:mock`, serving on the home network so a phone can open it.
+- Final message: a short click-through list for Paula covering each screen and each rule worth trying.
+
+### Gate: mockup approval
+
+Paula uses the mockup on phone and desktop. Rounds of feedback happen here, on the fake, until she approves. Any change to behaviour is written back into `docs/design.md` first, then into `types.ts` and the fake. On approval, `src/shared/types.ts` is frozen.
+
+**Approved 2026-11-10** (at `f8bded4`). The contract is frozen from here on.
+
+## 6. Phase 1: Foundation (one agent)
+
+Builds:
+
+- Hono server on Node with config from the environment: `PORT`, `HOST` (default `127.0.0.1`), `DATA_DIR`, `HOUSEHOLD_NAME`, `HOUSEHOLD_TZ`.
+- Drizzle schema for the six tables with every constraint in design section 5 (case-insensitive unique dish name, unique dish and date, feedback primary key, exactly-one-owner check on photos). Migrations run at startup. First-run household creation.
+- `time.ts`: today in the household time zone.
+- Photo store: accept upload, correct rotation, strip metadata, write full and thumbnail JPEGs, delete, serve `/photos/*`.
+- Validation and a single error format shared with the client.
+- `GET /api/bootstrap`, implemented.
+- Every other router mounted and stubbed (returns 501), one file per area, and every `http` client file created with stubs, so Phase 2 agents only fill in their own files.
+- Seed script that loads `src/shared/fixtures.ts` into the database.
+- Test harness: an app instance on a temporary data directory per test file, and row factories for person, dish, cook, feedback and photo so area tests do not depend on other areas' routes.
+- `pnpm dev` (server and Vite with a proxy, ports from the environment), `pnpm build`, `pnpm start` (serves the built client with a single-page-app fallback).
+
+Done when: the server starts on an empty data directory and creates the household; seed loads; bootstrap test passes; the mockup still runs unchanged on the fake.
+
+## 7. Phase 2: API by area (three agents in parallel)
+
+Each agent implements its routes to the frozen contract, fills in its `http` client file, and writes API tests using the row factories. Agents do not touch screens.
+
+| Agent | Routes | Rules it must enforce and test |
+| --- | --- | --- |
+| A1 People and dishes | `/api/people` (list, add, edit, remove); `/api/dishes` (search and sort with stats; get with per-person averages and history; create; edit; delete); `/api/link-preview`; `/api/dishes/:id/photo` (upload, replace, remove) and photo-from-link on save | Dish name unique ignoring case; delete only with no counted cooks, taking untouched cooks and photo with it; remove person only with no feedback; link fetch limits in design section 9 (schemes, private addresses, redirects, timeout, size, content type); failed preview is silent |
+| A2 Plan and cooks | `GET /api/plan`; `POST`, `PATCH`, `DELETE /api/cooks`; `GET /api/cooks/:id` | One dish per day; move refused when the dish is already on the target day; a cook with activity cannot move to a future date; remove deletes its feedback and photos; past cook with no activity reported as "no feedback" and uncounted |
+| A3 Rating | `GET /api/days/:date`; `PUT /api/cooks/:id/feedback/:personId`; `POST /api/cooks/:id/photos`; `DELETE /api/photos/:id` | Stars 1 to 5 or cleared; each field saves independently; empty feedback row is deleted; feedback and cook photos rejected for future dates; every household member appears in the day payload |
+
+Done when (each): all its routes pass tests for the normal path and each listed rule; responses validate against `types.ts`; nothing outside its files changed.
+
+## 8. Phase 3: Integration (one agent)
+
+- Merge A1, A2, A3. Make `http` the default; keep the fake for `pnpm dev:mock`.
+- Run the 0.3 end-to-end specs against the real server on a freshly seeded temporary data directory, at both sizes, and fix what fails. They cover:
+  - Pick who you are; the choice persists.
+  - Plan: add an existing dish by search, create a new dish by name, move it, remove it.
+  - Rate a three-dish day in one pass for yourself and another person, with a comment, "I made it" and a photo; Done.
+  - The cook summary and the Plan card reflect it; the dish page shows average, times cooked, last cooked, per-person averages and the comment in history.
+  - A planned dish left untouched shows "No feedback" the next day and counts for nothing.
+  - Delete and move guards behave as in design section 7.
+  - A dish link proposes a photo, and a link to a page with recipe data fills the recipe text.
+- Rule coverage: confirm every row of design section 5 "Derived values" and section 7 has a test; add any that are missing.
+- Size check: load about 1,000 dishes and 3,000 cooks and confirm Plan, dish search and the Dishes list still respond quickly.
+- Scope check: confirm nothing from "Not in the MVP" exists in the app.
+- README: setup, run, test, seed, settings, where the data lives.
+- Final message: what passed, what did not, and a click-through list for Paula.
+
+### Gate: Paula uses the real app
+
+Paula runs it locally, on desktop and from a phone on home wifi (using the `HOST` setting), with seed data and then with a clean database. Fixes happen before deployment.
+
+## 9. Phase 4: Deploy (one agent, with Paula)
+
+Needs the first two open items in design section 13 answered: the home machine's operating system, and how the data directory is backed up.
+
+- Production build and start command; a service definition for that operating system so the server restarts on boot and on failure; a fixed `DATA_DIR` outside the repo checkout.
+- A backup instruction for the data directory.
+- Written steps and the `cloudflared` config for the tunnel and the Access application. **Paula performs the steps in her Cloudflare account**: creating the tunnel, choosing the hostname, and listing the approved household accounts.
+- Check from a phone on mobile data: the Access prompt appears, an approved account gets in, the loop works, a photo uploads.
+- Confirm the server is not reachable from another device on the home network except through the tunnel.
+
+## 10. Done means
+
+The MVP is done when all of these are true on the deployed app.
+
+1. On a phone: open the app, pick who you are, tap Rate on today, rate three dishes for three people in one pass, tap Done, and see the summaries.
+2. On a desktop: plan a week in the grid by typing in each day; create a dish by name without leaving the grid; move and remove dishes.
+3. Opening any cook, dish or person shows a read-only view first.
+4. Past days show summaries; a plan that was never made is greyed and uncounted.
+5. A dish page shows its average, times cooked, last cooked, each person's average, and past comments.
+6. Pasting a recipe link proposes its photo and fills in its recipe.
+7. Household members can be added and renamed, with preference notes.
+8. Cooked dishes cannot be deleted; removing a rated cook asks first.
+9. Nothing from "Not in the MVP" is present.
+10. Restarting the server keeps all data, and a copy of the data directory runs as a working backup.
+
+## 11. Risks
+
+| Risk | How the plan handles it |
+| --- | --- |
+| Parallel screens drift apart visually, as happened last time | Kit and tokens come first and get a style check; the kit-only rule; `kit:` commits are visible; one agent does a consistency pass before Paula sees anything. |
+| The real server behaves differently from the approved mockup | Shared contract, shared rule functions, shared fixtures, and the same end-to-end specs run against both. |
+| Parallel API agents block on each other | Schema, photo store, stubs and row factories exist before they start; each tests with factories, not with another area's routes. |
+| Scope creeps back in | Rule 2 in every session; a scope check in Phase 3; "Done means" item 9. |
+| Mockup feedback changes the design | Expected. Changes go into `docs/design.md` first, and the contract freezes only at approval. |
+
+## 12. After the MVP plan: Ideas tab (2026-11-15)
+
+Paula moved the Ideas tab (design 6.9) into scope ahead of deployment. Built by the orchestrator on `agent/ideas`, because it touches the frozen contract and the app shell:
+
+- Contract: `IdeasView` and `GET /api/ideas` in `types.ts`, with Paula's OK. Shelf rules in `rules.ts` (`ideaShelves`, `hasRecipeSource`), `views.ideas()`; the server route `routes/ideas.ts`, `http/ideas.ts` and the fake.
+- Fixtures: five more dishes with cooks one to three months back, so every shelf has dishes.
+- Kit: `Shelf`, a `footer` slot on `DishCard`, the `idea` icon (each its own `kit:` commit).
+- Screen: `features/ideas/`, the third tab, reusing `ScheduleDish` from `features/dishes/`.
+- Tests: `tests/rules/ideas.test.ts`, `tests/server/ideas.test.ts`, `tests/e2e/ideas.spec.ts`.
+
+## 13. After the MVP plan: Discover (2026-11-15)
+
+Paula moved Discover (design section 5 **Discover**, 6.9, 6.10, section 9 **Recipe feeds** and **Recipe sources**) into scope. Built by the orchestrator on `agent/discover`, because it touches the frozen contract, the schema and the server core:
+
+- Schema: `feed_item` (migration `0007_feed_item`), with Paula's OK.
+- Contract: `FeedItemRow`, `StoredPreview`, `NewRecipeCard`, `NewRecipeDetail`, `NewRecipeView`; `IdeasView.discover`; `GET /api/new-recipes/:id`, `POST` / `DELETE /api/new-recipes/:id/hide`. Saving is the existing `POST /api/dishes`.
+- Shared: the source list in `sources.ts`; `cleanFeedLink`, `linkKey`, `isCurrentNewRecipe`, `discoverOrder` in `rules.ts`; `views.ideas().discover` and `views.newRecipe()`.
+- Server: `feeds.ts` (feed parsing, runs at startup and every 6 hours, `FEEDS=off`), `routes/discover.ts`; `readLinkPreview` in `link-preview.ts` throws when a page cannot be fetched.
+- Fixtures and seed: eleven new recipes from three sources (seven shown), and site icons for NYT Cooking and Bon Appétit.
+- Kit: `StatusLine` (its own `kit:` commit).
+- Screens: the Discover shelf in `features/ideas/IdeasPage.tsx`, `NewRecipePage.tsx`, `saveNewRecipe.ts`.
+- Tests: `tests/rules/discover.test.ts`, `tests/server/discover.test.ts`, `tests/e2e/discover.spec.ts`.
+
+**Revised the same day: read on the site first** (design section 11, **Recipe content and publishers**, option 1 stage 1; decision log **Publishers' recipes**). Also by the orchestrator on `agent/discover`:
+
+- Contract: `StoredPreview` holds only name and image; `NewRecipeCard` gains `linkUrl` and `subscription`; `NewRecipeDetail`, `NewRecipeView`, `GET /api/new-recipes/:id` and `views.newRecipe()` are removed. Data migration `0008_preview_without_recipe` drops recipes already stored.
+- Server: `robots.ts` (RFC 9309, by hand) checks Discover's own reads of feeds and pages; `feeds.ts` keeps only the card's name and image; `FetchRefused` carries the HTTP status.
+- Kit: `ButtonAnchor`, `DishCard` `href`, the `external` icon (one `kit:` commit).
+- Screens: Discover cards open the recipe on its site and offer Save once opened on that device (`features/ideas/opened.ts`, `localStorage`); `saveNewRecipe.ts` reads the page again like the dish form, without the recipe for subscription sites. `NewRecipePage.tsx` is removed and `/ideas/new/:id` redirects to Ideas.
+- Fixtures: canned pages for the new recipes' links (`fixtureLinkPreviews`), so saving works without a network in the fake and in end-to-end runs.
+- Tests: `tests/server/robots.test.ts`; the Discover specs above, rewritten.
+
+### Recipes keep the page's other properties (2026-11-16)
+
+Paula asked for imported recipes to keep every field of the page's recipe data, not only the ones shown (design section 5, **Recipes**; decision log **Recipe storage**). Reviews and comments are left out, by her choice. Done by the orchestrator, because it touches the frozen contract and `src/shared`:
+
+- Contract: `Recipe` accepts any other JSON properties (`catchall`), at most `RECIPE_EXTRAS_MAX` (64 KB) of them; `JsonValue`, `RECIPE_SHOWN_KEYS` and `recipeExtras` in `types.ts`. No schema change: `dish.recipe` is already JSON text.
+- Shared: `normalizeRecipe` keeps the other properties, resolving JSON-LD `@id` references one level (`nodesById`) and dropping the largest past the limit; `withExtras` in `recipe.ts`.
+- Server: `link-preview.ts` passes each source's nodes to `normalizeRecipe` for references.
+- Screens: the dish form carries the imported recipe's other properties with the recipe text (`DishFormPage.tsx`). Nothing new is shown.
+- Fixtures: the risotto page has an author by `@id`, times, nutrition, a rating and a review.
+- Tests: `tests/rules/recipe.test.ts`, `tests/server/link-preview.test.ts`, `tests/server/dishes.test.ts`, and an end-to-end test in `tests/e2e/dishes.spec.ts` (real server only).
+
+## 14. After the MVP plan: Groceries (2026-11-23)
+
+Paula moved grocery lists (design section 5 **Grocery list**, 6.11) into scope, with per-dish multipliers, amounts added up, a fifth tab and ticks kept on the device. Built by the orchestrator on `agent/groceries`, because it touches the frozen contract and the app shell:
+
+- Contract: `GroceriesView` and `GET /api/groceries` in `types.ts`, with Paula's OK. No schema change.
+- Shared: `groceries.ts` (reading ingredient lines, adding amounts, shop sections, `groceryList`), `views.groceries()`.
+- Fixtures: ingredient lists on Black bean soup, Classic risotto and Hamburgers, so the coming week has a list (design 10).
+- Server: `routes/groceries.ts`; `http/groceries.ts` and the fake.
+- App: the Groceries tab (five tabs on a phone) and `paths.groceries()`.
+- Kit: `Stepper`, `CheckLine`, `ListGroup`, `Disclosure`, the `basket` and `minus` icons (each its own `kit:` commit), shown on `/kit`.
+- Screen: `features/groceries/`, with the device's choices in `features/groceries/stored.ts`.
+- Tests: `tests/rules/groceries.test.ts`, `tests/server/groceries.test.ts`, `tests/e2e/groceries.spec.ts`.
+- Items added by hand (same day, Paula's request): `groceryList`'s second argument, kept in `stored.ts` beside the ticks; the Add field and remove buttons on the screen. No contract or schema change.
+- Moving a line to another section (same day, Paula's request): `groceryList`'s section overrides, kept in `stored.ts`; `features/groceries/drag.ts` (mouse drag, press and hold on a phone, like `plan/reorder.ts`); `ListGroup` drop states (a `kit:` commit).
+
+## 15. After the MVP plan: the Plan worktop (2026-11-24)
+
+Paula replaced the desktop week grid with the worktop: the days in rows beside a recipe box (design 6.1; decision log **Desktop planning**). What the page is for, the mockups and what was left out are in `docs/design-iterations/2026-11-24-plan-worktop/`. **Built 2026-11-24** on branch `claude/pensive-davinci-61401d` (in the orchestrator's role, because it touches the kit, the app's paths and `src/shared`); not merged until Paula has looked at it. The phone Plan does not change. What was built is under **As built**, below.
+
+Before the build:
+
+- Narrower windows are settled (2026-11-24): below about 1200px wide the recipe box is a list (design 6.1; mockup `n1024-list.jpg`).
+- `agent/plan-headliner` (the first dish's photo filling a fixed tile) is superseded by this and is not merged.
+
+The work:
+
+- Contract and schema: no change expected. The days come from `GET /api/plan?from=&to=`, the recipe box from `GET /api/dishes` (newest added first, `q` for the search), and adding and moving from the existing cook and day-note calls. If the build finds it needs more, stop and ask Paula.
+- Shared: the span as one function in `dates.ts` (yesterday to seven days after today; "Earlier" and "Show more" in steps of seven), in place of the Monday-based range in `PlanPage.tsx`.
+- Kit (each its own `kit:` commit, shown on `/kit`):
+  - the dish row of a meal card: photo, name in full, cook average under the name, menu always shown;
+  - `Menu` opening over the page and upward near the bottom of the window. Today its list is positioned inside whatever contains it, so a scrolling container cuts it off;
+  - the recipe box panel, with its two headings (browsing, and "Adding to …" with Done) and its two forms: cards from about 1200px wide, a list of dish rows below that;
+  - Add / Added in `DishCard`'s footer slot.
+  - `DayCollage` is removed, and `DayPanel` if nothing else uses it.
+- App: the picked day in the Plan's address (`paths`), so that Back from a dish page returns with the day still picked.
+- Screen, in `features/plan/`: the desktop side of `PlanPage.tsx` and `PlanDayView.tsx` becomes day rows and the recipe box. The add dialog's search, "On this day" and "Not cooking?" (`AddDish.tsx`) are shown inside the recipe box on desktop and stay a dialog on a phone. Dragging takes cards from the recipe box as well as dishes on a day.
+- Tests: `tests/rules/` for the span. In `tests/e2e/plan.spec.ts` the desktop specs are rewritten: every name in full and nothing scrolling inside a day; a dish's menu fully in view on a five-dish day; picking a day, Add and Added; a click on a recipe box card opens the dish and changes nothing; dragging from the recipe box; the span with "Earlier" and "Show more". The phone specs stay as they are.
+- Check: screenshots at 1440×900 against `a-worktop.jpg` and `a-worktop-picked.jpg`, at 1024×768 against `n1024-list.jpg`, and at 390×844 to confirm the phone Plan is unchanged.
+
+Done means Paula has planned a week on it and it holds up.
+
+**As built (2026-11-24).** No change to the contract or the schema.
+
+- Shared: `planSpan` and `planStepsFor` in `dates.ts` (`tests/rules/dates.test.ts`).
+- Kit, each a `kit:` commit, all on `/kit`: `Menu` drawn over the page (at the end of the page or of the dialog it is in), placed against its button and flipped upward when there is no room below; `MealCard` and `DishRow` (two across; one across where the card is narrower than 445px, a window under about 1020px, added 2026-11-25 after names broke mid-word at 900px); `RecipeBox`, `RecipeBoxDish` and `useRecipeBoxForm` (cards from 1200px, rows below); `AddButton` (Add / Added). Supporting pieces the screen needed, also `kit:` commits: `DayPanel` `layout="row"` with `picked`; `DayNoteLine` `layout="line"`; `AddSlot` without its plus ("Nothing planned"); an `ink` `Button` (the recipe box's Done) and an `outlined` `IconButton` (a day's "+"); a `compact` `PageHeader`. Removed: `DayCollage`, `DishCard`'s `line` layout, and the `tile` layouts of `DayPanel` and `DayNoteLine`. `DayPanel` stays, for the phone's list.
+- App: `paths.plan(day)` puts the picked day in the address as `/?day=YYYY-MM-DD`. Picking replaces the history entry, so Back leaves the Plan in one step and returns to it with the day picked.
+- Screen: `features/plan/PlanPage.tsx` (the two columns, the span, the picked day, dragging), `PlanDayView.tsx` (`row` on desktop, `list` on a phone), `RecipeBox.tsx` (the recipe box's content), `AddDish.tsx` (the phone's dialog; its search, add, "On this day" and "Not cooking?" are exported for the recipe box), `drag.ts` (a dish from the recipe box; the place in a two-across meal card).
+- The day a dish is already on ("On Thu, Nov 26") comes from a second `GET /api/plan`, from today to 364 days ahead, the longest range the route allows.
+- Tests: `tests/e2e/plan.spec.ts`. The tests that go through the add dialog are now the phone's; the worktop's are marked "(desktop)". `loop.spec.ts` and `rate.spec.ts` follow the new desktop Plan where they touch it.
+
+## 16. After the MVP plan: the cooking view (2026-11-25)
+
+Paula added a cooking view: a day's recipes to cook from, one dish at a time, with the screen kept on, a multiple per dish and each step's amounts under it (design 6.12 and section 5, **Cooking amounts**; decision log **Cooking view**). What it is for, the three forms mocked and a prototype of its rules are in `docs/design-iterations/2026-11-24-cooking-view/`. **Built 2026-11-25** by the orchestrator on `agent/cooking-view` (it touches the kit, the app's routes and paths, and `src/shared`), and merged into `main` the same day; not yet cooked from. What was built, against the list below:
+
+- Contract and schema: unchanged, as expected.
+- Shared: `src/shared/cooking.ts`, with the grocery reader's number, unit and food reading exported from `groceries.ts` for it (and that reader now reads a unit before a closing bracket, "(60ml)"). Run on the household's 29 recipes, the prototype's rules went wrong in ways the build fixed, each written into design section 5: a later number is multiplied only when the line's starting amount is, so no line is half multiplied; an amount offered after "or" follows; of a choice either food is looked for; among ingredients sharing a word, more words win before whole foods; lines without an amount take a turn; a word used for something done ("butter the pan") is not a mention; cuts of meat are left off like "leaves"; water counts. Steps now name 294 of 316 measured lines (93%; the prototype, 88%).
+- Kit, four `kit:` commits: `CookingSteps`, `IngredientLines` and the 18px reading size (`--text-read`); `DishSwitcher` (rail and bar); `CookingBar`, `AwakeMark`, `CookingHead`, `Callout`, the `sun` icon and the `--ok-soft`/`--ok-strong` colours; `CookingText` for a free-text recipe. All on `/kit`. `Stepper` and `Disclosure` are reused as they are.
+- App: `paths.cookDay`, `paths.cookDish`, both routes with `chrome: 'none'`, `app/wake-lock.ts` (`useWakeLock`), `app/multipliers.ts` (the Groceries multipliers, same key and shape; `features/groceries/stored.ts` reads them through it).
+- Screen: `features/cook/CookPage.tsx`, `cook.css` (layout only) and `place.ts`. Each dish's place is kept for the visit and in `sessionStorage`, written when another dish is chosen and when the page is hidden, so it survives the browser reloading the page while the cook is in another app. Cook buttons on today on the Plan and on `DishPage.tsx`.
+- Tests: `tests/rules/cooking.test.ts` (37) and `tests/e2e/cook.spec.ts` (10 at each size; the cooking view is also in the every-screen spec), the wake lock through a stand-in for the browser's. `pnpm check` and `pnpm e2e` pass. With Chromium's own wake lock allowed, the mark shows; in the app's preview pane the browser refuses it, and the view says nothing.
+- Screenshots at 1440×900, 1100×768 and 390×844 on the mockups' dinner (a copy of the dev data, so the real plan was not touched) match `a-desktop.jpg`, `a-1100.jpg` and `a-phone.jpg`, with these differences: the bar reads "Cooking" under the day, as design 6.12 says, where the mockup read "Cooking Thanksgiving"; the phone bar shows each dish's own name cut to two lines, where the mockup's names were shortened by hand; the multiple's control is the kit's `Stepper` as it is, so it is not tinted when it is not ×1 (the dish's "×2" mark in the switcher says so); step 1 of the gratin also shows the Gruyère, which the tightened rules now find.
+- Found while building, and fixed outside the cooking view: `app/session.tsx` replaced every screen with an error page when its own background refresh failed, so coming back to a recipe with the wifi down would have blanked it. Once loaded, the app now stays up and each screen says what it could not load; the cooking view keeps a day and a dish it has already loaded.
+- Rebased onto the Plan worktop on 2026-11-25 (section 15 landed first): today's Cook button is beside Rate at the end of today's meal card, and in the card's one-across form (a window under about 1020px) Cook is above Rate, since two buttons side by side squeezed the last dish's name until its words broke.
+- Changed on 2026-11-26, after Paula used it on Thanksgiving in a window about 950px wide (design 6.12; options in `docs/design-iterations/2026-11-26-cooking-view-narrow/`). The ingredient list had stayed beside the steps from 900px, which left the steps 196px there; the 1100px screenshot above already had them at 348px and should not have passed. Now the list is beside the steps only where they keep about 480px (a window of 1240px with the rail, 960px for a dish on its own, in `CookPage.tsx`), and is otherwise folded above them as on a phone, with the recipe in a 720px reading column. A step's amounts are at the step's size with the amount in bold: `leadingAmount` in `cooking.ts` finds it (5 more rule tests), and `CookingSteps` sets it. Two `kit:` commits: the bold amounts, `IngredientLines`' `columns` and `useMediaQuery`; then the columns' width. One more end-to-end test, at the desktop size only (a 948px window). `pnpm check` and `pnpm e2e` pass. Screenshots at 390, 768, 899, 948, 1100, 1239, 1240 and 1440px wide; `built-948.jpg` matches the chosen board `a-list-folds.jpg`.
+- Changed again the same day, from that build: Paula measures everything before she starts, not as each step calls for it (the agreement of 2026-11-24 the view was built on). So the whole ingredient list is open above the steps, in the reading size with each amount in bold (`IngredientLines`' `size` and its bold amounts, one `kit:` commit; every line of `cookingRecipe`'s list now carries its amount), and the amounts under the steps are behind an **Amounts in steps** switch that starts off: the kit's `ToggleChip`, beside the list's heading, one choice for the view, kept on the device (`features/cook/prefs.ts`). From 1240px the list stays beside the steps, as she chose. The fold and its per-dish open state are gone. End-to-end tests rewritten to match; `pnpm check` and `pnpm e2e` pass. Left as it was: the list beside the steps is still in 15px, small for a list to measure from.
+- Not done: the screen staying on has not been seen on a phone. Paula's screenshots of 2026-11-26 show the "Screen stays on" mark, on a screen about 950px wide.
+
+The plan as written before the build:
+
+The work:
+
+- Contract and schema: no change expected. A day's dishes come from `GET /api/plan?from=&to=` for the one date (it answers for any date, future ones included), and each dish's recipe, notes and source from `GET /api/dishes/:id`. If the build finds it needs more, stop and ask Paula.
+- Shared: a new `cooking.ts` with the rules of design section 5, **Cooking amounts**, as pure functions: a line at a multiple, the yield at a multiple, and the ingredients each step names. It uses the number, measure and food reading `groceries.ts` already has, exported from there, not copied. `build-data.ts` in the iterations folder is the prototype of these rules; it is not the app's code.
+- Kit (each its own `kit:` commit, shown on `/kit`):
+  - the recipe for cooking: large steps with the ingredient lines each names under it, and the "as written" and own-amount marks (a variant of `RecipeText`, which stays as it is on the dish page);
+  - the dish switcher in its two forms, the rail and the bottom bar;
+  - the "Screen stays on" mark;
+  - `Stepper` is reused as it is.
+- App: `paths.cookDay(date, dishId?)` and `paths.cookDish(id)`; their routes with `chrome: 'none'`, like the rating sheet; and a `useWakeLock()` hook. The hook asks the browser's Screen Wake Lock for the screen when the view opens, asks again each time the page becomes visible (the browser drops it when the page is hidden), and lets it go on leaving. It reports whether it holds the screen, so the mark is shown only when true. A phone on the home network in development has no secure connection, so no wake lock: test it on the deployed app.
+- The multipliers move out of `features/groceries/stored.ts` to where both screens can use them, keeping the same `localStorage` key and shape, so nothing stored is lost.
+- Screen, in `features/cook/`: `CookPage.tsx` for both addresses. A Cook button on today in `features/plan/` and on `DishPage.tsx`. The Plan's desktop side is about to be rebuilt as the worktop (section 15): whichever of the two lands second adds the button to today's row there.
+- Tests: `tests/rules/` for multiplying (both measures of a line, sizes left alone, ranges, a measure's word, the yield, "as written") and for step matching (first mention, "divided", a shared main word, the same food twice, "remaining", a line with no amount), on lines from the household's own recipes. `tests/e2e/cook.spec.ts` at both sizes: open tonight from the Plan; switch dish and come back to the same place; double a dish and see the ingredient list, the step amounts, the yield and the Groceries multiplier follow; a dish with no recipe; a dish on its own from the Dishes list; Close returns to where it was opened from. The screen staying on cannot be seen by a test: check the hook asks for it.
+- Check: screenshots at 1440×900 against `a-desktop.jpg`, at 1100×768 against `a-1100.jpg` and at 390×844 against `a-phone.jpg`.
+
+Done means Paula has cooked a dinner from it.
+
+## 17. After the MVP plan: cooking from the dish page (2026-12-01)
+
+Paula moved cooking from the cooking view (section 16) to the dish page and removed the view (design 6.5 and 6.12; decision log **Cooking from the dish page**). It is a **short-term form only**: she has said the app cannot go to a broader launch with cooking in this state, and a lasting answer is an open item (design section 13). What it is for, the eight selector forms that were not taken and the browser-tab test are in `docs/design-iterations/2026-11-30-dish-page-cooking/`. **Built 2026-12-01** by the orchestrator on `agent/dish-page-cooking` (it touches the kit, the app's routes, paths and preferences, and `src/shared`). What was built:
+
+- No change to the contract or schema. The plan's dish cards do not say whether a dish has a recipe, so the desktop Plan asks for each of today's dishes (`features/cooks/recipeCooks.ts`): a handful of requests, for today only.
+- Shared: `buildCalendar` takes `hasRecipe(dishId)`, and an event's location is the dish page of the day's first dish with a stored recipe, at that day's cook; the server finds those dishes with one query (`routes/calendar.ts`). `src/shared/cooking.ts` is unchanged: it still finds the ingredients each step names, which nothing shows now.
+- Kit, three `kit:` commits: `RecipeYield` (the yield line with a control after it) and `RecipePart` (a part of a recipe under its heading); removed, since only the cooking view used them, `CookingBar`, `CookingHead`, `AwakeMark`, `DishSwitcher` and `RecipeText`; `Callout` moved to a file of its own. `IngredientLines`, `CookingSteps`, `CookingText`, `Stepper` and `ToggleChip` are reused as they are.
+- App: `useWakeLock(wanted, onRefused)` asks for the screen only while wanted, and `canKeepScreenOn()` says whether the browser offers it at all. `useKeepScreenOn(today)` in `preferences.ts` is the switch: stored as the day it was pressed on, so it is off again the next day, and shared with other tabs through the `storage` event. `paths.cookDay` and `paths.cookDish` are gone; `/days/:date/cook` and `/dishes/:id/cook` are redirects (`features/cooks/CookRedirect.tsx`).
+- Screen, `features/dishes/`: `DishPage.tsx` is rebuilt to design 6.5 (the page's buttons with Keep screen on first; the multiple on the yield line, or beside "Amounts"; the recipe from `cookingRecipe` in the kit's reading sizes; This cook and Last time in the order 6.5 gives; the numbers, the source and Earlier under the recipe; the tab named for the dish). `DishCook.tsx` draws a cook four ways (`this`, `line`, `last`, `earlier`). `place.ts` keeps where a page opened from a cook was left, by cook, until the day changes. `features/cook/` is removed.
+- Plan, `features/plan/`: on the desktop Plan today's Cook is a button that calls `openCookTabs` (`cookTabs.ts`) straight from the press, one named tab for each dish with a recipe, so a second press opens only what was closed. When the browser blocks some, a line above the days says how many opened. The phone's Plan has no Cook.
+- Tests: `tests/e2e/cook.spec.ts` is rewritten for the dish page at both sizes (the multiple and the Groceries multiplier both ways, "Amounts" with no yield, free text, Last time and the one-line cook, Cook opening tabs and reusing them, blocked tabs, the old addresses, the kept place, and the Keep screen on switch through a stand-in for the browser's wake lock). `tests/rules/calendar.test.ts` and `tests/server/calendar.test.ts` cover the new location. `dishes.spec.ts`, `rate.spec.ts`, `loop.spec.ts` and `screens.spec.ts` follow History becoming Last time and Earlier.
+
+Not checked by a test: which tab Chrome puts in front after Cook (design section 13), and a real browser's pop-up blocking, which Paula tried by hand in Chrome on 2026-12-01.
+
+Done means Paula has cooked a dinner from it.

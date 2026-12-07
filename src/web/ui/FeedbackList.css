@@ -1,0 +1,53 @@
+/* Read-only feedback lines (the dish page's cooks). */
+
+.cp-feedback {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cp-feedback__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+}
+.cp-feedback__item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.cp-feedback__item .cp-initial {
+  flex: none;
+}
+.cp-feedback--compact {
+  gap: var(--space-3);
+}
+.cp-feedback--compact .cp-feedback__item {
+  padding: 0;
+  border-top: 0;
+}
+.cp-feedback__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 4px;
+}
+.cp-feedback__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+.cp-feedback__name {
+  font-weight: 600;
+}
+.cp-feedback__comment {
+  font-family: var(--font-display);
+  font-style: italic;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

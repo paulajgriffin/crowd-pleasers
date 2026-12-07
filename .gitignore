@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.env
+.env.local
+*.local
+data/
+data-*/
+*.sqlite
+*.sqlite-journal
+playwright-report/
+test-results/
+.DS_Store
+.claude/worktrees/
+coverage/
+
+# Design mockups and their screenshots: kept on this machine only. They are drawn
+# on the household's real data and photos, so they are never committed.
+docs/design-iterations/

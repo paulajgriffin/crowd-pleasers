@@ -1,0 +1,394 @@
+/**
+ * Builds every view in the contract from stored rows, using the rules.
+ *
+ * The fake Api calls these on its in-memory rows; the server calls them on rows
+ * loaded from SQLite. Pass the rows a view needs (the server may pass a subset,
+ * e.g. only the dates in a plan range plus those dishes' cooks).
+ */
+import { addDays, dateRange } from './dates';
+import { GROCERY_DAYS } from './groceries';
+import { recipeSource } from './sources';
+import { IdeaShelfKey } from './types';
+import {
+  byDayOrder,
+  compareDishes,
+  cookStats,
+  dishStats,
+  householdOrder,
+  matchesQuery,
+  perPersonAverages,
+  pickCover,
+  checkDeleteDish,
+  hasRecipeSource,
+  ideaShelves,
+  siteKey,
+  discoverOrder,
+  isCurrentNewRecipe,
+  linkKey,
+  publishedAt,
+} from './rules';
+import type {
+  Bootstrap,
+  CookCard,
+  CookRow,
+  CookSummary,
+  DayNoteRow,
+  DaySheet,
+  Dish,
+  DishDetail,
+  DishListItem,
+  DishQuery,
+  DishRef,
+  DishRow,
+  DishStats,
+  FeedbackRow,
+  FeedItemRow,
+  GroceriesView,
+  HouseholdRow,
+  IdeasView,
+  NewRecipeCard,
+  IsoDate,
+  Person,
+  PersonRow,
+  Photo,
+  PhotoRow,
+  PlanView,
+  SiteRow,
+} from './types';
+
+export interface Rows {
+  household: HouseholdRow;
+  people: PersonRow[];
+  dishes: DishRow[];
+  cooks: CookRow[];
+  feedback: FeedbackRow[];
+  photos: PhotoRow[];
+  dayNotes: DayNoteRow[];
+  sites: SiteRow[];
+  /** New recipes from the sources' feeds (design section 5, Discover). */
+  feedItems: FeedItemRow[];
+}
+
+/** Turns a stored photo into the URLs the client loads. */
+export type PhotoUrls = (photo: PhotoRow) => Photo;
+
+/** Default URLs on the real server: `/photos/<id>.jpg` and `/photos/<id>-thumb.jpg`. */
+export const serverPhotoUrls: PhotoUrls = (p) => ({
+  id: p.id,
+  url: `/photos/${p.id}.jpg`,
+  thumbUrl: `/photos/${p.id}-thumb.jpg`,
+});
+
+/** Turns a site with an icon into the icon's URL. */
+export type SiteIconUrl = (site: SiteRow & { iconId: string }) => string;
+
+/** Default URL on the real server: `/photos/<icon id>.png` (design section 9, Site icons). */
+export const serverSiteIconUrl: SiteIconUrl = (s) => `/photos/${s.iconId}.png`;
+
+function groupBy<T>(items: T[], key: (t: T) => string | null): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const k = key(item);
+    if (k == null) continue;
+    const list = map.get(k);
+    if (list) list.push(item);
+    else map.set(k, [item]);
+  }
+  return map;
+}
+
+const byCreated = (a: { createdAt: string; id: string }, b: { createdAt: string; id: string }) =>
+  a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
+
+export function createViews(
+  rows: Rows,
+  photoUrls: PhotoUrls,
+  siteIconUrl: SiteIconUrl = serverSiteIconUrl,
+) {
+  const people = householdOrder(rows.people);
+  const peopleById = new Map(people.map((p) => [p.id, p]));
+  const dishesById = new Map(rows.dishes.map((d) => [d.id, d]));
+  const cooksById = new Map(rows.cooks.map((c) => [c.id, c]));
+  const cooksByDish = groupBy(rows.cooks, (c) => c.dishId);
+  const cooksByDate = groupBy(rows.cooks, (c) => c.date);
+  const feedbackByCook = groupBy(rows.feedback, (f) => f.cookId);
+  const photosByCook = groupBy([...rows.photos].sort(byCreated), (p) => p.cookId);
+  const noteByDate = new Map(rows.dayNotes.map((n) => [n.date, n.text]));
+  const dishPhotoByDish = new Map(
+    rows.photos.filter((p) => p.dishId != null).map((p) => [p.dishId!, p]),
+  );
+
+  const siteIconByHost = new Map(
+    rows.sites.flatMap((s) =>
+      s.iconId ? [[s.host, siteIconUrl({ ...s, iconId: s.iconId })]] : [],
+    ),
+  );
+  /** The icon of the site the dish links to, or null (design section 5, Site icons). */
+  const siteIconOf = (dish: DishRow) => siteIconByHost.get(siteKey(dish.linkUrl) ?? '') ?? null;
+
+  /** Every dish link, as `linkKey`: a new recipe a dish links to is saved (design section 5). */
+  const savedLinks = () =>
+    new Map(
+      rows.dishes.flatMap((d) => {
+        const key = linkKey(d.linkUrl);
+        return key ? [[key, d.id] as const] : [];
+      }),
+    );
+
+  function newRecipeCard(item: FeedItemRow): NewRecipeCard {
+    const image = item.preview?.imageUrl ?? item.feedImageUrl;
+    return {
+      id: item.id,
+      name: item.preview?.title?.trim() || item.feedTitle.trim(),
+      cover: image ? { id: item.id, url: image, thumbUrl: image } : null,
+      siteIcon: siteIconByHost.get(siteKey(item.url) ?? '') ?? null,
+      source: { key: item.source, name: recipeSource(item.source)?.name ?? item.source },
+      linkUrl: item.url,
+      subscription: recipeSource(item.source)?.subscription ?? false,
+      publishedAt: publishedAt(item),
+    };
+  }
+
+  const feedbackFor = (cookId: string) => feedbackByCook.get(cookId) ?? [];
+  const photosFor = (cookId: string) => photosByCook.get(cookId) ?? [];
+  const photoCountFor = (cookId: string) => photosFor(cookId).length;
+
+  /** Feedback in household order (people first added come first). */
+  const orderedFeedback = (cookId: string) =>
+    feedbackFor(cookId)
+      .filter((f) => peopleById.has(f.personId))
+      .sort(
+        (a, b) =>
+          people.indexOf(peopleById.get(a.personId)!) - people.indexOf(peopleById.get(b.personId)!),
+      );
+
+  function cover(dishId: string): Photo | null {
+    const cookPhotos = (cooksByDish.get(dishId) ?? []).flatMap((c) =>
+      photosFor(c.id).map((photo) => ({ photo, cookDate: c.date })),
+    );
+    const picked = pickCover(dishPhotoByDish.get(dishId) ?? null, cookPhotos);
+    return picked ? photoUrls(picked) : null;
+  }
+
+  function dishRef(dish: DishRow): DishRef {
+    return { id: dish.id, name: dish.name, cover: cover(dish.id), siteIcon: siteIconOf(dish) };
+  }
+
+  function statsOfDish(dishId: string): DishStats {
+    return dishStats(cooksByDish.get(dishId) ?? [], feedbackFor, photoCountFor);
+  }
+
+  function person(p: PersonRow): Person {
+    return { id: p.id, name: p.name, notes: p.notes };
+  }
+
+  function cookCard(cook: CookRow): CookCard {
+    const dish = dishesById.get(cook.dishId)!;
+    return {
+      id: cook.id,
+      date: cook.date,
+      dish: dishRef(dish),
+      stats: cookStats(feedbackFor(cook.id), photoCountFor(cook.id), people),
+    };
+  }
+
+  function cookSummary(cook: CookRow): CookSummary {
+    return {
+      ...cookCard(cook),
+      photos: photosFor(cook.id).map(photoUrls),
+      feedback: orderedFeedback(cook.id).map((f) => {
+        const p = peopleById.get(f.personId)!;
+        return {
+          person: { id: p.id, name: p.name },
+          stars: f.stars,
+          comment: f.comment,
+          madeIt: f.madeIt,
+        };
+      }),
+    };
+  }
+
+  function cooksOn(date: IsoDate): CookRow[] {
+    return [...(cooksByDate.get(date) ?? [])].sort(byDayOrder);
+  }
+
+  function dish(row: DishRow): Dish {
+    const photo = dishPhotoByDish.get(row.id);
+    return {
+      id: row.id,
+      name: row.name,
+      linkUrl: row.linkUrl,
+      cookbookTitle: row.cookbookTitle,
+      cookbookPage: row.cookbookPage,
+      recipe: row.recipe,
+      notes: row.notes,
+      photo: photo ? photoUrls(photo) : null,
+      siteIcon: siteIconOf(row),
+    };
+  }
+
+  return {
+    cookStatsOf: (cookId: string) => cookStats(feedbackFor(cookId), photoCountFor(cookId), people),
+    dishStatsOf: statsOfDish,
+
+    bootstrap(today: IsoDate): Bootstrap {
+      return { household: rows.household, today, people: people.map(person) };
+    },
+
+    people(): Person[] {
+      return people.map(person);
+    },
+
+    plan(from: IsoDate, to: IsoDate, today: IsoDate): PlanView {
+      return {
+        today,
+        days: dateRange(from, to).map((date) => ({
+          date,
+          cooks: cooksOn(date).map(cookCard),
+          note: noteByDate.get(date) ?? null,
+        })),
+      };
+    },
+
+    /** The next 14 days with their dishes' ingredient lines (design 6.11). */
+    groceries(today: IsoDate): GroceriesView {
+      return {
+        today,
+        days: dateRange(today, addDays(today, GROCERY_DAYS - 1)).map((date) => ({
+          date,
+          note: noteByDate.get(date) ?? null,
+          dishes: cooksOn(date).map((cook) => {
+            const d = dishesById.get(cook.dishId)!;
+            return {
+              cookId: cook.id,
+              dish: dishRef(d),
+              recipeYield: d.recipe?.recipeYield ?? null,
+              ingredients: d.recipe?.recipeIngredient ?? [],
+              cookbookTitle: d.cookbookTitle,
+              cookbookPage: d.cookbookPage,
+              linkUrl: d.linkUrl,
+            };
+          }),
+        })),
+      };
+    },
+
+    cookCard(cookId: string): CookCard | null {
+      const cook = cooksById.get(cookId);
+      return cook ? cookCard(cook) : null;
+    },
+
+    cookSummary(cookId: string): CookSummary | null {
+      const cook = cooksById.get(cookId);
+      return cook ? cookSummary(cook) : null;
+    },
+
+    daySheet(date: IsoDate, today: IsoDate): DaySheet {
+      return {
+        date,
+        today,
+        people: people.map(person),
+        cooks: cooksOn(date).map((cook) => ({
+          id: cook.id,
+          dish: dishRef(dishesById.get(cook.dishId)!),
+          feedback: orderedFeedback(cook.id).map((f) => ({
+            personId: f.personId,
+            stars: f.stars,
+            comment: f.comment,
+            madeIt: f.madeIt,
+          })),
+          photos: photosFor(cook.id).map(photoUrls),
+        })),
+      };
+    },
+
+    dishList(query: DishQuery): DishListItem[] {
+      const q = query.q ?? '';
+      const sort = query.sort ?? (q.trim() ? 'relevance' : 'name');
+      const archived = query.archived ?? 'hide';
+      const compare = compareDishes(sort, q);
+      // `last`: archived dishes after all the others, each group in the sort's order.
+      const archivedLast = (a: { archived: boolean }, b: { archived: boolean }) =>
+        Number(a.archived) - Number(b.archived);
+      return rows.dishes
+        .filter((d) => matchesQuery(d.name, q))
+        .filter((d) =>
+          archived === 'hide'
+            ? d.archivedAt === null
+            : archived === 'only'
+              ? d.archivedAt !== null
+              : true,
+        )
+        .map((d) => ({
+          id: d.id,
+          name: d.name,
+          cover: cover(d.id),
+          siteIcon: siteIconOf(d),
+          stats: statsOfDish(d.id),
+          archived: d.archivedAt !== null,
+          createdAt: d.createdAt,
+        }))
+        .sort((a, b) => archivedLast(a, b) || compare(a, b))
+        .map(({ createdAt: _added, ...item }) => item);
+    },
+
+    /** The Ideas shelves (design 6.9), every shelf in order, empty ones included. */
+    ideas(today: IsoDate): IdeasView {
+      // An archived dish is never on a shelf (design 6.9).
+      const candidates = rows.dishes
+        .filter((d) => d.archivedAt === null)
+        .map((d) => ({
+          id: d.id,
+          name: d.name,
+          createdAt: d.createdAt,
+          stats: statsOfDish(d.id),
+          hasRecipe: hasRecipeSource(d),
+          planned: (cooksByDish.get(d.id) ?? []).some((c) => c.date >= today),
+        }));
+      const shelves = ideaShelves(candidates, today);
+      const item = (d: (typeof candidates)[number]): DishListItem => ({
+        id: d.id,
+        name: d.name,
+        cover: cover(d.id),
+        siteIcon: siteIconOf(dishesById.get(d.id)!),
+        stats: d.stats,
+        archived: false,
+      });
+      const saved = new Set(savedLinks().keys());
+      const current = rows.feedItems.filter((f) => isCurrentNewRecipe(f, today, saved));
+      return {
+        today,
+        shelves: IdeaShelfKey.options.map((key) => ({ key, dishes: shelves[key].map(item) })),
+        discover: discoverOrder(current).map(newRecipeCard),
+      };
+    },
+
+    dish(dishId: string): Dish | null {
+      const row = dishesById.get(dishId);
+      return row ? dish(row) : null;
+    },
+
+    dishDetail(dishId: string): DishDetail | null {
+      const row = dishesById.get(dishId);
+      if (!row) return null;
+      const cooks = cooksByDish.get(dishId) ?? [];
+      const stats = statsOfDish(dishId);
+      const counted = cooks
+        .map(cookSummary)
+        .filter((c) => c.stats.hasActivity)
+        .sort((a, b) => b.date.localeCompare(a.date));
+      const dishFeedback = cooks.flatMap((c) => feedbackFor(c.id));
+      return {
+        ...dish(row),
+        cover: cover(dishId),
+        stats,
+        perPerson: perPersonAverages(dishFeedback, people),
+        history: counted,
+        canDelete: checkDeleteDish(stats.timesCooked).ok,
+        archived: row.archivedAt !== null,
+      };
+    },
+  };
+}
+
+export type Views = ReturnType<typeof createViews>;

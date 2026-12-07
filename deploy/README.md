@@ -1,0 +1,221 @@
+# Deploying to the Raspberry Pi
+
+Crowd Pleasers runs on a Raspberry Pi as two Docker containers (`compose.yaml`):
+
+- **crowd-pleasers**: the server, serving the API, the photos and the app on port 8787 inside
+  Docker's own network. It publishes no port, so nothing on the home network can
+  reach it directly.
+- **cloudflared**: a Cloudflare Tunnel that connects out to Cloudflare and forwards
+  your hostname to `crowd-pleasers:8787`. Cloudflare Access in front of the hostname decides
+  who gets in.
+
+Docker restarts both on boot and on failure. The data lives in folders on the Pi
+(`/srv/crowd-pleasers/data` and `/srv/crowd-pleasers/data-backups`), outside the
+code checkout, so rebuilding or deleting the containers never touches it.
+
+## 1. Prepare the Pi
+
+You need a Pi 4 or 5 with at least 2 GB of memory, running a **64-bit** Raspberry
+Pi OS (Lite is fine). Check with `uname -m`: it should print `aarch64`.
+
+Install Docker (Docker's own install script), then let your user run it:
+
+```bash
+curl -fsSL https://get.docker.com | sh
+```
+
+```bash
+sudo usermod -aG docker $USER
+```
+
+Log out and back in, then check `docker compose version` works.
+
+Make the data folders, owned by the user the app runs as (uid 1000):
+
+```bash
+sudo mkdir -p /srv/crowd-pleasers/data /srv/crowd-pleasers/data-backups
+```
+
+```bash
+sudo chown -R 1000:1000 /srv/crowd-pleasers
+```
+
+## 2. Get the code onto the Pi
+
+```bash
+git clone https://github.com/paulajgriffin/crowd-pleasers.git ~/crowd-pleasers
+```
+
+```bash
+cd ~/crowd-pleasers/deploy && cp .env.example .env
+```
+
+Edit `.env`: set `HOUSEHOLD_TZ` (for example `America/New_York`). The tunnel
+token comes in the next step.
+
+**From a private copy.** If you keep your own copy of the repository private,
+the Pi has to sign in to GitHub to read it, and it is better that it keeps no
+login of its own. It can borrow your computer's SSH key for as long as you are
+connected (agent forwarding). The key must be one your GitHub account knows:
+GitHub, Settings, SSH and GPG keys. On your computer, add `ForwardAgent yes` to
+the Pi's entry in `~/.ssh/config`, or connect with `ssh -A`. Then, on the Pi,
+check that GitHub greets you by your user name, and clone by SSH instead:
+
+```bash
+ssh -T git@github.com
+```
+
+```bash
+git clone git@github.com:<you>/crowd-pleasers.git ~/crowd-pleasers
+```
+
+## 3. Create the tunnel and the Access application (in Cloudflare)
+
+These steps are yours, in your Cloudflare account. The hostname must be on a
+domain whose DNS is on Cloudflare.
+
+**Tunnel**
+
+1. Cloudflare dashboard → **Zero Trust** → **Networks** → **Tunnels** →
+   **Create a tunnel** → **Cloudflared**. Name it, for example `crowd-pleasers`.
+2. On the install page choose **Docker**. The command shown ends in
+   `--token eyJ...`. Copy just the token into `TUNNEL_TOKEN=` in `deploy/.env`.
+   (You don't run that command; `compose.yaml` runs cloudflared for you.)
+3. Add a **public hostname**: pick the subdomain and domain (for example
+   `meals.example.com`), service type **HTTP**, URL **`crowd-pleasers:8787`**.
+
+**Access** (do this before sharing the address: until it exists, the hostname
+is open to anyone)
+
+1. **Zero Trust** → **Access** → **Applications** → **Add an application** →
+   **Self-hosted**.
+2. Application domain: the same hostname.
+3. Add a policy: action **Allow**, include **Emails**, and list the household's
+   addresses. The default login method (a one-time PIN sent by email) is fine.
+
+**Calendar feed** (only if you want the calendar feed; design section 5). A
+calendar app cannot sign in to Access, so the feed's path gets its own
+application that lets anyone through. The secret in the link is then the only
+gate, and until someone makes a link on the Household page every address there
+answers "not found".
+
+1. **Access** → **Applications** → **Add an application** → **Self-hosted**.
+2. Application domain: the same hostname, with path **`calendar/`**.
+3. Add a policy: action **Bypass**, include **Everyone**.
+
+Access uses the most specific path, so `/calendar/…` skips the login and
+everything else still asks for it. Check from a private window: the app's
+address shows the Access login, and the link from the Household page downloads
+a `.ics` file.
+
+## 4. Start it
+
+```bash
+cd ~/crowd-pleasers/deploy && docker compose up -d --build
+```
+
+The first build on a Pi takes several minutes. Then:
+
+```bash
+docker compose ps
+```
+
+```bash
+docker compose logs -f crowd-pleasers
+```
+
+`crowd-pleasers` should show `healthy`, and its log a line starting `Crowd Pleasers server
+on http://0.0.0.0:8787`. In the Cloudflare dashboard the tunnel shows
+**Healthy**.
+
+## 5. Bring your existing data (optional)
+
+To start from the data on your Mac rather than an empty household: stop the
+server on the Mac, stop the app on the Pi, copy the database and photos, start
+again. From the Mac, in the repo folder (`pi` being the Pi's address):
+
+```bash
+ssh pi 'cd ~/crowd-pleasers/deploy && docker compose stop crowd-pleasers'
+```
+
+```bash
+rsync -av data/app.db data/photos pi:/srv/crowd-pleasers/data/
+```
+
+```bash
+ssh pi 'sudo chown -R 1000:1000 /srv/crowd-pleasers && rm -f /srv/crowd-pleasers/data/app.db-wal /srv/crowd-pleasers/data/app.db-shm && cd ~/crowd-pleasers/deploy && docker compose up -d'
+```
+
+Don't copy `data/e2e`; it is test data.
+
+## 6. Check it
+
+- From a phone **on mobile data**, open the hostname: the Access prompt appears,
+  an approved address gets in, and the plan, rate and review loop works,
+  including a photo upload.
+- From another device **on home wifi**, `http://<the Pi's address>:8787` must
+  not connect. Only the tunnel reaches the app.
+
+## Restarting and updating
+
+`restart.sh` restarts the server, waits until it is healthy, and makes sure the
+tunnel is running. If the server doesn't come up healthy, it prints the recent
+log instead.
+
+To restart, for example after changing `deploy/.env`:
+
+```bash
+~/crowd-pleasers/deploy/restart.sh
+```
+
+To update to the latest code (pull, rebuild, restart):
+
+```bash
+~/crowd-pleasers/deploy/update.sh
+```
+
+`update.sh` runs `restart.sh --update`; it has the same name in every app on the
+Pi. If the Pi reads a private copy by SSH (step 2), the pull works only in a
+session with your forwarded key, run as yourself: not under `sudo`, and not
+inside a `tmux` or `screen` session started earlier.
+
+Restarting is safe for the data: the server closes the database cleanly. After
+a reboot of the Pi there is nothing to do; Docker starts both containers.
+
+Migrations run when the server starts. Old images pile up; clear them now and
+then with `docker image prune`.
+
+The tunnel runs the version of `cloudflared` named in `compose.yaml`, so it
+changes only when that line does. To move to a newer one, change the version
+there and run `restart.sh`: its last step starts the tunnel on the new version.
+The app is unreachable for a few seconds while it does.
+
+## Snapshots and restore
+
+The server takes its daily snapshots into `/srv/crowd-pleasers/data-backups` as
+usual. To list them:
+
+```bash
+cd ~/crowd-pleasers/deploy && docker compose exec crowd-pleasers pnpm db:restore
+```
+
+To restore one, stop the app first:
+
+```bash
+docker compose stop crowd-pleasers
+```
+
+```bash
+docker compose run --rm crowd-pleasers pnpm db:restore <snapshot name>
+```
+
+```bash
+docker compose up -d
+```
+
+If restore says a server is still running after a crash, the lock file is
+stale: remove `/srv/crowd-pleasers/data/server.pid` and try again.
+
+**Off the Pi.** Snapshots sit on the Pi's SD card or disk, so they don't survive
+losing the Pi. Copy `/srv/crowd-pleasers/data-backups` somewhere else as well
+(an open item in the design doc, section 13).

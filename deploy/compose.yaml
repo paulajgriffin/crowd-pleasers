@@ -1,0 +1,35 @@
+# Crowd Pleasers on the Raspberry Pi: the app and a Cloudflare Tunnel beside it.
+# Run from this folder:  docker compose up -d --build
+# Settings come from deploy/.env (copy .env.example). Steps: deploy/README.md.
+
+name: crowd-pleasers
+
+services:
+  crowd-pleasers:
+    container_name: crowd-pleasers
+    build: ..
+    image: crowd-pleasers:latest
+    restart: unless-stopped
+    init: true
+    # No `ports:` on purpose. Nothing on the home network can reach the app;
+    # only cloudflared, on this compose network, can (design section 9, Access).
+    environment:
+      HOUSEHOLD_NAME: ${HOUSEHOLD_NAME:-Our household}
+      HOUSEHOLD_TZ: ${HOUSEHOLD_TZ:?set HOUSEHOLD_TZ in deploy/.env}
+      TZ: ${HOUSEHOLD_TZ}
+    volumes:
+      - ${DATA_ROOT:-/srv/crowd-pleasers}/data:/data
+      - ${DATA_ROOT:-/srv/crowd-pleasers}/data-backups:/data-backups
+
+  cloudflared:
+    container_name: crowd-pleasers-tunnel
+    # A named version, not `latest`, so the tunnel changes only when this line
+    # does (design section 9). Releases: github.com/cloudflare/cloudflared/releases
+    image: cloudflare/cloudflared:2026.12.0
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in deploy/.env}
+    depends_on:
+      crowd-pleasers:
+        condition: service_healthy

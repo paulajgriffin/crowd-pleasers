@@ -1,0 +1,1 @@
+ALTER TABLE `dish` ADD `archived_at` text;

@@ -1,0 +1,61 @@
+/* ChoiceList: full-width tappable rows (pick a day, and similar). */
+
+.cp-choices {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.cp-choices > li + li {
+  border-top: 1px solid var(--line);
+}
+.cp-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--control-lg);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  background: var(--paper-raised);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+.cp-choice:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.cp-choice:focus-visible {
+  box-shadow: inset var(--focus-ring);
+}
+.cp-choice:disabled {
+  cursor: default;
+}
+.cp-choice:disabled:not([aria-busy='true']) .cp-choice__text {
+  opacity: 0.55;
+}
+.cp-choice__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.cp-choice__title {
+  font-weight: 600;
+  color: var(--ink);
+}
+.cp-choice__detail {
+  overflow: hidden;
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cp-choice__go {
+  flex: none;
+  color: var(--accent);
+}

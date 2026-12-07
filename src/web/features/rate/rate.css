@@ -1,0 +1,39 @@
+/* Layout only for the rating sheet. Controls come from the kit. */
+
+/* ---------------------------------------------------------- Day rating sheet */
+
+.rate-sheet {
+  min-height: 100dvh;
+}
+/* In the desktop modal the dialog sets the height and scrolls. */
+.rate-sheet--modal {
+  min-height: 0;
+}
+.rate-sheet__body {
+  max-width: var(--reading-max);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4) calc(var(--space-12) + env(safe-area-inset-bottom));
+}
+.rate-sheet__sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.rate-section {
+  scroll-margin-top: calc(var(--topbar-h) + var(--space-4));
+}
+.rate-section__photos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+@media (min-width: 900px) {
+  .rate-sheet__body {
+    padding-top: var(--space-6);
+  }
+  .rate-sheet__sections {
+    gap: var(--space-6);
+  }
+}

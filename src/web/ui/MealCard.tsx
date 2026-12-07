@@ -1,0 +1,105 @@
+import type { HTMLAttributes, ReactNode } from 'react';
+import { Link } from 'react-router';
+import type { DishRef } from '../../shared/types';
+import { PhotoTile } from './Photo';
+import { SiteIcon } from './SiteIcon';
+import './MealCard.css';
+
+/**
+ * A day's dishes on the desktop Plan (design 6.1, "The days"): one card of
+ * DishRows, two across, in the day's order. Every dish is the same row; none
+ * is drawn larger. The card is as tall as its rows, so nothing scrolls in it.
+ * Where the card is too narrow for two names side by side (under 445px) the
+ * rows are one across, so that no word is broken in the middle.
+ *
+ * `action` goes at the end of the card (today's Rate button). `quiet` is a
+ * past day: the same rows without the raised surface.
+ *
+ * While a dish is dragged, `data-drop-mark="before"` or `"after"` on a child
+ * draws the line where it will land, beside that row.
+ */
+export function MealCard({
+  children,
+  action,
+  quiet,
+  className,
+  ...rest
+}: {
+  /** One node per dish: a DishRow, or a wrapper around one. */
+  children: ReactNode;
+  action?: ReactNode;
+  quiet?: boolean;
+} & HTMLAttributes<HTMLDivElement>) {
+  return (
+    // The box measures the card's width, for the one-across form (MealCard.css).
+    <div className="cp-meal-box">
+      <div
+        className={['cp-meal', quiet && 'cp-meal--quiet', className].filter(Boolean).join(' ')}
+        {...rest}
+      >
+        {children}
+        {action && <div className="cp-meal__action">{action}</div>}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A dish as a compact row: a small photo (56×42) or its placeholder tile, with
+ * the site badge on its corner; the name in full, wrapping as it needs; a meta
+ * line under the name; and `end`, a control that is always shown (the dish's
+ * menu on a day, Add in the recipe box's list).
+ *
+ * The photo and the name are one link (`to`); `end` stays separately
+ * clickable. `muted` is the greyed "No feedback" state. `surface` draws the
+ * row as a small card of its own (the recipe box's list); without it the row
+ * sits on its MealCard.
+ */
+export function DishRow({
+  dish,
+  to,
+  meta,
+  end,
+  muted,
+  surface,
+  label,
+}: {
+  dish: DishRef;
+  to?: string;
+  meta?: ReactNode;
+  end?: ReactNode;
+  muted?: boolean;
+  surface?: boolean;
+  /** Accessible name for the link; defaults to the dish name. */
+  label?: string;
+}) {
+  return (
+    <article
+      className={['cp-dish-row', surface && 'cp-dish-row--surface', muted && 'cp-dish-row--muted']
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <div className="cp-dish-row__media">
+        <PhotoTile photo={dish.cover} name={dish.name} variant="thumb" ratio="4 / 3" />
+        {dish.siteIcon && (
+          <span className="cp-dish-row__site">
+            <SiteIcon src={dish.siteIcon} variant="badge" size={18} />
+          </span>
+        )}
+      </div>
+      <div className="cp-dish-row__body">
+        <h3 className="cp-dish-row__name">
+          {to ? (
+            <Link to={to} className="cp-dish-row__link" aria-label={label}>
+              {dish.name}
+            </Link>
+          ) : (
+            dish.name
+          )}
+        </h3>
+        {meta && <div className="cp-dish-row__meta">{meta}</div>}
+      </div>
+      {end && <div className="cp-dish-row__end">{end}</div>}
+    </article>
+  );
+}

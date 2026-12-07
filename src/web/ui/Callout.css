@@ -1,0 +1,20 @@
+/* A few lines set apart from what is around them. */
+
+.cp-callout {
+  overflow-wrap: anywhere;
+}
+.cp-callout--accent {
+  padding: var(--space-2) var(--space-3);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.cp-callout--quiet {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--line-strong);
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+  white-space: pre-wrap;
+}

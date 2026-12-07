@@ -1,0 +1,114 @@
+/* Groceries (design 6.11): layout only; chips, steppers and lines come from the kit. */
+
+.groceries {
+  padding-bottom: var(--space-8);
+}
+.groceries__layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.groceries__plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.groceries__summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.groceries__summary > .cp-muted {
+  font-weight: 400;
+}
+.groceries__days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.groceries__dishes,
+.groceries__sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.groceries__dish {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--control-lg);
+  padding: var(--space-2) 0;
+}
+.groceries__dish + .groceries__dish {
+  border-top: 1px solid var(--line);
+}
+.groceries__dish-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.groceries__list {
+  min-width: 0;
+}
+.groceries__add {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.groceries__add > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.groceries__line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+.groceries__line > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.groceries__line > button:last-child:not(:first-child) {
+  margin-top: var(--space-2);
+}
+/* A line can be dragged to another section (design 6.11): no text selection or long-press menu. */
+.groceries__line {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.groceries__line[data-dragging] {
+  opacity: 0.35;
+}
+/* The dragged line, following the pointer (moved by drag.ts). */
+.groceries-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  border-radius: var(--radius-sm);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-pop);
+  pointer-events: none;
+}
+.groceries__clear {
+  display: flex;
+  justify-content: center;
+  padding-top: var(--space-2);
+}
+
+@media (min-width: 900px) {
+  .groceries__layout {
+    display: grid;
+    grid-template-columns: minmax(320px, 5fr) minmax(0, 7fr);
+    align-items: start;
+    gap: var(--space-8);
+  }
+  .groceries__plan {
+    position: sticky;
+    top: calc(var(--topbar-h) + var(--space-4));
+  }
+}

@@ -1,0 +1,183 @@
+/* DayPanel: one day on the Plan screen (a block on a phone, a row on desktop). */
+
+.cp-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  background: var(--paper-sunk);
+}
+.cp-day--today {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.cp-day--past {
+  background: transparent;
+  border-color: var(--line);
+}
+
+.cp-day__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 40px;
+}
+.cp-day__end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin: -6px -6px 0 0;
+}
+.cp-day__end:empty {
+  display: none;
+}
+.cp-day__titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cp-day__title {
+  font-size: var(--text-lg);
+  line-height: 1.1;
+}
+.cp-day--past .cp-day__title {
+  color: var(--ink-soft);
+}
+.cp-day__subtitle {
+  font-size: var(--text-sm);
+  color: var(--ink-faint);
+}
+.cp-day__note {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--accent-strong);
+}
+
+.cp-day__body {
+  --day-gap: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--day-gap);
+}
+.cp-day__body:empty {
+  display: none;
+}
+/*
+ * The footer follows the cards rather than sitting at the bottom of a tall
+ * column, so a search that opens in it grows downward from where it was
+ * tapped instead of sliding up under the pointer.
+ */
+.cp-day__footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/*
+ * A row of the desktop worktop: the day on the left, its contents in the
+ * middle, its action on the right. No surface of its own; as tall as its
+ * contents, so a busy day only makes itself taller.
+ */
+.cp-day--row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-1) 10px var(--space-1) var(--space-3);
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: transparent;
+  box-shadow: none;
+  transition:
+    border-color var(--dur) var(--ease),
+    background var(--dur) var(--ease);
+}
+.cp-day--row .cp-day__head {
+  min-height: 0;
+}
+.cp-day--row .cp-day__titleline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-1);
+}
+.cp-day--row .cp-day__title {
+  font-size: var(--text-md);
+}
+.cp-day--row .cp-day__subtitle,
+.cp-day--row .cp-day__note {
+  font-size: var(--text-xs);
+}
+.cp-day--row .cp-day__note {
+  overflow-wrap: anywhere;
+}
+.cp-day--row .cp-day__body {
+  --day-gap: 6px;
+  min-width: 0;
+}
+.cp-day--row .cp-day__end {
+  margin: 0;
+}
+.cp-day--row.cp-day--past {
+  border-color: transparent;
+}
+.cp-day--row.cp-day--today {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--paper));
+  box-shadow: none;
+}
+/* The day the recipe box is adding to; over today's accent when it is today. */
+.cp-day--row[data-picked] {
+  border-color: var(--ink);
+  background: var(--paper-raised);
+}
+
+/*
+ * Drag-and-drop targets (set by the Plan while a card is dragged):
+ *   data-drop="ok"    the card can be dropped here
+ *   data-drop="no"    it can't (shown dimmed)
+ *   data-drop-over    the pointer is over an allowed day
+ *   data-drop-mark    on a card: the dragged card lands before or after it
+ */
+.cp-day[data-drop='ok'] {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+.cp-day[data-drop='no'] {
+  opacity: 0.45;
+}
+.cp-day[data-drop-over='true'] {
+  border-style: solid;
+  background: var(--accent-soft);
+}
+
+/*
+ * Where a dragged card will land among the day's cards: a line in the gap
+ * before or after one of the panel's children (data-drop-mark="before" or
+ * "after"). Drawn over the gap, so nothing shifts while dragging.
+ */
+.cp-day__body > [data-drop-mark] {
+  position: relative;
+}
+.cp-day__body > [data-drop-mark]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.cp-day__body > [data-drop-mark='before']::before {
+  top: calc(var(--day-gap) / -2 - 1.5px);
+}
+.cp-day__body > [data-drop-mark='after']::before {
+  bottom: calc(var(--day-gap) / -2 - 1.5px);
+}

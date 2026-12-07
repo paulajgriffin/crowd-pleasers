@@ -1,0 +1,9 @@
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+  sharp: true
+
+# drizzle-kit's loader asks for an old esbuild with a known flaw in its dev
+# server (which nothing here runs). Give it the one drizzle-kit itself uses.
+overrides:
+  '@esbuild-kit/core-utils>esbuild': ^0.25.12

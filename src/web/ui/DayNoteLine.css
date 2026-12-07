@@ -1,0 +1,46 @@
+/* DayNoteLine: a day note on the Plan, a dish card without a picture. */
+
+.cp-daynote {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  /* The dish card's surface (kit.css .cp-dish-card) and its name's type. */
+  padding: var(--space-2) var(--space-1) var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--paper-raised);
+  box-shadow: var(--shadow-card);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: var(--text-md);
+  line-height: var(--leading-tight);
+  color: var(--ink);
+}
+.cp-daynote__body {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.cp-daynote__icon {
+  flex: none;
+  color: var(--ink-faint);
+}
+.cp-daynote__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cp-daynote__menu {
+  flex: none;
+}
+/* A row of the desktop worktop: a line on a sunk background, not a card. */
+.cp-daynote--line {
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  background: var(--paper-sunk);
+  box-shadow: none;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--ink-soft);
+}

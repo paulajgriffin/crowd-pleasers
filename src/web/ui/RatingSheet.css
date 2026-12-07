@@ -1,0 +1,109 @@
+/* Day rating sheet pieces: dish section head, person rows (design 6.2). */
+
+.cp-dish-head {
+  container-type: inline-size;
+  padding: var(--space-4);
+}
+.cp-dish-head__grid {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  grid-template-areas: 'thumb name actions';
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.cp-dish-head__thumb {
+  grid-area: thumb;
+  align-self: start;
+}
+.cp-dish-head__name {
+  grid-area: name;
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+.cp-dish-head__actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+@container (max-width: 480px) {
+  .cp-dish-head__grid {
+    grid-template-columns: 56px minmax(0, 1fr);
+    grid-template-areas:
+      'thumb name'
+      'thumb actions';
+  }
+  .cp-dish-head__actions {
+    justify-self: start;
+  }
+}
+
+.cp-raters {
+  container-type: inline-size;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cp-rater {
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.cp-rater:last-child {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+.cp-rater[data-open='true'] {
+  background: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+}
+.cp-rater__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+}
+.cp-rater__who {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-2) 0 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.cp-rater__note {
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+.cp-rater__chevron {
+  flex: none;
+  color: var(--ink-faint);
+  transition: transform var(--dur) var(--ease);
+}
+.cp-rater__who[aria-expanded='true'] .cp-rater__chevron {
+  transform: rotate(180deg);
+}
+.cp-rater__stars {
+  margin-left: auto;
+}
+.cp-rater__error {
+  padding: var(--space-1) 0 var(--space-2);
+}
+.cp-rater__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-1) 0 var(--space-3);
+}
+
+/* Narrow sheet (a phone): stars get their own line, lined up with the name. */
+@container (max-width: 520px) {
+  .cp-rater__stars {
+    flex-basis: 100%;
+    margin-left: calc(32px + var(--space-2) - 3px);
+    margin-top: calc(-1 * var(--space-2));
+  }
+}

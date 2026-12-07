@@ -1,0 +1,156 @@
+/* Layout for the /kit gallery only. Not part of the kit. */
+
+.kit-lede {
+  max-width: 62ch;
+  color: var(--ink-soft);
+}
+.kit-part {
+  margin: var(--space-12) 0 var(--space-4);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-xl);
+}
+
+.kit-samples {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .kit-samples {
+    grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.kit-sample {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.kit-sample__label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-faint);
+}
+
+/* Specimens */
+.kit-specimen {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--line);
+}
+@media (min-width: 900px) {
+  .kit-specimen {
+    grid-template-columns: 200px 1fr;
+  }
+}
+.kit-specimen__title {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.kit-specimen__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.kit-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+.kit-swatch {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: var(--space-2);
+  align-items: center;
+}
+.kit-swatch__chip {
+  grid-row: span 2;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+}
+.kit-swatch__name {
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+.kit-swatch__var {
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+.kit-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: var(--space-3);
+}
+.kit-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+.kit-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-3);
+}
+.kit-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--space-4);
+}
+
+/* A short scrolling box, to show that a Menu's list is not cut off by one. */
+.kit-scrollbox {
+  max-width: 320px;
+  max-height: 120px;
+  overflow-y: auto;
+  padding: var(--space-1) var(--space-3);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-md);
+}
+.kit-scrollbox__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* The width of the desktop Plan's days column, for the worktop's pieces. */
+.kit-worktop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 640px;
+}
+/* A meal card as narrow as in a 900px window, where it goes one across. */
+.kit-worktop__narrow {
+  max-width: 340px;
+}
+
+/* The recipe box fills the height it is given: two boxes of the Plan's widths. */
+.kit-boxes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+.kit-box {
+  flex: 0 1 auto;
+  width: 100%;
+  height: 520px;
+}
+.kit-box--cards {
+  max-width: 548px;
+}
+.kit-box--list {
+  max-width: 316px;
+}

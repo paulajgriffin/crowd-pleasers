@@ -1,0 +1,62 @@
+/* Layout only for the Household screen (design 6.7). Controls come from the kit. */
+
+.household {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: var(--space-6);
+}
+.household__lede {
+  max-width: var(--reading-max);
+  margin-bottom: var(--space-5);
+}
+.household__list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.household__list > li {
+  display: flex;
+  flex-direction: column;
+}
+.household__list > li > * {
+  flex: 1;
+}
+@media (min-width: 900px) {
+  .household__list {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: var(--space-5);
+  }
+}
+.household__person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-4);
+}
+.household__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-top: var(--space-1);
+}
+.household__name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.household__name {
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+.household__calendar,
+.household__device {
+  max-width: var(--reading-max);
+  margin-top: var(--space-6);
+}
+.household__remove {
+  margin-right: auto;
+}

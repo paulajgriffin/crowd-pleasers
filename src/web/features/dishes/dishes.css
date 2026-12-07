@@ -1,0 +1,366 @@
+/* Layout only for the Dishes screens (design 6.4–6.6). Controls come from the kit. */
+
+/* ---------------------------------------------------------------- List */
+
+.dishes__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.dishes__search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.dishes__sort {
+  flex: 0 0 auto;
+  min-width: 170px;
+}
+.dishes__archived-link {
+  margin-top: var(--space-6);
+}
+.dishes__count {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-sm);
+}
+.dishes__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dishes__list--grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-5);
+}
+.dishes__list > li {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dishes__list > li > * {
+  flex: 1;
+}
+
+@media (min-width: 900px) {
+  .dishes__tools {
+    flex-wrap: nowrap;
+  }
+  .dishes__search {
+    flex: 0 1 420px;
+  }
+}
+
+/* ---------------------------------------------------------- Dish page */
+
+.dish {
+  padding-bottom: var(--space-6);
+}
+/*
+ * Phone: one column in the page's order (design 6.5): photo, This cook and
+ * Last time, notes and recipe, then the numbers, the source and Earlier.
+ */
+.dish__layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.dish__side,
+.dish__main,
+.dish__rest,
+.dish__cooks,
+.dish__below {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.dish__main,
+.dish__below {
+  gap: var(--space-8);
+}
+.dish__below {
+  margin-top: var(--space-10);
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--line);
+}
+.dish__this-cook {
+  min-width: 0;
+}
+/* The recipe: the yield line with the multiple, the notice, then its parts. */
+.dish__recipe {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.dish__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.dish__headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.dish__headline-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  color: var(--ink-soft);
+}
+.dish__people {
+  display: grid;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
+  justify-items: start;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dish__people > li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  justify-items: start;
+  align-items: center;
+}
+.dish__person-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-weight: 600;
+}
+.dish__person-avg {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dish__person-count {
+  font-size: var(--text-sm);
+}
+.dish__source {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dish__source > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.dish__source svg,
+.dish__source .cp-site-icon {
+  flex: none;
+  margin-top: 3px;
+  color: var(--ink-faint);
+}
+.dish__history {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dish__cook {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.dish__cook-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+.dish__cook-date {
+  font-size: var(--text-md);
+}
+.dish__cook-date--focused {
+  font-size: var(--text-lg);
+}
+.dish__cook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.dish__cook-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+/* This cook with nothing to read yet: one line, the day and the way to rate it. */
+.dish__cook-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.dish__cook-line-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  margin-right: auto;
+}
+
+@media (min-width: 900px) {
+  /* No recipe: the photo on the left, the rest on the right. */
+  .dish__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: var(--space-10);
+    align-items: start;
+  }
+  .dish__rest {
+    gap: var(--space-8);
+  }
+  /*
+   * With a recipe: the reading column is the wide one, on the left. The photo
+   * and the cooks are on the right and stay in view while the recipe scrolls,
+   * so what was said last time can be read beside any step.
+   */
+  .dish__layout--recipe {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  }
+  .dish__main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .dish__side {
+    grid-column: 2;
+    grid-row: 1;
+    position: sticky;
+    top: calc(var(--topbar-h) + var(--space-4));
+    /* Taller than the window (a long comment in a short window): it scrolls on its own. */
+    max-height: calc(100dvh - var(--topbar-h) - var(--space-8));
+    overflow-y: auto;
+    scrollbar-width: none;
+    /* Room for the cards' shadows inside the scrolling box. */
+    margin: calc(-1 * var(--space-2));
+    padding: var(--space-2);
+  }
+  .dish__below {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--space-10);
+    align-items: start;
+  }
+}
+
+/* ---------------------------------------------------------- Dish form */
+
+.dish-form-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: var(--reading-max);
+  padding-bottom: var(--space-6);
+}
+.dish-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.dish-form__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5rem;
+  gap: var(--space-3);
+}
+.dish-form__photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.dish-form__photo-tile {
+  flex: 0 0 160px;
+}
+.dish-form__photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.dish-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+}
+.dish-form__actions-end {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+/* With "Save and add another", three buttons do not fit a phone's width:
+   stack them, Save on top. */
+.dish-form__actions-end--stack {
+  flex-direction: column-reverse;
+  align-items: stretch;
+  width: 100%;
+  margin-left: 0;
+}
+@media (min-width: 900px) {
+  .dish-form__actions-end--stack {
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    margin-left: auto;
+  }
+}
+
+/* Schedule (design 6.5) */
+.dish__archived {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  gap: var(--space-2) var(--space-3);
+}
+.dish__scheduled {
+  display: flex;
+  align-items: center;
+  margin: calc(-1 * var(--space-2)) 0 var(--space-4);
+  gap: var(--space-2);
+  color: var(--ok);
+  font-weight: 600;
+}
+.schedule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.schedule .cp-choices {
+  max-height: min(52vh, 560px);
+  overflow-y: auto;
+}
+.schedule__other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.schedule__other .cp-field {
+  flex: 1 1 180px;
+}

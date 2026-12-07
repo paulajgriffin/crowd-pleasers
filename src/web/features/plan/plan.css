@@ -1,0 +1,230 @@
+/* Plan screen layout only (design 6.1). Controls, panels and rows come from the kit. */
+
+/*
+ * Desktop, the worktop: the days in a column on the left, the recipe box on
+ * the right. From about 1200px the recipe box is wide enough for dish cards;
+ * below that it is about a third of the window and lists dish rows.
+ */
+.plan--wide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 31vw, 360px);
+  gap: var(--space-5);
+  align-items: start;
+  /* The recipe box ends 14px above the window's edge, not a page margin above it. */
+  margin-bottom: calc(14px - var(--space-12));
+}
+@media (min-width: 1200px) {
+  .plan--wide {
+    grid-template-columns: minmax(0, 1fr) clamp(440px, 38vw, 548px);
+    gap: 28px;
+  }
+}
+.plan-days {
+  min-width: 0;
+  padding-bottom: var(--space-8);
+}
+.plan-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.plan-foot {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-1);
+  scroll-margin-bottom: var(--space-8);
+}
+/* The recipe box stays in place while the days scroll, and scrolls inside itself. */
+.plan-box {
+  position: sticky;
+  top: calc(var(--topbar-h) + 14px);
+  height: calc(100dvh - var(--topbar-h) - 28px);
+  min-height: 320px;
+  margin-top: 14px;
+}
+/* Under the recipe box's search while a day is picked: "On this day" and "Not cooking?". */
+.plan-box-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: 10px;
+  font-size: var(--text-sm);
+}
+.plan-box-day .plan-note {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+/* The label beside its buttons: the box is wide enough, and short of height. */
+.plan-box-day .plan-note__label {
+  flex-basis: auto;
+}
+/* A dish in the recipe box can be dragged onto a day. */
+[data-dish-id][draggable='true'] {
+  cursor: grab;
+}
+[data-dish-id][data-dragging='true'] {
+  opacity: 0.4;
+}
+
+/* Today's Cook and Rate buttons, side by side: across the day on a phone. */
+.plan-today-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+/* On the worktop they are as wide as their words, at the end of today's meal card. */
+.plan-today-actions--end {
+  display: flex;
+}
+/*
+ * In a narrow meal card (the kit's one-across form, MealCard.css) two buttons
+ * side by side would squeeze the last dish's name until its words broke, so
+ * Cook goes above Rate.
+ */
+@container cp-meal (max-width: 444.98px) {
+  .plan-today-actions--end {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* Phone: one column of days, Earlier above and Show more below. */
+.plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.plan-more {
+  margin-top: var(--space-4);
+}
+
+/* The add dialog's field, its error and "On this day" (phone). */
+.plan-add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* The "Not cooking?" row in the add dialog: a wrapping row of small buttons, or the note field. */
+.plan-note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.plan-note__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* The label on its own line, the buttons in a row under it. */
+.plan-note__label {
+  flex-basis: 100%;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Room for the note before its buttons; on a phone the buttons wrap under it. */
+.plan-note__text {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plan-note__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* The optional detail after a quick pick: the field, its Add button beside the input. */
+.plan-note__detail {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.plan-note__detail > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Drag to move (desktop) */
+.plan-drag {
+  cursor: grab;
+}
+.plan-drag[data-dragging='true'] {
+  opacity: 0.4;
+}
+.plan-error {
+  margin-bottom: var(--space-4);
+}
+
+/* Press and hold to move and reorder (phone) */
+.plan-hold {
+  /* No text selection, iPhone link preview or magnifier on a long press. */
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform 450ms var(--ease);
+}
+/* While held, the card sinks a little until it lifts. */
+.plan-hold[data-pressing='true'] {
+  transform: scale(0.97);
+}
+/* Its place while it is lifted. */
+.plan-hold[data-dragging='true'] {
+  opacity: 0.3;
+}
+/* The handle drags; the rest of the card still scrolls the page. */
+.plan-handle {
+  touch-action: none;
+  align-self: center;
+}
+.plan-hold[data-reordering='true'] {
+  animation: plan-settle 200ms var(--ease);
+}
+@keyframes plan-settle {
+  from {
+    transform: scale(0.97);
+  }
+}
+/* The lifted card follows the finger. */
+.plan-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 40;
+  pointer-events: none;
+  will-change: transform;
+}
+.plan-ghost > * {
+  box-shadow: var(--shadow-pop);
+  transform: scale(1.04) rotate(-1deg);
+}
+/* Over the bottom tabs: you leave Reorder mode with Done before going anywhere. */
+.plan-reorder-bar {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  padding: var(--space-2) var(--space-4) calc(var(--space-2) + env(safe-area-inset-bottom));
+  background: var(--paper-raised);
+  border-top: 1px solid var(--line);
+  box-shadow: var(--shadow-pop);
+}
+.plan-reorder-bar__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+}
+.plan-reorder-bar__text strong {
+  font-size: var(--text-md);
+  color: var(--ink);
+}

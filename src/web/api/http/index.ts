@@ -1,0 +1,37 @@
+/**
+ * The http Api: the same interface as the fake, talking to the real server.
+ * One file per area; Phase 2 agents each fill in their own (see the plan).
+ */
+import type { Bootstrap } from '../../../shared/types';
+import type { Api } from '../types';
+import { calendar } from './calendar';
+import { request } from './client';
+import { cooks } from './cooks';
+import { days } from './days';
+import { dishes } from './dishes';
+import { feedback } from './feedback';
+import { groceries } from './groceries';
+import { ideas } from './ideas';
+import { linkPreview } from './linkPreview';
+import { newRecipes } from './newRecipes';
+import { people } from './people';
+import { photos } from './photos';
+import { plan } from './plan';
+
+export function createHttpApi(): Api {
+  return {
+    bootstrap: () => request<Bootstrap>('GET', '/bootstrap'),
+    people,
+    dishes,
+    linkPreview,
+    plan,
+    cooks,
+    days,
+    feedback,
+    photos,
+    ideas,
+    groceries,
+    newRecipes,
+    calendar,
+  };
+}

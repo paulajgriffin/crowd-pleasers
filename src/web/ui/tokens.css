@@ -1,0 +1,144 @@
+/*
+ * Design tokens: warm and tool-like (design section 8): cream paper, one
+ * terracotta accent, amber stars, one sans-serif family.
+ * Every colour, size and font in the app comes from here. Light theme only.
+ *
+ * Layout breakpoint: 900px. Below it is the phone layout (bottom tabs, day
+ * list); at or above it is the desktop layout (top bar, the Plan's worktop). CSS media
+ * queries cannot read custom properties, so the number is repeated in
+ * `@media (min-width: 900px)` rules and in `useIsWide()` (ui/hooks.ts).
+ */
+@import '@fontsource-variable/figtree/wght.css';
+@import '@fontsource-variable/figtree/wght-italic.css';
+
+:root {
+  /* Paper and ink */
+  --paper: #fbf6ee;
+  --paper-raised: #fffcf7;
+  --paper-sunk: #f3eadc;
+  --ink: #2a211c;
+  --ink-soft: #5e5249;
+  --ink-faint: #7a6d62;
+  --line: #e7dbcb;
+  --line-strong: #d6c6b2;
+
+  /* One warm accent */
+  --accent: #c24a2c;
+  --accent-strong: #a33b20;
+  --accent-soft: #f7e2d8;
+  --on-accent: #ffffff;
+
+  /* Stars */
+  --star: #e0a126;
+  --star-empty: #e2d4bf;
+
+  /* States */
+  --danger: #b42318;
+  --danger-strong: #8f1c13;
+  --danger-soft: #fbe4e1;
+  --ok: #3f7a4a;
+  --ok-strong: #2f5c38;
+  --ok-soft: #e6efe1;
+  --focus-ring: 0 0 0 3px rgba(194, 74, 44, 0.35);
+
+  /* Placeholder tiles: a soft background and a darker ink for the initial */
+  --tint-0-bg: #dde5d3;
+  --tint-0-ink: #3f5a3a;
+  --tint-1-bg: #f6dcc4;
+  --tint-1-ink: #8a4a1c;
+  --tint-2-bg: #f2d6d3;
+  --tint-2-ink: #8a3a36;
+  --tint-3-bg: #f2e6bd;
+  --tint-3-ink: #6b5714;
+  --tint-4-bg: #e9d6c8;
+  --tint-4-ink: #6b4433;
+  --tint-5-bg: #e4d7e3;
+  --tint-5-ink: #5d3b5a;
+
+  /* Type */
+  /* One sans-serif family throughout; headings are the same face, heavier. */
+  --font-display: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display-weight: 700;
+  --display-tracking: -0.015em;
+  --text-xs: 0.8125rem; /* 13 */
+  --text-sm: 0.9375rem; /* 15 */
+  --text-md: 1.0625rem; /* 17, body */
+  --text-read: 1.125rem; /* 18: a recipe read from a step away on a phone */
+  --text-lg: 1.25rem; /* 20 */
+  --text-xl: 1.625rem; /* 26 */
+  --text-2xl: 2.125rem; /* 34 */
+  --leading-tight: 1.2;
+  --leading-body: 1.45;
+
+  /* Space (4px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Shape and depth */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(60, 40, 20, 0.06), 0 4px 14px rgba(60, 40, 20, 0.07);
+  --shadow-pop: 0 2px 6px rgba(60, 40, 20, 0.1), 0 12px 32px rgba(60, 40, 20, 0.14);
+
+  /* Sizes */
+  --tap: 44px; /* minimum tap target */
+  --star-size-lg: 40px; /* rating sheet on a phone: a child's thumb */
+  --star-size-md: 28px;
+  --star-size-sm: 16px;
+  --page-max: 1360px;
+  --reading-max: 640px;
+  --topbar-h: 64px;
+  --tabbar-h: 64px;
+
+  --control-lg: 52px; /* the large button; a row that is a control */
+  --thumb: 64px; /* the photo on a dish row */
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+}
+
+/*
+ * Phone: everything a size down, so that more fits on a screen (design
+ * section 8, Phone sizes). Type and space shrink; three things do not:
+ * tap targets (44px), the rating sheet's stars (40px) and the recipe's
+ * reading size (18px). A field's text is never under 16px (kit.css), or
+ * iOS zooms the page when it is focused.
+ */
+@media (max-width: 899.98px) {
+  :root {
+    --text-xs: 0.75rem; /* 12 */
+    --text-sm: 0.8125rem; /* 13 */
+    --text-md: 0.9375rem; /* 15, body */
+    --text-lg: 1.0625rem; /* 17 */
+    --text-xl: 1.375rem; /* 22 */
+    --text-2xl: 1.75rem; /* 28 */
+
+    --space-3: 10px;
+    --space-4: 12px;
+    --space-5: 16px;
+    --space-6: 20px;
+    --space-8: 24px;
+    --space-10: 32px;
+    --space-12: 40px;
+
+    --radius-md: 12px;
+    --radius-lg: 16px;
+
+    --topbar-h: 52px;
+    --tabbar-h: 56px;
+    --control-lg: 48px;
+    --thumb: 52px;
+  }
+}

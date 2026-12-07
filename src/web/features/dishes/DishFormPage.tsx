@@ -1,0 +1,579 @@
+/**
+ * Design 6.6: the dish form, for `/dishes/new` and `/dishes/:id/edit`.
+ * Nothing is saved until Save; Cancel leaves the dish exactly as it was.
+ */
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { recipeExtras, recipeFromText, recipeToText, withExtras } from '../../../shared/recipe';
+import type { Dish, DishDetail, JsonValue, Photo } from '../../../shared/types';
+import {
+  errorMessage,
+  isApiError,
+  queryKeys,
+  useApi,
+  useApiMutation,
+  useRefreshAll,
+} from '../../api';
+import { useGoBack } from '../../app/navigation';
+import { paths } from '../../app/paths';
+import {
+  Button,
+  ButtonLink,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  Icon,
+  Loading,
+  PageHeader,
+  PhotoInput,
+  PhotoTile,
+  Section,
+  TextArea,
+  TextField,
+  useDebouncedCallback,
+} from '../../ui';
+import { cameFromDishPage } from './nav-state';
+import { isWebLink, sharedLink } from './shared-link';
+import './dishes.css';
+
+interface Fields {
+  name: string;
+  linkUrl: string;
+  cookbookTitle: string;
+  cookbookPage: string;
+  /** The recipe as text (design 6.6); stored as JSON-LD on Save. */
+  recipeText: string;
+  /**
+   * The imported recipe's other properties (design section 5, Recipes), never
+   * shown: they go with the recipe text, replaced or cleared whenever it is.
+   */
+  recipeExtras: Record<string, JsonValue>;
+  notes: string;
+}
+
+/** The fields edited as text. */
+type TextField = Exclude<keyof Fields, 'recipeExtras'>;
+
+/** What Save will do to the dish's own photo. */
+type PhotoChange =
+  | { kind: 'keep' }
+  | { kind: 'upload'; blob: Blob; previewUrl: string }
+  | { kind: 'fromUrl'; url: string }
+  | { kind: 'remove' };
+
+const EMPTY: Fields = {
+  name: '',
+  linkUrl: '',
+  cookbookTitle: '',
+  cookbookPage: '',
+  recipeText: '',
+  recipeExtras: {},
+  notes: '',
+};
+
+function fieldsOf(dish: Dish): Fields {
+  return {
+    name: dish.name,
+    linkUrl: dish.linkUrl ?? '',
+    cookbookTitle: dish.cookbookTitle ?? '',
+    cookbookPage: dish.cookbookPage ?? '',
+    recipeText: dish.recipe ? recipeToText(dish.recipe) : '',
+    recipeExtras: dish.recipe ? recipeExtras(dish.recipe) : {},
+    notes: dish.notes ?? '',
+  };
+}
+
+type LinkStatus =
+  | { kind: 'idle' | 'looking' | 'none' }
+  /** `what`: the parts the page offered, in order: title, photo, recipe. */
+  | { kind: 'found'; what: string[] };
+
+/** "Imported the title, photo and recipe from the recipe page. Change any of them as you like." */
+function importedHint(what: string[]): string {
+  const list = what.length === 1 ? what[0] : `${what.slice(0, -1).join(', ')} and ${what.at(-1)}`;
+  const change =
+    what.length === 1 ? 'Change it' : what.length === 2 ? 'Change either' : 'Change any of them';
+  return `Imported the ${list} from the recipe page. ${change} as you like.`;
+}
+
+export function DishFormPage() {
+  const { id } = useParams();
+  return id ? <EditDish key={id} id={id} /> : <NewDish />;
+}
+
+/** A dish just saved with "Save and add another". */
+interface Added {
+  id: string;
+  name: string;
+}
+
+/**
+ * The new-dish form. "Save and add another" (design 6.6) starts a fresh form
+ * for the next dish: a new key, so nothing of the last one carries over except
+ * its cookbook title.
+ */
+function NewDish() {
+  const [params, setParams] = useSearchParams();
+  const [batch, setBatch] = useState<{ round: number; added: Added | null; cookbook: string }>({
+    round: 0,
+    added: null,
+    cookbook: '',
+  });
+  const initial =
+    batch.round === 0
+      ? { ...EMPTY, name: params.get('name') ?? '', linkUrl: sharedLink(params.get('link')) }
+      : { ...EMPTY, cookbookTitle: batch.cookbook };
+  return (
+    <DishForm
+      key={batch.round}
+      initial={initial}
+      added={batch.added}
+      onAddAnother={(added, cookbook) => {
+        setBatch((b) => ({ round: b.round + 1, added, cookbook }));
+        // A name from the Plan's search, or a shared link, was for the first dish only.
+        if (params.has('name') || params.has('link')) setParams({}, { replace: true });
+        window.scrollTo(0, 0);
+      }}
+    />
+  );
+}
+
+function EditDish({ id }: { id: string }) {
+  const api = useApi();
+  const dish = useQuery({ queryKey: queryKeys.dish(id), queryFn: () => api.dishes.get(id) });
+  if (dish.isPending) return <Loading />;
+  if (dish.isError) {
+    const gone = isApiError(dish.error) && dish.error.code === 'not_found';
+    return (
+      <>
+        <PageHeader title="Edit dish" />
+        {gone ? (
+          <EmptyState
+            icon="utensils"
+            title="That dish no longer exists"
+            action={<ButtonLink to={paths.dishes()}>All dishes</ButtonLink>}
+          />
+        ) : (
+          <ErrorState message={errorMessage(dish.error)} onRetry={() => dish.refetch()} />
+        )}
+      </>
+    );
+  }
+  return <DishForm dish={dish.data} initial={fieldsOf(dish.data)} />;
+}
+
+function DishForm({
+  dish,
+  initial,
+  added,
+  onAddAnother,
+}: {
+  dish?: DishDetail;
+  initial: Fields;
+  /** The dish the last "Save and add another" saved, to confirm it. */
+  added?: Added | null;
+  /** Present on a new dish: "Save and add another" calls it after saving. */
+  onAddAnother?: (added: Added, cookbookTitle: string) => void;
+}) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const refreshAll = useRefreshAll();
+  const cancel = useGoBack(dish ? paths.dish(dish.id) : paths.dishes());
+
+  const [fields, setFields] = useState<Fields>(initial);
+  const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' });
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  /** Set once a new dish exists, so a retry after a failed photo upload does not create it twice. */
+  const createdId = useRef<string | null>(null);
+
+  // Release the preview of a picked photo when it is replaced or the form closes.
+  const previewUrl = photo.kind === 'upload' ? photo.previewUrl : null;
+  useEffect(() => {
+    if (!previewUrl) return;
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+
+  const set = (key: TextField) => (value: string) => {
+    setFields((f) => ({
+      ...f,
+      [key]: value,
+      // An emptied recipe takes its other properties with it (design section 5).
+      ...(key === 'recipeText' && value.trim() === '' ? { recipeExtras: {} } : {}),
+    }));
+    if (key === 'name') setNameError(null);
+  };
+
+  // --- Link import: title, photo and recipe from the recipe page (design 6.6) ---
+  // A dish's own link was imported when it was saved; a new dish's link was shared
+  // to the form (design 6.6, From the share sheet) and is looked up on opening.
+  const sharedUrl = dish ? '' : initial.linkUrl.trim();
+  const lastLookedUp = useRef(dish ? initial.linkUrl.trim() : '');
+  /** What the last import filled in, so a new link may replace it. */
+  const imported = useRef<{ name: string | null; photoUrl: string | null; recipe: string | null }>({
+    name: null,
+    photoUrl: null,
+    recipe: null,
+  });
+  const [linkStatus, setLinkStatus] = useState<LinkStatus>({
+    kind: sharedUrl ? 'looking' : 'idle',
+  });
+  const lookUp = (raw: string) => {
+    const url = raw.trim();
+    if (url === lastLookedUp.current) return;
+    if (!isWebLink(url)) {
+      lastLookedUp.current = url;
+      setLinkStatus({ kind: 'idle' });
+      return;
+    }
+    setLinkStatus({ kind: 'looking' });
+    importLink(url);
+  };
+  /** Ask the server for the page's preview and import it; the status says "looking". */
+  const importLink = (url: string) => {
+    lastLookedUp.current = url;
+    queryClient
+      .fetchQuery({
+        queryKey: queryKeys.linkPreview(url),
+        queryFn: () => api.linkPreview(url),
+        staleTime: Infinity,
+        retry: false,
+      })
+      .then((preview) => {
+        if (lastLookedUp.current !== url) return;
+        const title = preview.title?.trim() || null;
+        const image = preview.imageUrl;
+        const recipe = preview.recipe ? recipeToText(preview.recipe) : null;
+        const extras = preview.recipe ? recipeExtras(preview.recipe) : {};
+        // Updaters stay pure (React may run them twice); remember what this link
+        // imported afterwards. If a value was not replaced, it differs from the
+        // remembered import, so the next link will not replace it either.
+        const before = { ...imported.current };
+        if (title) {
+          setFields((f) => {
+            const name = f.name.trim();
+            return name === '' || name === before.name ? { ...f, name: title } : f;
+          });
+          imported.current.name = title;
+          setNameError(null);
+        }
+        if (image) {
+          setPhoto((current) => {
+            // Never replace a photo the person chose or the dish already has.
+            const fromEarlierLink = current.kind === 'fromUrl' && current.url === before.photoUrl;
+            const empty = current.kind === 'remove' || (current.kind === 'keep' && !dish?.photo);
+            return fromEarlierLink || empty ? { kind: 'fromUrl', url: image } : current;
+          });
+          imported.current.photoUrl = image;
+        }
+        // Recipe text the person typed, or the dish already had, is kept. Text from
+        // an earlier link belongs to that page, so a link without a recipe clears it.
+        setFields((f) => {
+          const fromEarlierLink = before.recipe !== null && f.recipeText === before.recipe;
+          if (recipe) {
+            return fromEarlierLink || f.recipeText.trim() === ''
+              ? { ...f, recipeText: recipe, recipeExtras: extras }
+              : f;
+          }
+          return fromEarlierLink ? { ...f, recipeText: '', recipeExtras: {} } : f;
+        });
+        imported.current.recipe = recipe;
+        const what = [title && 'title', image && 'photo', recipe && 'recipe'].filter(
+          (w): w is string => !!w,
+        );
+        setLinkStatus(what.length > 0 ? { kind: 'found', what } : { kind: 'none' });
+      })
+      // A failed lookup is silent.
+      .catch(() => {
+        if (lastLookedUp.current === url) setLinkStatus({ kind: 'none' });
+      });
+  };
+  const lookUpSoon = useDebouncedCallback(lookUp, 700);
+  // A shared link is imported on opening, as if it had just been pasted.
+  useEffect(() => {
+    if (sharedUrl && lastLookedUp.current !== sharedUrl) importLink(sharedUrl);
+    // Once, on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // --- The photo as it will be after Save ---
+  const shown: Photo | null =
+    photo.kind === 'upload'
+      ? { id: 'picked', url: photo.previewUrl, thumbUrl: photo.previewUrl }
+      : photo.kind === 'fromUrl'
+        ? { id: 'from-link', url: photo.url, thumbUrl: photo.url }
+        : photo.kind === 'remove'
+          ? null
+          : (dish?.photo ?? null);
+
+  const save = useApiMutation({
+    mutationFn: async ({ fields: f }: { fields: Fields; another: boolean }): Promise<string> => {
+      const input = {
+        name: f.name,
+        linkUrl: f.linkUrl,
+        cookbookTitle: f.cookbookTitle,
+        cookbookPage: f.cookbookPage,
+        recipe: withExtras(recipeFromText(f.recipeText), f.recipeExtras),
+        notes: f.notes,
+        photoFromUrl: photo.kind === 'fromUrl' ? photo.url : undefined,
+      };
+      const existingId = dish?.id ?? createdId.current;
+      let id: string;
+      if (existingId) {
+        id = (await api.dishes.update(existingId, input)).id;
+      } else {
+        id = (await api.dishes.create(input)).id;
+        createdId.current = id;
+      }
+      if (photo.kind === 'upload') await api.dishes.setPhoto(id, photo.blob);
+      if (photo.kind === 'remove' && dish?.photo) await api.dishes.removePhoto(id);
+      return id;
+    },
+    onSuccess: (id, { fields: f, another }) => {
+      if (another && onAddAnother) onAddAnother({ id, name: f.name.trim() }, f.cookbookTitle);
+      else if (dish && cameFromDishPage(location.state)) navigate(-1);
+      else navigate(paths.dish(id), { replace: true });
+    },
+    onError: (e) => {
+      if (isApiError(e) && e.code === 'conflict') setNameError(e.message);
+      else setFormError(errorMessage(e));
+    },
+  });
+
+  const remove = useApiMutation({
+    mutationFn: () => api.dishes.remove(dish!.id),
+    // Leave the page first, so it never redraws the dish it just deleted.
+    invalidate: false,
+    onSuccess: async () => {
+      navigate(paths.dishes(), { replace: true });
+      await refreshAll();
+    },
+  });
+
+  // Archive (design section 5): back to the dish page, which says so and offers Restore.
+  const archive = useApiMutation({
+    mutationFn: () => api.dishes.archive(dish!.id),
+    onSuccess: () => navigate(paths.dish(dish!.id), { replace: true }),
+  });
+
+  const submit = (another: boolean) => {
+    setFormError(null);
+    if (fields.name.trim() === '') {
+      setNameError('Give the dish a name.');
+      return;
+    }
+    save.mutate({ fields, another });
+  };
+
+  return (
+    <div className="dish-form-page">
+      <PageHeader eyebrow={dish ? 'Edit dish' : undefined} title={dish ? dish.name : 'New dish'} />
+      {added && (
+        <p className="dish__scheduled" role="status">
+          <Icon name="check" size={18} />
+          <span>
+            Added {added.name}. <Link to={paths.dish(added.id)}>See it</Link>
+          </span>
+        </p>
+      )}
+      <form
+        className="dish-form"
+        onSubmit={(e: FormEvent) => {
+          e.preventDefault();
+          submit(false);
+        }}
+        noValidate
+      >
+        <TextField
+          label="Name"
+          required
+          autoFocus={!dish && initial.name === ''}
+          autoComplete="off"
+          value={fields.name}
+          error={nameError}
+          onChange={(e) => set('name')(e.target.value)}
+        />
+        <TextField
+          label="Link"
+          type="url"
+          inputMode="url"
+          autoComplete="off"
+          placeholder="https://"
+          hint={
+            linkStatus.kind === 'looking'
+              ? 'Looking up the recipe page…'
+              : linkStatus.kind === 'found'
+                ? importedHint(linkStatus.what)
+                : 'Paste a recipe link to import its title, photo and recipe.'
+          }
+          value={fields.linkUrl}
+          onChange={(e) => {
+            set('linkUrl')(e.target.value);
+            lookUpSoon.call(e.target.value);
+          }}
+          onPaste={(e) => {
+            // Look up right away on paste; the field holds the new value next tick.
+            const input = e.currentTarget;
+            setTimeout(() => {
+              lookUpSoon.cancel();
+              lookUp(input.value);
+            }, 0);
+          }}
+          onBlur={(e) => {
+            lookUpSoon.cancel();
+            lookUp(e.target.value);
+          }}
+        />
+        <div className="dish-form__pair">
+          <TextField
+            label="Cookbook"
+            autoComplete="off"
+            value={fields.cookbookTitle}
+            onChange={(e) => set('cookbookTitle')(e.target.value)}
+          />
+          <TextField
+            label="Page"
+            autoComplete="off"
+            placeholder="142"
+            value={fields.cookbookPage}
+            onChange={(e) => set('cookbookPage')(e.target.value)}
+          />
+        </div>
+
+        <div className="cp-field" role="group" aria-labelledby="dish-form-photo">
+          <span id="dish-form-photo" className="cp-field__label">
+            Photo
+          </span>
+          <div className="dish-form__photo">
+            {shown && (
+              <div className="dish-form__photo-tile">
+                <PhotoTile photo={shown} name={fields.name || 'Dish'} alt="The dish photo" />
+              </div>
+            )}
+            <div className="dish-form__photo-actions">
+              <PhotoInput
+                label={shown ? 'Replace photo' : 'Add photo'}
+                onPick={(blob) =>
+                  setPhoto({ kind: 'upload', blob, previewUrl: URL.createObjectURL(blob) })
+                }
+              />
+              {shown && (
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  icon="close"
+                  onClick={() => setPhoto(dish?.photo ? { kind: 'remove' } : { kind: 'keep' })}
+                >
+                  Remove photo
+                </Button>
+              )}
+            </div>
+          </div>
+          {!shown && dish?.cover && (
+            <span className="cp-field__hint">
+              Without its own photo, the dish shows its latest cook photo.
+            </span>
+          )}
+        </div>
+
+        <TextArea
+          label="Recipe"
+          rows={8}
+          value={fields.recipeText}
+          onChange={(e) => set('recipeText')(e.target.value)}
+        />
+        <TextArea
+          label="Notes"
+          rows={4}
+          hint="Changes for next time, sizes, timings."
+          value={fields.notes}
+          onChange={(e) => set('notes')(e.target.value)}
+        />
+
+        {formError && <ErrorState message={formError} />}
+
+        <div className="dish-form__actions">
+          <div
+            className={`dish-form__actions-end${onAddAnother ? ' dish-form__actions-end--stack' : ''}`}
+          >
+            <Button variant="quiet" onClick={cancel} disabled={save.isPending}>
+              Cancel
+            </Button>
+            {onAddAnother && (
+              <Button
+                onClick={() => submit(true)}
+                busy={save.isPending && save.variables?.another}
+                disabled={save.isPending}
+              >
+                Save and add another
+              </Button>
+            )}
+            <Button
+              type="submit"
+              variant="primary"
+              busy={save.isPending && !save.variables?.another}
+              disabled={save.isPending}
+            >
+              Save
+            </Button>
+          </div>
+        </div>
+      </form>
+
+      {dish?.canDelete && (
+        <Section title="Delete">
+          <p className="cp-muted">{dish.name} has never been cooked, so it can still be deleted.</p>
+          <div>
+            <Button variant="danger" icon="trash" onClick={() => setConfirmDelete(true)}>
+              Delete dish
+            </Button>
+          </div>
+          {remove.isError && <ErrorState message={errorMessage(remove.error)} />}
+        </Section>
+      )}
+
+      {dish && !dish.canDelete && !dish.archived && (
+        <Section title="Archive">
+          <p className="cp-muted">
+            {dish.name} has been cooked, so it can't be deleted. Archiving takes it out of the
+            Dishes list and Ideas and keeps its history. You can restore it at any time.
+          </p>
+          <div>
+            <Button onClick={() => setConfirmArchive(true)}>Archive dish</Button>
+          </div>
+          {archive.isError && <ErrorState message={errorMessage(archive.error)} />}
+        </Section>
+      )}
+
+      {dish && (
+        <ConfirmDialog
+          open={confirmArchive}
+          title={`Archive ${dish.name}?`}
+          message="It leaves the Dishes list and Ideas, and comes off any days it is planned for after today. Its past days, ratings and photos are kept, and you can restore it from Archived dishes."
+          confirmLabel="Archive"
+          busy={archive.isPending}
+          onConfirm={() => archive.mutate(undefined, { onSettled: () => setConfirmArchive(false) })}
+          onCancel={() => setConfirmArchive(false)}
+        />
+      )}
+
+      {dish && (
+        <ConfirmDialog
+          open={confirmDelete}
+          title={`Delete ${dish.name}?`}
+          message="The dish and its photo are deleted, and it comes off any days it is planned for. This cannot be undone."
+          confirmLabel="Delete"
+          danger
+          busy={remove.isPending}
+          onConfirm={() => remove.mutate(undefined, { onSettled: () => setConfirmDelete(false) })}
+          onCancel={() => setConfirmDelete(false)}
+        />
+      )}
+    </div>
+  );
+}

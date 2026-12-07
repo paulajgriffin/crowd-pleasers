@@ -1,0 +1,67 @@
+/* Ideas (design 6.9): layout only; the shelves and cards come from the kit. */
+
+.ideas__shelves {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.ideas__status {
+  padding-top: var(--space-2);
+}
+
+@media (min-width: 900px) {
+  .ideas__shelves {
+    gap: var(--space-8);
+  }
+}
+
+/* ------------------------------------------------ New recipe (design 6.10) */
+
+/* Phone: one column, photo, source, recipe. */
+.new-recipe {
+  padding-bottom: var(--space-6);
+}
+.new-recipe__layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  margin-top: var(--space-2);
+}
+.new-recipe__photo,
+.new-recipe__source,
+.new-recipe__recipe {
+  min-width: 0;
+}
+.new-recipe__from {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+.new-recipe__note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+}
+
+/* Desktop: the recipe in the wider left column from the top; photo and source on the right. */
+@media (min-width: 900px) {
+  .new-recipe__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-areas:
+      'recipe photo'
+      'recipe source'
+      'recipe .';
+    grid-template-rows: auto auto 1fr;
+    gap: var(--space-6) var(--space-8);
+  }
+  .new-recipe__photo {
+    grid-area: photo;
+  }
+  .new-recipe__source {
+    grid-area: source;
+  }
+  .new-recipe__recipe {
+    grid-area: recipe;
+  }
+}
