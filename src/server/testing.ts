@@ -5,6 +5,9 @@
  * - `POST /api/__test/reset` wipes the household's data, photos and usage log
  *   and loads the fixtures again (photos as a canned image), so every Playwright test starts
  *   from the same data, just like the fake does on each page load.
+ * - `GET /api/__test/usage` reads the usage log back (its events, oldest first,
+ *   and the devices), for the one spec that checks it. The app itself has no
+ *   way to read the log (design section 5, Usage log).
  * - A canned outbound transport: the recipe links in the fixtures answer with
  *   small pages carrying the fixtures' preview title, image and recipe data
  *   (JSON-LD), and those images answer with a generated JPEG. The fixture
@@ -15,6 +18,7 @@
  *   touches the internet.
  */
 import { rmSync, mkdirSync } from 'node:fs';
+import { asc } from 'drizzle-orm';
 import { Hono } from 'hono';
 import sharp from 'sharp';
 import {
@@ -66,6 +70,13 @@ export function testingRoutes() {
       photos: async (url) => new Uint8Array(await (icons.has(url) ? png() : jpeg())),
     });
     return c.json({ ok: true });
+  });
+  r.get('/__test/usage', (c) => {
+    const { db } = c.var;
+    return c.json({
+      events: db.select().from(usageEvent).orderBy(asc(usageEvent.eventTime)).all(),
+      devices: db.select().from(device).all(),
+    });
   });
   return r;
 }
