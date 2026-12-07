@@ -160,6 +160,15 @@ server refuses**, **Link preview**).
 If you find a security problem, please report it privately with **Report a
 vulnerability** on the repository's Security tab, not in a public issue.
 
+## Contributing
+
+Bug reports and ideas are welcome as
+[issues](https://github.com/paulajgriffin/crowd-pleasers/issues).
+
+The project is not taking code contributions for now, so pull requests will be
+closed without being merged. You are free to fork it and change your own copy
+under the license below.
+
 ## License
 
 Copyright © 2026 Paula Griffin.
