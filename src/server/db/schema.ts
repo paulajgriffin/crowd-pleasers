@@ -211,3 +211,70 @@ export const calendarFeed = sqliteTable('calendar_feed', {
   token: text('token').notNull(),
   createdAt: text('created_at').notNull(),
 });
+
+/**
+ * A browser that has opened the app (design section 5, Usage log). `id` is the
+ * random value of its device cookie. Never shown in the app.
+ */
+export const device = sqliteTable('device', {
+  id: text('id').primaryKey(),
+  householdId: text('household_id')
+    .notNull()
+    .references(() => household.id),
+  firstSeenAt: text('first_seen_at').notNull(),
+  lastSeenAt: text('last_seen_at').notNull(),
+  /** What the browser says it is, as last sent. */
+  userAgent: text('user_agent').notNull().default(''),
+});
+
+/**
+ * The usage log (design section 5, Usage log): one row per event, only ever
+ * added. The ids are plain text, not references, so an event outlives a dish,
+ * cook, person or device that is later removed.
+ */
+export const usageEvent = sqliteTable(
+  'usage_event',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id')
+      .notNull()
+      .references(() => household.id),
+    /** Microseconds since the start of 1970 (UTC), by the server's clock. */
+    eventTime: integer('event_time').notNull(),
+    /** Minutes the household's time zone was ahead of UTC then (-480 for Pacific standard time). */
+    eventUtcOffsetMin: integer('event_utc_offset_min').notNull(),
+    /** The household's date then, YYYY-MM-DD: the "today" the app was showing. */
+    eventDtLocal: text('event_dt_local').notNull(),
+    /** A key of USAGE_EVENTS (shared/usage.ts). */
+    name: text('name').notNull(),
+    /** `server` for a change, `device` for what the page reported. */
+    source: text('source').notNull(),
+    /** The build that recorded it: a git commit, or `dev`. */
+    appVersion: text('app_version').notNull(),
+    /** Shared by a page's report and the change it led to. */
+    actionId: text('action_id'),
+    deviceId: text('device_id'),
+    /** The name picked in "who are you?" on that device: who entered it. */
+    personId: text('person_id'),
+    /** `phone` or `desktop`. */
+    layout: text('layout'),
+    /** A route's pattern, never an address. */
+    screen: text('screen'),
+    dishId: text('dish_id'),
+    cookId: text('cook_id'),
+    /** The day on the Plan it was about, YYYY-MM-DD in the household's calendar. */
+    planDtLocal: text('plan_dt_local'),
+    /** Whose row a rating is, the person added or edited, the person picked. */
+    subjectPersonId: text('subject_person_id'),
+    /** A small object whose keys are fixed for each event; never typed text. */
+    detail: text('detail', { mode: 'json' })
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default(sql`'{}'`),
+  },
+  (t) => [
+    index('usage_event_time_idx').on(t.eventTime),
+    index('usage_event_name_idx').on(t.name),
+    check('usage_event_source', sql`${t.source} IN ('server', 'device')`),
+  ],
+);

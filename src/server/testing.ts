@@ -2,8 +2,8 @@
  * Support for end-to-end tests against the real server. Enabled only with
  * E2E=1, and never in production (index.ts refuses the combination).
  *
- * - `POST /api/__test/reset` wipes the household's data and photos and loads
- *   the fixtures again (photos as a canned image), so every Playwright test starts
+ * - `POST /api/__test/reset` wipes the household's data, photos and usage log
+ *   and loads the fixtures again (photos as a canned image), so every Playwright test starts
  *   from the same data, just like the fake does on each page load.
  * - A canned outbound transport: the recipe links in the fixtures answer with
  *   small pages carrying the fixtures' preview title, image and recipe data
@@ -28,12 +28,14 @@ import {
   calendarFeed,
   cook,
   dayNote,
+  device,
   dish,
   feedback,
   feedItem,
   person,
   photo,
   site,
+  usageEvent,
 } from './db/schema';
 import { FetchRefused, setFetchTransport } from './fetch-guard';
 import { seed } from './seed';
@@ -43,6 +45,8 @@ export function testingRoutes() {
   r.post('/__test/reset', async (c) => {
     const { db, photos, household } = c.var;
     db.transaction((tx) => {
+      tx.delete(usageEvent).run();
+      tx.delete(device).run();
       tx.delete(calendarFeed).run();
       tx.delete(feedItem).run();
       tx.delete(dayNote).run();
