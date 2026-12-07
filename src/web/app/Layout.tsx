@@ -9,6 +9,11 @@
  * route renders on top of it. Pages in the chrome are always drawn from
  * `pages` (not the Outlet), so that page stays mounted, with its state, while
  * the sheet opens and closes over it.
+ *
+ * It is also where the usage log's reporting is kept up (design section 5,
+ * Usage log; `useUsageReporting` in ./usage): the layout and the screen every
+ * request names, and a "screen opened" on each move between routes. The screen
+ * is the matched route's pattern, never the address.
  */
 import {
   matchRoutes,
@@ -20,10 +25,11 @@ import {
   useMatches,
   type RouteObject,
 } from 'react-router';
-import { Icon, NameChip, type IconName } from '../ui';
+import { Icon, NameChip, useIsWide, type IconName } from '../ui';
 import { useSheetBackground } from './navigation';
 import { paths } from './paths';
 import { useSession } from './session';
+import { useUsageReporting } from './usage';
 import './app.css';
 
 export interface RouteHandle {
@@ -59,6 +65,7 @@ export function Layout({ pages }: { pages: RouteObject[] }) {
   const location = useLocation();
   const background = useSheetBackground();
   const overPage = chrome === 'none' && background != null;
+  useUsageReporting(pages, location, useIsWide());
 
   if (chrome === 'none' && !overPage) {
     return (

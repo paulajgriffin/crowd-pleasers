@@ -33,6 +33,7 @@ import type {
   PersonUpdate,
   Photo,
   PlanView,
+  UsageReport,
 } from '../../shared/types';
 
 export type StoredFeedback = DaySheetCook['feedback'][number];
@@ -81,8 +82,12 @@ export interface Api {
     get(from: IsoDate, to: IsoDate): Promise<PlanView>;
   };
   cooks: {
-    /** POST /api/cooks — `conflict` if the dish is already on that day. */
-    create(input: CookCreate): Promise<CookCard>;
+    /**
+     * POST /api/cooks — `conflict` if the dish is already on that day.
+     * `actionId` joins the new cook to the page's own report of what was
+     * pressed (design section 5, Usage log).
+     */
+    create(input: CookCreate, actionId?: string): Promise<CookCard>;
     /** GET /api/cooks/:id */
     get(id: string): Promise<CookSummary>;
     /** PATCH /api/cooks/:id */
@@ -144,5 +149,14 @@ export interface Api {
     get(): Promise<CalendarLink>;
     /** POST /api/calendar — make the link, or a new one; the old one stops working. */
     newLink(): Promise<CalendarLink>;
+  };
+
+  // --- Usage log (design section 5) -------------------------------------------
+  usage: {
+    /**
+     * POST /api/usage — what happened on the device, a few events at a time.
+     * Answers with nothing. The fake records nothing.
+     */
+    report(batch: UsageReport): Promise<void>;
   };
 }

@@ -438,6 +438,10 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
         return respond({ path: calendarFeedPath(calendarToken) });
       },
     },
+    // The usage log (design section 5): the fake records nothing.
+    usage: {
+      async report() {},
+    },
   };
 
   return api;

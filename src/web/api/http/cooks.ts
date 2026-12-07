@@ -6,7 +6,7 @@ import { request } from './client';
 const path = (id: string) => `/cooks/${encodeURIComponent(id)}`;
 
 export const cooks: Api['cooks'] = {
-  create: (input) => request<CookCard>('POST', '/cooks', input),
+  create: (input, actionId) => request<CookCard>('POST', '/cooks', input, { actionId }),
   get: (id) => request<CookSummary>('GET', path(id)),
   move: (id, input) => request<CookCard>('PATCH', path(id), input),
   remove: (id) => request<void>('DELETE', path(id)),

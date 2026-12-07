@@ -17,6 +17,7 @@ import { newRecipes } from './newRecipes';
 import { people } from './people';
 import { photos } from './photos';
 import { plan } from './plan';
+import { usage } from './usage';
 
 export function createHttpApi(): Api {
   return {
@@ -33,5 +34,6 @@ export function createHttpApi(): Api {
     groceries,
     newRecipes,
     calendar,
+    usage,
   };
 }

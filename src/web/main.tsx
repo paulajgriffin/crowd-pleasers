@@ -6,6 +6,7 @@ import { RouterProvider } from 'react-router';
 import './ui';
 import { ApiProvider, createApi } from './api';
 import { router } from './app/routes';
+import { startUsage } from './app/usage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -19,6 +20,8 @@ const queryClient = new QueryClient({
 });
 
 const api = createApi();
+// Before anything is drawn, so the first request already names the layout (design section 5).
+startUsage(api);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

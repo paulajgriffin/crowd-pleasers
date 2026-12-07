@@ -5,9 +5,14 @@
  * Error responses in the contract's format become `ApiError(code, message)`, so
  * screens show the server's message exactly as they show the fake's. Anything
  * else (network down, 5xx) becomes a plain Error with a generic message.
+ *
+ * Every request, uploads included, also says where it comes from, for the usage
+ * log (design section 5): the picked person, the layout and the screen as
+ * `usage-context.ts` has them, and the action id when a call is given one.
  */
 import { ErrorBody } from '../../../shared/types';
 import { ApiError } from '../errors';
+import { usageHeaders } from '../usage-context';
 
 async function toError(res: Response): Promise<Error> {
   try {
@@ -32,22 +37,34 @@ async function send<T>(input: string, init: RequestInit): Promise<T> {
   return (text ? JSON.parse(text) : undefined) as T;
 }
 
+export interface RequestOptions {
+  /** Joins this request's change to what was pressed (design section 5, Action id). */
+  actionId?: string;
+  /** Let the request outlive the page (a report sent as the page is hidden). */
+  keepalive?: boolean;
+}
+
 export function request<T>(
   method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
+  options: RequestOptions = {},
 ): Promise<T> {
   return send<T>(`/api${path}`, {
     method,
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    headers: {
+      ...usageHeaders(options.actionId),
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
+    ...(options.keepalive ? { keepalive: true } : {}),
   });
 }
 
 export function upload<T>(method: 'POST' | 'PUT', path: string, file: Blob): Promise<T> {
   const form = new FormData();
   form.append('file', file, 'photo.jpg');
-  return send<T>(`/api${path}`, { method, body: form });
+  return send<T>(`/api${path}`, { method, headers: usageHeaders(), body: form });
 }
 
 /** `?a=1&b=2`, skipping undefined values. */
