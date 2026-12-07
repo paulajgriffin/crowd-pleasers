@@ -107,7 +107,7 @@ export function planRoutes() {
     const data = await jsonBody(c, CookCreate);
     const date = checkDate(data.date);
     const found = db
-      .select({ id: dish.id })
+      .select({ id: dish.id, archivedAt: dish.archivedAt })
       .from(dish)
       .where(and(eq(dish.id, data.dishId), eq(dish.householdId, household.id)))
       .get();
@@ -134,6 +134,7 @@ export function planRoutes() {
     // Putting an archived dish on a day restores it (design section 5).
     db.update(dish).set({ archivedAt: null }).where(eq(dish.id, data.dishId)).run();
     c.var.usage.record('cook_added', { cookId: id, dishId: data.dishId, planDate: date });
+    if (found?.archivedAt != null) c.var.usage.record('dish_restored', { dishId: data.dishId });
     return c.json(c.var.views().cookCard(id)!);
   });
 

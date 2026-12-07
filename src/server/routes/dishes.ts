@@ -294,13 +294,13 @@ export function dishesRoutes() {
     const row = findDish(c, c.req.param('id'));
     enforce(checkDeleteDish(c.var.views().dishStatsOf(row.id).timesCooked));
     const { db } = c.var;
-    const removedPhotos = db.transaction((tx) => {
-      const cookIds = tx
-        .select({ id: cook.id })
+    const removed = db.transaction((tx) => {
+      const cooks = tx
+        .select({ id: cook.id, date: cook.date })
         .from(cook)
         .where(eq(cook.dishId, row.id))
-        .all()
-        .map((r) => r.id);
+        .all();
+      const cookIds = cooks.map((r) => r.id);
       // Its own photo, and any on its cooks (an uncounted cook has none, but be thorough).
       const ids = tx
         .select({ id: photo.id })
@@ -318,9 +318,13 @@ export function dishesRoutes() {
         tx.delete(cook).where(inArray(cook.id, cookIds)).run();
       }
       tx.delete(dish).where(eq(dish.id, row.id)).run();
-      return ids;
+      return { photoIds: ids, cooks };
     });
-    await Promise.all(removedPhotos.map((id) => c.var.photos.remove(id)));
+    await Promise.all(removed.photoIds.map((id) => c.var.photos.remove(id)));
+    // Its untouched planned days went with it: changes too.
+    for (const k of removed.cooks) {
+      c.var.usage.record('cook_removed', { cookId: k.id, dishId: row.id, planDate: k.date });
+    }
     c.var.usage.record('dish_deleted', { dishId: row.id });
     return c.body(null, 204);
   });
@@ -330,16 +334,23 @@ export function dishesRoutes() {
   r.post('/dishes/:id/archive', (c) => {
     const row = findDish(c, c.req.param('id'));
     const { db, today } = c.var;
-    db.transaction((tx) => {
+    const takenOff = db.transaction((tx) => {
       // isTakenOffByArchive(date, today): date > today.
-      tx.delete(cook)
+      const cooks = tx
+        .delete(cook)
         .where(and(eq(cook.dishId, row.id), gt(cook.date, today)))
-        .run();
+        .returning({ id: cook.id, date: cook.date })
+        .all();
       if (row.archivedAt === null) {
         tx.update(dish).set({ archivedAt: c.var.now() }).where(eq(dish.id, row.id)).run();
       }
+      return cooks;
     });
     c.var.usage.record('dish_archived', { dishId: row.id });
+    // The days it came off are changes too.
+    for (const k of takenOff) {
+      c.var.usage.record('cook_removed', { cookId: k.id, dishId: row.id, planDate: k.date });
+    }
     return c.json(c.var.views().dishDetail(row.id)!);
   });
 

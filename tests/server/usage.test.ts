@@ -334,6 +334,33 @@ describe('a change writes its event', () => {
     }
   });
 
+  it('the days a dish comes off when it is archived or deleted, and a restore by planning', async () => {
+    t = await createTestServer();
+    const person = t.make.person();
+    const cooked = t.make.dish();
+    const past = t.make.cook({ dishId: cooked.id, date: '2026-11-08' });
+    t.make.feedback({ cookId: past.id, personId: person.id, stars: 5 });
+    const later = t.make.cook({ dishId: cooked.id, date: '2026-11-14' });
+    const never = t.make.dish();
+    const planned = t.make.cook({ dishId: never.id, date: '2026-11-12' });
+
+    await t.api('POST', `/dishes/${cooked.id}/archive`);
+    // Putting an archived dish on a day restores it.
+    const again = (
+      await t.api<{ id: string }>('POST', '/cooks', { dishId: cooked.id, date: '2026-11-15' })
+    ).body;
+    await t.api('DELETE', `/dishes/${never.id}`);
+
+    expect(events().map((e) => [e.name, e.dishId, e.cookId, e.planDtLocal])).toEqual([
+      ['dish_archived', cooked.id, null, null],
+      ['cook_removed', cooked.id, later.id, '2026-11-14'],
+      ['cook_added', cooked.id, again.id, '2026-11-15'],
+      ['dish_restored', cooked.id, null, null],
+      ['cook_removed', never.id, planned.id, '2026-11-12'],
+      ['dish_deleted', never.id, null, null],
+    ]);
+  });
+
   it('never gives two events the same time, though the clock stands still', async () => {
     t = await createTestServer();
     for (let i = 0; i < 20; i++) await t.api('POST', '/people', { name: `Person ${i}` });
