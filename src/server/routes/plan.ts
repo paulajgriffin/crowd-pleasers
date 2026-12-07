@@ -22,6 +22,7 @@ import {
   checkMoveCook,
   checkMoveNote,
   nextPosition,
+  noteKind,
   placeInDay,
 } from '../../shared/rules';
 import {
@@ -132,6 +133,7 @@ export function planRoutes() {
     }
     // Putting an archived dish on a day restores it (design section 5).
     db.update(dish).set({ archivedAt: null }).where(eq(dish.id, data.dishId)).run();
+    c.var.usage.record('cook_added', { cookId: id, dishId: data.dishId, planDate: date });
     return c.json(c.var.views().cookCard(id)!);
   });
 
@@ -179,6 +181,9 @@ export function planRoutes() {
       }
       throw e;
     }
+    const about = { cookId: current.id, dishId: current.dishId, planDate: date };
+    if (sameDay) c.var.usage.record('cook_reordered', about);
+    else c.var.usage.record('cook_moved', about, { fromDate: current.date });
     return c.json(c.var.views().cookCard(current.id)!);
   });
 
@@ -199,6 +204,11 @@ export function planRoutes() {
     });
     // Files go only once the rows are gone for good.
     await Promise.all(photoIds.map((id) => photos.remove(id)));
+    c.var.usage.record('cook_removed', {
+      cookId: current.id,
+      dishId: current.dishId,
+      planDate: current.date,
+    });
     return c.body(null, 204);
   });
 
@@ -209,7 +219,15 @@ export function planRoutes() {
     const { text } = await jsonBody(c, DayNoteSet);
     const where = and(eq(dayNote.householdId, household.id), eq(dayNote.date, date));
     if (text === '') {
-      db.delete(dayNote).where(where).run();
+      const removed = db.delete(dayNote).where(where).returning({ text: dayNote.text }).get();
+      // Its kind (leftovers, dining out, other) goes in the usage log, never its words.
+      if (removed) {
+        c.var.usage.record(
+          'day_note_removed',
+          { planDate: date },
+          { kind: noteKind(removed.text) },
+        );
+      }
       return c.json(null);
     }
     const updatedAt = c.var.now();
@@ -217,6 +235,7 @@ export function planRoutes() {
       .values({ householdId: household.id, date, text, updatedAt })
       .onConflictDoUpdate({ target: [dayNote.householdId, dayNote.date], set: { text, updatedAt } })
       .run();
+    c.var.usage.record('day_note_set', { planDate: date }, { kind: noteKind(text) });
     return c.json({ date, text } satisfies DayNote);
   });
 
@@ -238,6 +257,11 @@ export function planRoutes() {
         if (isPrimaryKeyViolation(e)) enforce(checkMoveNote({ targetHasNote: true }));
         throw e;
       }
+      c.var.usage.record(
+        'day_note_moved',
+        { planDate: to },
+        { kind: noteKind(current.text), fromDate: from },
+      );
     }
     return c.json({ date: to, text: current.text } satisfies DayNote);
   });
@@ -245,9 +269,14 @@ export function planRoutes() {
   r.delete('/days/:date/note', (c) => {
     const { db, household } = c.var;
     const date = checkDate(c.req.param('date'));
-    db.delete(dayNote)
+    const removed = db
+      .delete(dayNote)
       .where(and(eq(dayNote.householdId, household.id), eq(dayNote.date, date)))
-      .run();
+      .returning({ text: dayNote.text })
+      .get();
+    if (removed) {
+      c.var.usage.record('day_note_removed', { planDate: date }, { kind: noteKind(removed.text) });
+    }
     return c.body(null, 204);
   });
 

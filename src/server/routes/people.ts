@@ -56,6 +56,7 @@ export function peopleRoutes() {
         createdAt: c.var.now(),
       })
       .run();
+    c.var.usage.record('person_added', { subjectPersonId: id });
     return c.json(personView(c, id), 201);
   });
 
@@ -68,6 +69,7 @@ export function peopleRoutes() {
     if (data.notes !== undefined) set.notes = data.notes;
     if (Object.keys(set).length > 0) {
       c.var.db.update(person).set(set).where(eq(person.id, row.id)).run();
+      c.var.usage.record('person_edited', { subjectPersonId: row.id });
     }
     return c.json(personView(c, row.id));
   });
@@ -85,6 +87,7 @@ export function peopleRoutes() {
       enforce(checkRemovePerson(given?.n ?? 0));
       tx.delete(person).where(eq(person.id, row.id)).run();
     });
+    c.var.usage.record('person_removed', { subjectPersonId: row.id });
     return c.body(null, 204);
   });
 

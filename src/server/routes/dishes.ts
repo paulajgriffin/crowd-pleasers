@@ -10,7 +10,13 @@
 import { and, eq, gt, inArray, ne, or } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import type { z } from 'zod';
-import { checkDeleteDish, duplicateDishNameMessage, normalizeDishName } from '../../shared/rules';
+import {
+  checkDeleteDish,
+  duplicateDishNameMessage,
+  linkKey,
+  normalizeDishName,
+  siteKey,
+} from '../../shared/rules';
 import {
   DishCreate,
   DishQuery,
@@ -20,7 +26,7 @@ import {
 } from '../../shared/types';
 import type { AppEnv } from '../context';
 import type { Db } from '../db/client';
-import { cook, dish, feedback, photo } from '../db/schema';
+import { cook, dish, feedback, feedItem, photo } from '../db/schema';
 import { enforce, HttpError, jsonBody, notFound, parse } from '../errors';
 import { fetchImage } from '../fetch-guard';
 import { fetchLinkPreview } from '../link-preview';
@@ -183,6 +189,19 @@ async function writeDish(
   return dishId;
 }
 
+/** Is this link a new recipe's (Discover, design section 5)? Matched as "saved" is. */
+function isNewRecipeLink(c: C, link: string | null | undefined): boolean {
+  const key = linkKey(link);
+  if (key === null) return false;
+  const { db, household } = c.var;
+  return db
+    .select({ url: feedItem.url })
+    .from(feedItem)
+    .where(eq(feedItem.householdId, household.id))
+    .all()
+    .some((item) => linkKey(item.url) === key);
+}
+
 export function dishesRoutes() {
   const r = new Hono<AppEnv>();
 
@@ -227,6 +246,15 @@ export function dishesRoutes() {
       data.name,
       photoId ? { id: photoId, sourceUrl: data.photoFromUrl ?? null } : null,
     );
+    c.var.usage.record(
+      'dish_created',
+      { dishId: id },
+      {
+        hasLink: data.linkUrl != null,
+        hasRecipe: data.recipe != null,
+        fromDiscover: isNewRecipeLink(c, data.linkUrl),
+      },
+    );
     return c.json(dishView(c, id), 201);
   });
 
@@ -253,6 +281,7 @@ export function dishesRoutes() {
       data.name,
       photoId ? { id: photoId, sourceUrl: data.photoFromUrl ?? null } : null,
     );
+    c.var.usage.record('dish_edited', { dishId: row.id });
     return c.json(dishView(c, row.id));
   });
 
@@ -288,6 +317,7 @@ export function dishesRoutes() {
       return ids;
     });
     await Promise.all(removedPhotos.map((id) => c.var.photos.remove(id)));
+    c.var.usage.record('dish_deleted', { dishId: row.id });
     return c.body(null, 204);
   });
 
@@ -305,6 +335,7 @@ export function dishesRoutes() {
         tx.update(dish).set({ archivedAt: c.var.now() }).where(eq(dish.id, row.id)).run();
       }
     });
+    c.var.usage.record('dish_archived', { dishId: row.id });
     return c.json(c.var.views().dishDetail(row.id)!);
   });
 
@@ -312,6 +343,7 @@ export function dishesRoutes() {
   r.post('/dishes/:id/restore', (c) => {
     const row = findDish(c, c.req.param('id'));
     c.var.db.update(dish).set({ archivedAt: null }).where(eq(dish.id, row.id)).run();
+    c.var.usage.record('dish_restored', { dishId: row.id });
     return c.json(c.var.views().dishDetail(row.id)!);
   });
 
@@ -322,6 +354,7 @@ export function dishesRoutes() {
     const id = c.var.newId();
     await c.var.photos.save(id, image);
     await writeDish(c, () => row.id, undefined, { id, sourceUrl: null });
+    c.var.usage.record('dish_photo_set', { dishId: row.id });
     return c.json(dishView(c, row.id).photo ?? notFound('photo'));
   });
 
@@ -332,6 +365,7 @@ export function dishesRoutes() {
     if (own) {
       c.var.db.delete(photo).where(eq(photo.id, own.id)).run();
       await c.var.photos.remove(own.id);
+      c.var.usage.record('dish_photo_removed', { dishId: row.id });
     }
     return c.body(null, 204);
   });
@@ -339,7 +373,16 @@ export function dishesRoutes() {
   // LinkPreviewRequest → LinkPreview; never errors for an unreadable page.
   r.post('/link-preview', async (c) => {
     const { url } = await jsonBody(c, LinkPreviewRequest);
-    return c.json(await fetchLinkPreview(url));
+    const preview = await fetchLinkPreview(url);
+    // It changes nothing, but it is how a recipe gets in: the site and what came back.
+    const host = siteKey(url);
+    if (host) {
+      c.var.usage.record('link_preview', undefined, {
+        host,
+        result: preview.recipe ? 'recipe' : preview.title ? 'name' : 'nothing',
+      });
+    }
+    return c.json(preview);
   });
 
   return r;

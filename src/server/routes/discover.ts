@@ -22,6 +22,9 @@ export function discoverRoutes() {
         .where(and(eq(feedItem.householdId, household.id), eq(feedItem.id, c.req.param('id'))))
         .run();
       if (result.changes === 0) notFound('recipe');
+      c.var.usage.record(hidden ? 'new_recipe_hidden' : 'new_recipe_shown', undefined, {
+        itemId: c.req.param('id'),
+      });
       return c.body(null, 204);
     });
   setHidden(true);

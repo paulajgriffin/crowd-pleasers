@@ -47,6 +47,7 @@ export function calendarRoutes() {
         set: { token, createdAt: c.var.now() },
       })
       .run();
+    c.var.usage.record('calendar_link_made');
     return c.json(link(token));
   });
 

@@ -10,7 +10,7 @@
  * the same order, same error codes and messages.
  */
 import { and, eq } from 'drizzle-orm';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { isIsoDate } from '../../shared/dates';
 import { checkFeedbackAllowed, isFeedbackEmpty } from '../../shared/rules';
 import {
@@ -19,6 +19,8 @@ import {
   type FeedbackRow,
   type HouseholdRow,
   type PhotoRow,
+  type UsageAbout,
+  type UsageDetail,
 } from '../../shared/types';
 import { serverPhotoUrls } from '../../shared/views';
 import type { AppEnv } from '../context';
@@ -54,6 +56,14 @@ function findPerson({ db, household }: Vars, id: string) {
   );
 }
 
+/** Tell the usage log about a saved rating, if anything in it changed. */
+function record(
+  c: Context<AppEnv>,
+  saved: { about: UsageAbout; detail: UsageDetail<'feedback_set'> } | null,
+) {
+  if (saved) c.var.usage.record('feedback_set', saved.about, saved.detail);
+}
+
 export function ratingRoutes() {
   const r = new Hono<AppEnv>();
 
@@ -73,6 +83,8 @@ export function ratingRoutes() {
 
     // Synchronous (better-sqlite3), so the read-merge-write cannot interleave
     // with another save of a different field on the same row.
+    // What the usage log is told once the save has gone through.
+    let saved: { about: UsageAbout; detail: UsageDetail<'feedback_set'> } | null = null;
     const stored = db.transaction((tx): StoredFeedback | null => {
       const vars = { db: tx, household: c.var.household };
       const row = findCook(vars, cookId);
@@ -95,6 +107,18 @@ export function ratingRoutes() {
         ...(patch.madeIt !== undefined ? { madeIt: patch.madeIt } : {}),
         updatedAt: c.var.now(),
       };
+      // Whose row it is, which of the three changed and the new stars: never the comment.
+      const changed = {
+        starsChanged: next.stars !== current.stars,
+        commentChanged: next.comment !== current.comment,
+        madeItChanged: next.madeIt !== current.madeIt,
+      };
+      if (changed.starsChanged || changed.commentChanged || changed.madeItChanged) {
+        saved = {
+          about: { cookId, dishId: row.dishId, planDate: row.date, subjectPersonId: personId },
+          detail: { ...changed, stars: next.stars },
+        };
+      }
 
       if (isFeedbackEmpty(next)) {
         tx.delete(feedback).where(where).run();
@@ -110,6 +134,7 @@ export function ratingRoutes() {
         .run();
       return { personId, stars, comment, madeIt };
     });
+    record(c, saved);
     return c.json(stored);
   });
 
@@ -138,6 +163,11 @@ export function ratingRoutes() {
       }
       throw e;
     }
+    c.var.usage.record('cook_photo_added', {
+      cookId: target.id,
+      dishId: target.dishId,
+      planDate: target.date,
+    });
     return c.json(serverPhotoUrls(row));
   });
 
@@ -145,10 +175,21 @@ export function ratingRoutes() {
   r.delete('/photos/:id', async (c) => {
     const { db, household } = c.var;
     const where = and(eq(photo.id, c.req.param('id')), eq(photo.householdId, household.id));
-    const existing =
-      db.select({ id: photo.id }).from(photo).where(where).get() ?? notFound('photo');
+    const existing = db.select().from(photo).where(where).get() ?? notFound('photo');
+    const ofCook = existing.cookId
+      ? db.select().from(cook).where(eq(cook.id, existing.cookId)).get()
+      : undefined;
     db.delete(photo).where(where).run();
     await c.var.photos.remove(existing.id);
+    if (ofCook) {
+      c.var.usage.record('cook_photo_removed', {
+        cookId: ofCook.id,
+        dishId: ofCook.dishId,
+        planDate: ofCook.date,
+      });
+    } else {
+      c.var.usage.record('dish_photo_removed', { dishId: existing.dishId });
+    }
     return c.body(null, 204);
   });
 
