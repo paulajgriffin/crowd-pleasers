@@ -10,7 +10,12 @@
 import { and, eq, gt, inArray, ne, or } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import type { z } from 'zod';
-import { checkDeleteDish, duplicateDishNameMessage, normalizeDishName } from '../../shared/rules';
+import {
+  checkDeleteDish,
+  checkDishLink,
+  duplicateDishNameMessage,
+  normalizeDishName,
+} from '../../shared/rules';
 import {
   DishCreate,
   DishQuery,
@@ -196,9 +201,11 @@ export function dishesRoutes() {
     return c.json(c.var.views().dishList(query));
   });
 
-  // Create: DishCreate (optional photoFromUrl) → Dish; conflict on duplicate name.
+  // Create: DishCreate (optional photoFromUrl) → Dish; conflict on duplicate name,
+  // invalid for a link that is not a web address (design section 7).
   r.post('/dishes', async (c) => {
     const data = await jsonBody(c, DishCreate);
+    enforce(checkDishLink(data.linkUrl));
     assertUniqueName(c, data.name);
     const photoId = await beforeSave(c, data);
     const id = await writeDish(
@@ -235,10 +242,11 @@ export function dishesRoutes() {
     return c.json(c.var.views().dishDetail(c.req.param('id')) ?? notFound('dish'));
   });
 
-  // Edit: DishUpdate → Dish.
+  // Edit: DishUpdate → Dish; the same refusals as create.
   r.patch('/dishes/:id', async (c) => {
     const data = await jsonBody(c, DishUpdate);
     const row = findDish(c, c.req.param('id'));
+    enforce(checkDishLink(data.linkUrl));
     if (data.name !== undefined) assertUniqueName(c, data.name, row.id);
     const photoId = await beforeSave(c, data);
     await writeDish(

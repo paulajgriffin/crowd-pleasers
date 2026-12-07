@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { recipeExtras, recipeFromText, recipeToText, withExtras } from '../../../shared/recipe';
+import { checkDishLink } from '../../../shared/rules';
 import type { Dish, DishDetail, JsonValue, Photo } from '../../../shared/types';
 import {
   errorMessage,
@@ -97,6 +98,10 @@ function importedHint(what: string[]): string {
   return `Imported the ${list} from the recipe page. ${change} as you like.`;
 }
 
+/** The fields Save can refuse, by id, so the form can move to the one to fix. */
+const NAME_FIELD = 'dish-form-name';
+const LINK_FIELD = 'dish-form-link';
+
 export function DishFormPage() {
   const { id } = useParams();
   return id ? <EditDish key={id} id={id} /> : <NewDish />;
@@ -186,6 +191,7 @@ function DishForm({
   const [fields, setFields] = useState<Fields>(initial);
   const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' });
   const [nameError, setNameError] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
@@ -207,6 +213,7 @@ function DishForm({
       ...(key === 'recipeText' && value.trim() === '' ? { recipeExtras: {} } : {}),
     }));
     if (key === 'name') setNameError(null);
+    if (key === 'linkUrl') setLinkError(null);
   };
 
   // --- Link import: title, photo and recipe from the recipe page (design 6.6) ---
@@ -363,8 +370,14 @@ function DishForm({
 
   const submit = (another: boolean) => {
     setFormError(null);
-    if (fields.name.trim() === '') {
-      setNameError('Give the dish a name.');
+    const nameMissing = fields.name.trim() === '';
+    // Only a web address is kept as a dish's link (design section 7).
+    const link = checkDishLink(fields.linkUrl);
+    if (nameMissing) setNameError('Give the dish a name.');
+    if (!link.ok) setLinkError(link.message);
+    if (nameMissing || !link.ok) {
+      // Save sits below these fields on a phone: bring the first one to fix into view.
+      document.getElementById(nameMissing ? NAME_FIELD : LINK_FIELD)?.focus();
       return;
     }
     save.mutate({ fields, another });
@@ -390,6 +403,7 @@ function DishForm({
         noValidate
       >
         <TextField
+          id={NAME_FIELD}
           label="Name"
           required
           autoFocus={!dish && initial.name === ''}
@@ -399,11 +413,13 @@ function DishForm({
           onChange={(e) => set('name')(e.target.value)}
         />
         <TextField
+          id={LINK_FIELD}
           label="Link"
           type="url"
           inputMode="url"
           autoComplete="off"
           placeholder="https://"
+          error={linkError}
           hint={
             linkStatus.kind === 'looking'
               ? 'Looking up the recipe page…'

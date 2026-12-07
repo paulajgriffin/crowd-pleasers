@@ -5,6 +5,7 @@ import {
   placeInDay,
   checkAddCook,
   checkDeleteDish,
+  checkDishLink,
   checkFeedbackAllowed,
   checkMoveCook,
   checkRemovePerson,
@@ -288,6 +289,39 @@ describe('guards', () => {
     expect(checkDeleteDish(1)).toMatchObject({ code: 'rule' });
     expect(checkRemovePerson(0).ok).toBe(true);
     expect(checkRemovePerson(2)).toMatchObject({ code: 'rule' });
+  });
+
+  it('a dish link is an http or https address, or nothing', () => {
+    for (const fine of [
+      null,
+      undefined,
+      '',
+      '   ',
+      'https://example.com/soup',
+      'http://example.com',
+      ' HTTPS://Example.com/Soup?x=1#top ',
+    ]) {
+      expect(checkDishLink(fine).ok).toBe(true);
+    }
+    for (const refused of [
+      'javascript:alert(1)',
+      ' JavaScript:alert(1)',
+      '\tjavascript:alert(1)',
+      'data:text/html,<p>hi</p>',
+      'file:///etc/passwd',
+      'ftp://example.com/soup',
+      'mailto:someone@example.com',
+      'example.com/soup',
+      '//example.com/soup',
+      '/dishes/d-soup',
+      'soup',
+    ]) {
+      expect(checkDishLink(refused)).toEqual({
+        ok: false,
+        code: 'invalid',
+        message: 'A link has to start with http:// or https://.',
+      });
+    }
   });
 });
 
