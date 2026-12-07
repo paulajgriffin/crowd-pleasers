@@ -343,3 +343,56 @@ Paula moved cooking from the cooking view (section 16) to the dish page and remo
 Not checked by a test: which tab Chrome puts in front after Cook (design section 13), and a real browser's pop-up blocking, which Paula tried by hand in Chrome on 2026-12-01.
 
 Done means Paula has cooked a dinner from it.
+
+## 18. After the MVP plan: the usage log (2026-12-07)
+
+Paula added a usage log: the household's own record of what in the app is used, on which device and entered under whose name, kept on the home machine and shown nowhere in the app (design section 5, **Usage log**; decision log **Usage log**). **Not built yet.** This is the plan. It covers collecting the log. How the log is read is open (design section 13) and is not part of this build.
+
+To be built by the orchestrator on `agent/usage-log`, in its own worktree, because it touches the frozen contract, the schema, the server core and the app shell. No screen changes how it looks, and the kit is not touched.
+
+The work, in this order, each step its own commits:
+
+1. Contract, with Paula's OK of 2026-12-07. A new `src/shared/usage.ts`, exported through `types.ts`: the name of every event in design section 5; for each, a strict zod shape of what its `detail` may hold (numbers, yes or no, ids, fixed words; a host for the link preview), so an unknown key or free text fails; the input of `POST /api/usage` (the page's build, and up to 50 events, each with its name, how long ago in milliseconds, what it was about, its detail and its action id); and the names of the four request headers.
+2. Schema, with the same OK: `device` and `usage_event` in `db/schema.ts` as design section 5 lists them, `event_time` an integer, indexes on `event_time` and on `name`; then `pnpm db:generate`. `testing.ts`'s reset empties both.
+3. Server core, a new `src/server/usage.ts`:
+   - The log's clock: microseconds since 1970 from the app's own clock (the one tests replace), never the same value twice. With it, the household's offset from UTC in minutes and its date, from the household's time zone, beside `householdToday`.
+   - `c.var.usage.record(name, about, detail)`, set up in `app.ts`'s context from the device cookie and the four headers. It checks the detail against the contract, writes one row, and keeps its own failures to itself (a line in the server's output): a change never fails because the log did.
+   - Refused changes: where `handleError` and `errorResponse` answer a request under `/api` that is not a GET with one of the contract's error codes, one event with the route's pattern, the ids in its address and the code.
+   - `APP_VERSION` in `config.ts`, `dev` when unset.
+4. The device cookie, in `routes/bootstrap.ts` (hono's own cookie helpers, so no new package). A request with no cookie that carries the app's layout header is given one and a `device` row; a request with one has its row's `last_seen_at` and `user_agent` brought up to date. `Secure` when `X-Forwarded-Proto` is `https`, as the calendar feed reads it. **A request without the app's headers gets no cookie and no row.** The container's health check (`Dockerfile`) asks for `/api/bootstrap` every 30 seconds with no cookie; without this rule it would make 2,880 devices a day.
+5. `routes/usage.ts`: `POST /api/usage`. Each event's time is the batch's arrival less its age, with the age held between nothing and a day. An event that fails the contract is dropped and the rest are kept. Answers 204.
+6. Changes, one `record` call after each write that succeeds, in `routes/people.ts`, `dishes.ts`, `plan.ts`, `rating.ts`, `discover.ts` and `calendar.ts`, carrying what design section 5's table says: for feedback, whose row it is, which of the three changed and the new stars; for a move, both dates; for a new dish, whether it has a link and a recipe and whether the link is a Discover item's; for a day note, its kind from the shared rule the icon uses; for the link preview, the host and what came back.
+7. Client plumbing:
+   - `src/web/api/usage-context.ts` holds the picked person, the layout and the screen as they are now. `http/client.ts` puts them on every request, uploads included, with the action id when a call is given one.
+   - The `Api` gains `usage.report(batch)`, which the fake answers by doing nothing, and `cooks.create` takes an optional action id. No other method changes.
+   - `src/web/app/usage.ts`: `useUsage()` gives screens `track(name, about, detail, actionId?)` and `newActionId()`. Events wait in a queue with the moment they happened (`performance.now()`, not the device's clock), and go out every 10 seconds, at 20 events, and when the page is hidden (`fetch` with `keepalive`). A send that fails is dropped.
+   - `session.tsx` sets the person and reports "who are you?" picked. `Layout.tsx` sets the layout (the 900px of `useIsWide`) and the screen (the matched route's pattern from `routes.tsx`, never the address), reports a screen opened on each move between routes, and reports the app shown again when the page comes back after a minute or more hidden.
+   - `vite.config.ts` hands the page its build as `__APP_VERSION__`.
+8. Screens, `track` calls only, no change to what is drawn:
+   - `features/plan/`: a dish put on a day, with the control and an action id passed to `cooks.create`; a search, with how many it found; Cook pressed, with how many tabs.
+   - `features/ideas/`: how many cards each shelf showed, with the screen opened; Schedule, as a dish put on a day with its shelf and an action id; a Discover card opened.
+   - `features/groceries/`: the list's lines and ticks when opened; days, multiplier, tick, item added, line moved, ticks cleared.
+   - `features/dishes/`: a search on the list; Keep screen on, the multiple and the recipe's link on the dish page; the form opened with a link in its address.
+   - `features/household/`: the two toggles.
+9. The build's version: `ARG APP_VERSION=dev` in both stages of the `Dockerfile` (for Vite in the first, as the server's `ENV` in the second); `build.args` in `deploy/compose.yaml`; `deploy/restart.sh` sets it to the short commit before it builds; a line in `deploy/README.md`.
+10. Docs: `CLAUDE.md`'s "How the code fits together" (the shared event list, `c.var.usage`, `useUsage()`, the headers in `client.ts`); what was built, written into this section.
+
+Tests:
+
+- `tests/rules/usage.test.ts`: every event's detail shape refuses an unknown key and free text; the local date and offset on both sides of a daylight saving change and of midnight.
+- `tests/server/usage.test.ts`: the cookie is given once to a request with the app's headers and never to one without; each change writes its event with the person, device, layout and screen; a rating keeps both people; a refused move is recorded with `conflict`; an action id is kept; `POST /api/usage` keeps the good events of a batch and drops the bad; no two server events share a time; a log that cannot be written does not fail the change; the reset empties it. `tests/server/migrations.test.ts` follows the new tables.
+- `tests/web/usage.test.ts`: the queue's ages, its batch sizes, and a failed send being dropped.
+- `tests/e2e/usage.spec.ts`, at both sizes, reading the log back through a test-only route in `testing.ts`: schedule a dish from Ideas, rate it, tick a grocery line; then the events are there with the right layout, the Ideas report and the cook share an action id, and the rating names who entered it.
+- `pnpm check` and `pnpm e2e` pass; `E2E_API=fake pnpm e2e` fails only the four specs that already fail on `main`.
+
+Checked by hand, since no test can: on the deployed app, that Safari and Chrome on a phone and a laptop each keep one device across a day's visits, that the cookie is `HttpOnly` and `Secure`, and that the count of devices is not growing while nobody uses the app.
+
+Not in this build: any way to read the log (design section 13); events for what happened before the log began; anything shown in the app.
+
+Risks:
+
+- The snapshot fingerprint hashes every row of every table each hour (`backup.ts`), now including the log. At a few thousand rows a week that is nothing for years; if the hourly check ever shows in the server's timing, the log comes out of the fingerprint.
+- A page left open from before this build sends none of the four headers, so the changes it makes are recorded without a person, layout or screen until it reloads. Expected, and it stops on its own.
+- Every screen gets `track` calls by hand, so a control can be missed. The end-to-end spec covers the three journeys the log is for; the rest is read against design section 5's table before reporting.
+
+Done means a week of the household's use is in the log, and a query over it answers the first question it is for: which dinners were rated, on the day or later, and by whom.

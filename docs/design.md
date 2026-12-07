@@ -48,6 +48,7 @@ A first version was built and discarded on 2026-11-09/10. Three things went wron
 - Groceries tab: a shopping list for the days you pick, from the ingredient lists of the dishes planned on them, with each dish's amounts multiplied as you choose, like ingredients added up, each line naming the dishes that use it, grouped into shop sections and ticked off on the device, with items that are not in any recipe added by hand (6.11, section 5 **Grocery list**).
 - Cooking from the dish page: a dish's amounts multiplied as you choose, a switch to keep the screen on, and, on a laptop, a Cook button on today that opens each of the day's recipes in its own browser tab (6.5, 6.12). A short-term form, not one for a broader launch (6.12, **Standing**). Until 2026-12-01 this was the cooking view, a screen of its own.
 - Calendar feed: every planned day, past and future, as an all-day event in Google Calendar, Apple Calendar or any app that subscribes to a calendar by address, through a private link made on the Household page (section 5, **Calendar feed**; 6.7).
+- Usage log: the household's own record of what in the app is used, on which device and entered under whose name, kept on the home machine and shown nowhere in the app (section 5, **Usage log**; added 2026-12-07). How it is read is still open (section 13).
 
 **Not in the MVP** (see section 11 for what was already decided about each)
 
@@ -59,15 +60,16 @@ A first version was built and discarded on 2026-11-09/10. Three things went wron
 - For the calendar feed: times, alerts or reminders, a feed per person, turning the feed off other than by making a new link, and changing the plan from a calendar.
 - Push notifications, a native app or share extension, more Ideas shelves or any search or filter on the Ideas tab, suggestions that share ingredients with the plan, tags, meal slots (breakfast/lunch/dinner), attendance tracking, dark theme, multiple households.
 - For Discover: reading a new recipe in the app before it is saved, choosing or adding sources in the app, sources without a feed (cookbooks, sites that block the server), a list of hidden recipes, per-person "not for us", notifications of new recipes.
+- For the usage log: any screen that shows it, a device, or who entered what; a name for a device; any outside analytics service, or anything sent off the home machine; recording typed text; using the identity Cloudflare Access provides; joining one person's devices together.
 
 ## 4. People and access
 
 - Everyone in the MVP is a **household member**. There are no roles and no guests.
 - The app has no login. Cloudflare Access in front of the app is the only gate (section 9). Inside it, anyone can be anyone.
 - The one address outside that gate is the calendar feed's (section 5, **Calendar feed**), since a calendar app cannot sign in to Access. Its secret link is the only thing that protects it, and it shows only what is on the Plan.
-- **Who are you?** On first visit a device shows the list of household members as large buttons. The choice is stored on the device (`localStorage`) and shown as a name chip in the header; tapping the chip reopens the picker. The server never needs to know who is acting.
-- The picker only affects presentation: whose row is first on the rating sheet, and whether a cook's button says "Rate" or "Edit ratings".
-- **Everyone can edit everything**: any dish, any day's plan, anyone's stars, comments, "I made it" and notes. There is no ownership and no "entered by" record. This is how ratings get entered for kids and for adults who do not use the app.
+- **Who are you?** On first visit a device shows the list of household members as large buttons. The choice is stored on the device (`localStorage`) and shown as a name chip in the header; tapping the chip reopens the picker. The server does nothing with who is acting except note it in the usage log (section 5, **Usage log**; added 2026-12-07, until when the server was never told).
+- The picker only affects presentation: whose row is first on the rating sheet, and whether a cook's button says "Rate" or "Edit ratings". It changes nothing a person may do. Since 2026-12-07 it is also the name the usage log records beside a change.
+- **Everyone can edit everything**: any dish, any day's plan, anyone's stars, comments, "I made it" and notes. There is no ownership. This is how ratings get entered for kids and for adults who do not use the app. Since 2026-12-07 the usage log notes which picked name and which device a change came from (section 5, **Usage log**); that is shown nowhere in the app and limits nothing. (Until then there was no "entered by" record at all.)
 
 ## 5. Data model
 
@@ -85,6 +87,8 @@ Every top-level record carries `household_id` so a second household can be added
 | `site` | household_id, host, icon_id, checked_at | Primary key (household_id, host): one row per website the household's dish links point to, not per dish. `host` is the link's host name, lower-cased, without a leading `www.`. `icon_id` names the stored icon file, or is null when none could be fetched. `checked_at` is when the icon was last looked for. Added 2026-11-15 (see **Site icons**). |
 | `calendar_feed` | household_id, token, created_at | Added 2026-11-30 (see **Calendar feed**). Primary key `household_id`: at most one row, none until someone makes the calendar link. `token` is the secret part of the feed's address, 32 random bytes written in base64url. Making a new link replaces the token, so the old address stops working at once. |
 | `feed_item` | id, household_id, source, url, feed_title, feed_image_url, published_at, first_seen_at, checked_at, has_recipe, preview, hidden_at | Added 2026-11-15 (see **Discover**). One row per recipe a source's feed has listed. `source` is the key of a source in section 9, **Recipe sources**. `url` is the item's link with tracking parameters removed (section 9, **Recipe feeds**); unique on (household_id, url). `checked_at` is when its page was last read or tried, null until then. `has_recipe` is whether that page had recipe data. `preview` is the page's name and image URL from its link preview, for the card; the recipe itself is not stored (the page is read again when the item is saved). It stays null when the page could not be fetched. (Until the revision of 2026-11-15 it held the recipe too.) `hidden_at` is set by "Not for us" (6.9). |
+| `device` | id, household_id, first_seen_at, last_seen_at, user_agent | Added 2026-12-07 (see **Usage log**). One row per browser that has opened the app. `id` is the random value of that browser's device cookie. `user_agent` is the browser's description of itself, as last sent. Never shown in the app. |
+| `usage_event` | id, household_id, event_time, event_utc_offset_min, event_dt_local, name, source, app_version, action_id, device_id, person_id, layout, screen, dish_id, cook_id, plan_dt_local, subject_person_id, detail | Added 2026-12-07 (see **Usage log**). One row per event, only ever added. `event_time` is the moment it happened, a whole number of microseconds since the start of 1970 (UTC) by the server's clock. `event_utc_offset_min` is how many minutes the household's time zone was ahead of UTC at that moment (negative west of UTC: -480 for Pacific standard time), and `event_dt_local` is the household's date at that moment, in the household's time zone and not UTC. `name` is the event, and `source` says who recorded it: `server` for a change, `device` for what the page reported. `app_version` is the build that recorded it, and `action_id`, where there is one, is shared by a page's report and the change it led to. `device_id` and `person_id` are the browser and the name picked on it, either of which may be null. `layout` is `phone` or `desktop`; `screen` is a route's pattern. `dish_id`, `cook_id`, `plan_dt_local` (the day on the Plan, a date in the household's calendar like every plan date) and `subject_person_id` say what the event was about, where it was about one. `detail` is a small JSON object whose keys are fixed for each event, never typed text. The ids are plain text, not links to rows, so an event outlives a dish, cook or person that is later removed. Indexed on `event_time` and on `name`. |
 
 ### A planned dish and a cooked dish are the same record
 
@@ -259,6 +263,87 @@ Added 2026-11-25 with Paula's OK, for the cooking view. Since 2026-12-01 it is t
 - Where it goes wrong: a recipe that lists the same foods for several parts without headings (a pie's crust, topping and filling) can have an ingredient shown at an earlier step than the one that uses it. That is why the lines are shown under the step, where a wrong one is an extra line, and never written into the step's sentence, where it would read as fact (6.12).
 - A step whose own words include an amount ("1 tablespoon of the butter") is marked when the dish is multiplied, since that amount is still the recipe's.
 - These rules were tightened while building (2026-11-25) on the household's recipes, where the prototype's went wrong: either food of a choice (it had looked for the first only, and missed "cherry or grape tomatoes"), more words before whole foods (a one-word "pepper" had beaten "red bell pepper"), lines without an amount taking a turn, words used for something done, cuts of meat, and water.
+
+### Usage log
+
+Added 2026-12-07 at Paula's request. The household's own record of how the app is used, so that what is built next rests on what gets used, what does not, and how the main journeys go. Decided with it by Paula the same day: it is for this household, not for a wider launch; it stays on the home machine, with no outside analytics service and nothing sent anywhere (the content policy of section 9 forbids that already); it records who entered a change and on which device; and none of it is shown in the app.
+
+**What it is for.** The questions it has to answer:
+
+- **Rating tonight:** from opening the app to the day's dishes being rated, how long it takes, on what, and who enters whose stars.
+- **Planning:** where the dishes put on days come from (the Plan's recipe box, a search, Ideas, Discover, a new dish).
+- **Getting a recipe in:** by the form, a pasted link, the share sheet or Discover, and how often a link gives a recipe.
+- **Shopping and cooking:** whether Groceries and the dish page are used on the day, and which of their controls.
+- **Phone or computer:** which of the two each of these happens on.
+
+**Who.** Every request the app's pages make names the person picked in "who are you?" on that device, or no one before a choice. The log keeps that person's id beside each event: this is the "entered by" record section 4 did without until now. It means "the name showing on that device", not proof, since anyone can still be anyone. A rating's event carries both people, whose row it is and who entered it. Entered-by is kept in the log only, not as a column on `feedback` or any other row: the log then has every change, not only the last, and no response the app reads changes shape.
+
+**Device.** A device is one browser on one machine.
+
+- **Its id.** The server gives a browser an id the first time it asks for `GET /api/bootstrap` without one, which every page load does before anything else. Only the app's own pages are given one: a request without the app's headers is not a device, or the container's health check, which asks for the same address every 30 seconds, would become thousands of them a day. The id is random and held in a cookie that the page's scripts cannot read (`HttpOnly`, `SameSite=Lax`, `Secure` over `https`), kept for 400 days and renewed on each visit. The browser sends it with every request after that, so the client's code has no part in it. A cookie set by the server was chosen over an id in `localStorage` beside the "who are you?" choice: Safari can clear what a site's scripts stored once the site goes unused for a week, which would turn a returning device into a new one.
+- **Not named, not shown.** No screen shows a device or its id and there is no field to name one (Paula, 2026-12-07). Whoever reads the log tells devices apart by what was seen: what the browser says it is, when it first appeared, and the names picked on it ("iPhone, Safari, since 3 Dec, mostly Theo").
+- **Where it falls short.** The same phone's browser and its home-screen icon are two devices. Another browser, a private window, or a browser whose cookies were cleared is a new one, and the log cannot join it to the old. A browser that refuses the cookie is recorded with no device.
+- **Shared devices.** Some of the household's devices are shared (Paula, 2026-12-07), and on those "entered by" is whoever picked last. Each change of name on a device is itself an event, so a device on which more than one name has been picked can be read as shared and its "entered by" trusted less.
+- **Phone or computer.** Every request also says which of the app's two layouts was showing, phone or desktop. That is the layout, not the machine: a narrow window on a laptop counts as phone. What the machine is comes from what the browser says it is.
+
+**Screen.** Every request also names the screen it was made from, as the route's pattern (`/`, `/ideas`, `/dishes/:id`), so a change is recorded with where it was made: a dish put on a day from Ideas, or from the Plan.
+
+**What is recorded.** Two kinds of event, in one table (`usage_event`), each row saying which kind it is (`source`).
+
+_Changes_ are recorded by the server when a request that changes something succeeds, so the log cannot disagree with the data. A change the server refuses is recorded too, as an event of its own:
+
+| Event | What it carries |
+| --- | --- |
+| Dish created, edited, archived, restored or deleted; its photo set or removed | The dish. When created: whether it has a link and a recipe, and whether the link is a Discover item's. |
+| Cook added, moved, reordered or removed | The cook, its dish and its date; for a move, both dates. |
+| Feedback set | The cook, its dish, whose row it is, which of stars, comment and "I made it" changed, and the new stars. Never the comment's words. |
+| Cook photo added or removed | The cook. |
+| Day note set, moved or removed | The date, and which of the three kinds of note it is as its icon reads it (6.1). Never its words. |
+| Person added, edited or removed | The person. |
+| New recipe hidden or shown again | The item. |
+| Calendar link made | Nothing more. |
+| Link preview asked for | The link's host, and what came back: a recipe, a name only, or nothing. (It changes nothing, but it is how a recipe gets in.) |
+| A change refused | Which change was asked for, what it was about, and the contract's error code (`not_found`, `invalid`, `conflict` or `rule`), which with the change asked for says what got in the way: `conflict` on a move is a dish already on that day. Kept so that where the app gets in the way shows, not only what worked. |
+
+_What happens on the device_ is reported by the page to `POST /api/usage`, because the server cannot see it:
+
+| Event | What it carries |
+| --- | --- |
+| A screen opened | The route's pattern and the dish, cook or date it shows. For the dish form, whether it was opened with a link in its address (the share sheet, 6.6). For Ideas, how many cards each shelf showed, Discover included. For Groceries, how many lines the list had and how many were ticked. |
+| The app shown again | That the page came back into view after a minute or more out of sight (the phone unlocked, the tab switched back to), and the screen it was on. Without it, reopening the app where it was left would leave no trace. |
+| "Who are you?" picked | The person. |
+| Dishes searched for, on the Plan or the Dishes list | How many were found. Never the words. |
+| Cook pressed on the Plan | How many recipes it opened. |
+| A dish put on a day | The control that did it: a recipe box card (tapped or dragged), a search result, "Add as a new dish", or an Ideas card and its shelf. It carries the same action id as the cook the server then adds (**Action id**, below). |
+| A Discover card opened | The item. |
+| Groceries: days changed; a dish's multiplier changed; a line ticked or unticked; an item added by hand; a line moved to another section; ticks cleared | The multiplier and its cook. For a tick, how many lines the list has and how many are now ticked. For the rest, only that it happened: never the food or what was typed. |
+| Dish page: Keep screen on switched; the multiple changed; the recipe's link opened | The dish, and the switch's or the multiple's new value. |
+| Household: holidays or food days switched | Which, and on or off. |
+
+The page sends these a few at a time, each with how long ago it happened. If sending fails they are dropped. The log never shows an error, holds up a screen or stops a change.
+
+**Action id.** When something done on the page leads to a change (a dish put on a day from an Ideas card), the page makes a random id for it and sends it twice: with its own report, and with the request that makes the change. Both events keep it (`action_id`), so what was pressed and what it changed are joined exactly, not guessed from their times. An event with no counterpart has none.
+
+**Version.** Every event keeps the build that recorded it (`app_version`): the page's for what the page reported, the server's for a change. It is the git commit the build was made from, set when the app is built, and `dev` when the app runs unbuilt. So use before and after a change to a screen can be compared without a list of when each change went out. (The two can differ for a while: a page left open while the server is replaced is the old build talking to the new one.)
+
+**Time.** An event's time (`event_time`) is a whole number of microseconds since the start of 1970, UTC (Paula, 2026-12-07; the other tables keep their times as text). It is always by the server's clock: the device's is not used, as with "today".
+
+- For a change, it is the moment the server recorded it. The server never gives two of its own events the same time (a later one is at least a microsecond on), so their order is certain.
+- For what the page reported, it is the moment the batch arrived, less how long ago the page said each thing happened. The order within a batch holds, but the time is only as good as the browser's timer and the trip to the server: tens of milliseconds or more on a phone network, not microseconds.
+
+Both dates on an event are the household's, and named so (`event_dt_local`, `plan_dt_local`; Paula, 2026-12-07). `event_dt_local` is the "today" the app was showing when the event happened, worked out from the household's time zone as it was then, so the days between it and `plan_dt_local` can be counted directly: 0 is on the day. A UTC date was considered and not stored: in the household's evening it is already tomorrow in UTC, so a dinner rated at the table would read as rated a day late, and `event_time` gives the UTC date whenever it is wanted. A rating entered after midnight counts as the next day, as it does in the app.
+
+Each event also keeps the household's offset from UTC at that moment, in minutes (`event_utc_offset_min`; Paula, 2026-12-07). A date cannot say what time of day people rate or plan, and the database has no time zone rules to work it out afterwards; with the offset, the household's local time is `event_time` plus that many minutes, which is plain arithmetic. It is the household's offset, not the device's: someone using the app while away is still on the household's clock, as the Plan is.
+
+**Details.** What an event may carry in `detail` is a fixed list of keys for that event and what each may hold: a number, yes or no, an id, or one of a few fixed words. (The one piece of text from outside is a link's host.) The list is part of the shared contract and is checked when an event is recorded, and a reported event carrying anything else is dropped. So "never typed text" is a rule the server enforces, not a habit.
+
+**What is never recorded.** Anything typed: comments, notes, searches, grocery items, a dish's name or recipe (the dish row has those). Which grocery lines were ticked. The identity Cloudflare Access provides (section 9): it names an account, not a person. Reads of the calendar feed: a calendar app is not a device, and it asks many times a day.
+
+**Keeping it.** Forever (Paula, 2026-12-07): a household makes a few thousand events a week at most, which SQLite holds for years without notice. The log is in `app.db`, so it is in every snapshot and comes back with a restore (section 9, **Backups**). A daily snapshot is taken when any row has changed, so a day on which the app was only looked at now gets one too. `pnpm db:seed --reset` wipes the log with everything else, and the seed creates none. The fake Api records nothing.
+
+**Reading it.** Not in the app. How it is read is open (section 13).
+
+**Contract and schema.** Two new tables (`device`, `usage_event`). To the contract frozen on 2026-11-10 it adds the input of `POST /api/usage`, each event's name and allowed details, and four request headers (the picked person, the layout, the screen, the action id); no view changes. The build needs one new thing: the commit it is made from, handed to it when the app is built (`deploy/README.md`). A request without the headers (the tests, a script) is recorded with none.
 
 ## 6. Screens
 
@@ -836,7 +921,7 @@ The sources above were chosen before Discover honoured `robots.txt` (**Recipe fe
 
 | Route | Purpose |
 | --- | --- |
-| `GET /api/bootstrap` | Household, today's date, people. |
+| `GET /api/bootstrap` | Household, today's date, people. Since 2026-12-07 it also gives a browser its device cookie when it has none (section 5, **Usage log**). |
 | `GET /api/plan?from=&to=` | Days in range with their cooks, cook summaries and day note (or null). |
 | `PUT /api/days/:date/note`, `PATCH /api/days/:date/note`, `DELETE /api/days/:date/note` | Set or replace a day's note; move it to another date; remove it. |
 | `POST /api/cooks`, `PATCH /api/cooks/:id`, `DELETE /api/cooks/:id` | Add a dish to a day (last); move it to a day and optionally a place in that day's order (last when omitted), which with its own date reorders it; remove it. |
@@ -857,6 +942,7 @@ Dish cards and dishes in every response carry their site icon's URL (or null); t
 | `GET /api/calendar`, `POST /api/calendar` | The calendar feed's path (`/calendar/<token>.ics`), or null before a link has been made; make a link, or a new one in place of the old (added 2026-11-30). |
 | `GET /calendar/<token>.ics` | The calendar feed itself, outside `/api` and outside Cloudflare Access: iCalendar (RFC 5545), `text/calendar` (section 5, **Calendar feed**). |
 | `GET /api/groceries` | The next 14 days, today first, each with its note and its dishes in the day's order: cook, dish, yield line, ingredient lines, cookbook and link (added 2026-11-23, 6.11). The client builds the list from it with the shared rules of section 5, **Grocery list**, since the days, multipliers and ticks are kept on the device. |
+| `POST /api/usage` | What happened on the device, for the usage log, a few events at a time (added 2026-12-07; section 5, **Usage log**). Answers with nothing, and the client ignores a failure. |
 
 Saving a new recipe is what the dish form does with a pasted link: `POST /api/link-preview` for its link, then an ordinary `POST /api/dishes` with the name, link, recipe (none from a subscription site) and `photoFromUrl`, falling back to the card's name and photo when the preview fails. The server needs no route of its own for it, since a dish linking to the item is what makes it saved.
 
@@ -988,7 +1074,7 @@ The other options stay recorded: 2 was not chosen; 3, 4 and 5 can still be added
 - Attendance ("wasn't here", "didn't eat it"): a blank row is enough.
 - A "did you make it?" confirmation step: replaced by the activity rule.
 - "Rate as…" switching: replaced by the row-per-person sheet.
-- An "entered by" audit trail on ratings.
+- An "entered by" audit trail on ratings. (Taken up on 2026-12-07 in the usage log, section 5: recorded for every change, shown nowhere in the app.)
 
 ## 12. Constraints for the implementation plan
 
@@ -1002,6 +1088,7 @@ The other options stay recorded: 2 was not chosen; 3, 4 and 5 can still be added
 - Exact palette, fonts and layout breakpoint, to be settled in the mockups.
 - **A lasting way to cook a dinner's dishes together.** The form of 2026-12-01 (6.12) is short-term only, by Paula's decision: it has to be replaced, or decided afresh, before any broader launch.
 - Which tab Chrome shows after Cook opens several (6.12). The app asks for the first dish; what the browser does has not been noted in use.
+- **How the usage log is read** (section 5, **Usage log**). Proposed on 2026-12-07 and not yet agreed by Paula: a command run on the home machine (`pnpm usage`) that prints a report answering the questions under **What it is for**. The other ways: a page in the app, which is more to design and build and would put who entered what on screen; or collecting now and deciding once there are a few weeks of events.
 
 ## 14. Decision log
 
@@ -1018,7 +1105,7 @@ The other options stay recorded: 2 was not chosen; 3, 4 and 5 can still be added
 | Attendance | Not tracked. |
 | Desktop planning | The days in a column beside a **recipe box** of dishes to choose from (the "worktop", section 6.1), since 2026-11-24: a rolling span from yesterday, each day a meal card of equal rows with every name in full, and "+" picking a day for the recipe box to add to. Chosen from three layouts mocked after agreeing what the page is for, kept in `docs/design-iterations/2026-11-24-plan-worktop/`. Before that, a week grid: "+" on a day opened a search dialog (inline search until 2026-11-11), and from 2026-11-15 each day was a fixed-height collage tile (a photo mosaic over a list of dish lines), chosen from four mocked alternatives kept in `docs/design-iterations/2026-11-15-plan-desktop/`. The tile cut names short and hid the dish menu on busy days. |
 | Dish headline number | Plain average of all ratings, with per-person averages on the dish page. |
-| Editing rights | Every household member can edit everything; no audit trail. |
+| Editing rights | Every household member can edit everything; no audit trail. (Since 2026-12-07 the usage log records who entered a change, below; it is shown nowhere and limits nothing.) |
 | Deleting | History is protected: cooked dishes cannot be deleted; removing a cook with activity needs confirmation. |
 | Archiving | Added 2026-11-15 with Paula's OK: a cooked dish can be archived instead (`dish.archived_at`), leaving the Dishes list, Ideas and Schedule while its history stays; Restore undoes it. Never-cooked dishes are still deleted. Both were chosen over one mechanism: delete is right for mistakes and duplicates, archive for dishes with ratings worth keeping. Archived dishes come last in planning search, as section 11 had planned for Retired. A soft delete hidden everywhere (past days included) was considered and declined: it loses the history from view and cannot be undone in a household where anyone can edit anything. |
 | Guests | Out of the MVP entirely; design recorded in section 11. |
@@ -1040,5 +1127,6 @@ The other options stay recorded: 2 was not chosen; 3, 4 and 5 can still be added
 | Cooking from the dish page | **Short-term only** (Paula, 2026-12-01): good enough for this household now, and the app cannot go to a broader launch with cooking in this state. The cooking view is removed and the dish page is the one place a recipe is read and cooked from, found while counting the ways a dish is viewed (the recipe was read in two places). Paula liked moving between the day's dishes in the cooking view and not the view: a separate screen, without what was said the last times, and without the photos. The dish page gains the multiple, a switch to keep the screen on (a switch, starting off, at Paula's word the same day: not on whenever the page is open), the recipe's reading sizes, and Last time beside the recipe; "Amounts in steps" goes. Each control is by what it changes: Keep screen on with the page's buttons by the title, the multiple on the yield line, or beside the word "Amounts" when a recipe has no yield (chosen the same day from three placements, so that the page's buttons and the recipe's are not two rows). Unit conversion was raised and left out of the MVP as before. For moving between the day's dishes, eight forms of a selector on the dish page were drawn in three rounds and none was taken: a strip under the dish's title (the wrong way round: the dinner holds the dish); a rail down the side, and a bar, tabs or a row of photos above the title (complicated to use); and a plain line of links (did not look right). Chosen instead, Paula's idea: no selector in the app; Cook on today's desktop Plan opens each of the day's recipes in its own browser tab. It needs pop-ups allowed once in each browser (tried in Chrome) and works on a laptop only, which is where Paula mostly cooks, so the phone takes the plain route through the Plan tab. No change to the contract or schema. Boards in `docs/design-iterations/2026-11-30-dish-page-cooking/` (6.5, 6.12, 6.1; section 5, **Cooking amounts** and **Calendar feed**; section 13). |
 | Calendar feed | Added 2026-11-30 at Paula's request, from section 11. For seeing the plan beside the rest of the week, not for reminders, so one all-day event per day with no times or alerts; day notes included, before the dishes, since a night out is exactly what a calendar should show. All history rather than only upcoming days (Paula's choice, after checking it has no technical cost: a few hundred small events a year), so the calendar keeps a record and nothing vanishes from it. A secret link outside Cloudflare Access, which a calendar app cannot pass, with **Make a new link** on the Household page to replace it if it leaks, chosen over a token set on the Pi (no way to change it from the app). Adds a `calendar_feed` table and `GET`/`POST /api/calendar` to the contract frozen on 2026-11-10. |
 | Security read before publishing | 2026-12-05, when the repository was made ready to be public (section 9, **Access** and **Link preview**): the server refuses paths with dot segments and changes sent from other sites, and limits the time it spends reading a fetched page. The same day: a limit on the size of request bodies, response headers that restrict what a browser does with the app's pages (**Response headers**), and a named version of the `cloudflared` image. Access is still the only gate and the app still has no login. |
+| Usage log | Added 2026-12-07 at Paula's request, to see what is used and how the main journeys go (section 5, **Usage log**). For this household, not a wider launch. First-party only: events are stored in the app's own database on the home machine, chosen over any outside analytics service, which the content policy forbids anyway. It records who entered each change (the name picked in "who are you?"), reversing "no entered by" from section 4 and section 11, and on which device, by a random id in a cookie the server sets, chosen over an id in `localStorage`. Entered-by is not shown in the app (Paula), and lives in the log, not on the rows. Events say which dish or dinner they were about but never carry typed text (Paula); each event's details are a fixed list the server checks. An event's time is a whole number of microseconds since 1970 by the server's clock, in `event_time` (Paula); its dates are the household's, not UTC, and named `_local`, with the household's offset from UTC kept beside them for time of day (Paula); and each event says whether the server or the device recorded it. Kept forever (Paula). A device has no name and nothing about devices is shown in the app (Paula), chosen over a name field on the Household page; so a phone's browser and its home-screen icon stay two devices. Wanted from devices: phone or computer, and which particular device; not telling people apart by device. Some devices are shared, so a device with more than one picked name is read as shared. Kept as they were: anyone can be anyone, the Access identity is ignored, no attendance, no "did you make it?" step. Added the same day, before any of it was built, after listing the analyses wanted (does the loop close, where planned dishes come from, use of each feature by week, getting a recipe in, use on the day, time of day): an action id joining a page's report to the change it led to; the control that put a dish on a day; refused changes; the build's version on every event; an event for the app shown again; and counts of grocery lines, ticks and the cards Ideas showed. Left out: making events for what happened before the log began, from the rows already there; and any sign that a dinner was cooked, which would need the "did you make it?" step. Two new tables, `POST /api/usage` and four request headers added to the contract frozen on 2026-11-10. How the log is read is open (section 13). |
 | Visual direction | Warm palette (cream, terracotta, amber stars), sans-serif throughout. |
 | Process | Clickable mockups approved before any other build work. |
