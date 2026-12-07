@@ -8,6 +8,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { z } from 'zod';
 import type { RuleCheck } from '../shared/rules';
 import { errorStatus, type ErrorBody, type ErrorCode } from '../shared/types';
+import { recordRefusal } from './usage';
 
 export class HttpError extends Error {
   readonly code: ErrorCode;
@@ -47,7 +48,9 @@ export async function jsonBody<S extends z.ZodType>(c: Context, schema: S): Prom
   return parse(schema, body);
 }
 
+/** A refused change is also noted in the usage log (design section 5, Usage log). */
 export function errorResponse(c: Context, code: ErrorCode, message: string) {
+  recordRefusal(c, code);
   const body: ErrorBody = { error: { code, message } };
   return c.json(body, errorStatus[code] as ContentfulStatusCode);
 }

@@ -26,7 +26,9 @@ import { ideasRoutes } from './routes/ideas';
 import { peopleRoutes } from './routes/people';
 import { planRoutes } from './routes/plan';
 import { ratingRoutes } from './routes/rating';
+import { usageRoutes } from './routes/usage';
 import { testingRoutes } from './testing';
+import { createUsageLog, usageFor } from './usage';
 
 export interface AppDeps {
   db: Db;
@@ -39,6 +41,8 @@ export interface AppDeps {
   testing?: boolean;
   /** How a site's icon is found (site-icons.ts); tests replace it. */
   findSiteIcon?: (link: string) => Promise<Buffer | null>;
+  /** The build, for the usage log: the git commit it was made from (config.ts). */
+  appVersion?: string;
 }
 
 /** Photos (`<id>.jpg`, `<id>-thumb.jpg`) and site icons (`<id>.png`). */
@@ -51,6 +55,7 @@ export function createApp({
   clientDir,
   testing = false,
   findSiteIcon,
+  appVersion = 'dev',
 }: AppDeps) {
   const app = new Hono<AppEnv>();
   app.onError(handleError);
@@ -58,6 +63,9 @@ export function createApp({
   app.use('*', responseHeaders);
   // Before anything else (design section 9, Requests the server refuses).
   app.use('*', refuseDotSegments);
+
+  // The usage log (design section 5): one for the app, so its events never share a time.
+  const usageLog = createUsageLog({ db, clock, appVersion });
 
   // What every route handler can use (context.ts).
   const context: MiddlewareHandler<AppEnv> = async (c, next) => {
@@ -70,6 +78,7 @@ export function createApp({
     c.set('now', () => clock().toISOString());
     c.set('newId', () => randomUUID());
     c.set('views', () => viewsFor(db, household));
+    c.set('usage', usageFor(usageLog, c, household));
     if (findSiteIcon) c.set('findSiteIcon', findSiteIcon);
     await next();
   };
@@ -77,8 +86,9 @@ export function createApp({
   // ---------------------------------------------------------------- API
   const api = new Hono<AppEnv>();
   api.use('*', sameOriginWrites);
-  api.use('*', bodySizeLimit);
+  // Before the size limit, so a change refused for its size is in the usage log too.
   api.use('*', context);
+  api.use('*', bodySizeLimit);
 
   // Each area is one file; Phase 2 agents each own one.
   api.route('/', bootstrapRoutes()); // core
@@ -90,6 +100,7 @@ export function createApp({
   api.route('/', discoverRoutes()); // Discover (design 6.9)
   api.route('/', groceriesRoutes()); // Groceries (design 6.11)
   api.route('/', calendarRoutes()); // Calendar feed (design section 5)
+  api.route('/', usageRoutes()); // Usage log (design section 5)
   if (testing) api.route('/', testingRoutes());
   api.all('*', (c) => errorResponse(c, 'not_found', 'No such API route.'));
   app.route('/api', api);

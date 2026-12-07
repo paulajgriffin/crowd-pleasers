@@ -31,6 +31,7 @@ const app = createApp({
   photos,
   clientDir: production ? config.clientDir : null,
   testing,
+  appVersion: config.appVersion,
 });
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {

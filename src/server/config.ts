@@ -11,8 +11,12 @@
  *   CLIENT_DIR      built client to serve (default dist/client; only if it exists)
  *   FEEDS           `off` stops reading the recipe sources' feeds (Discover, design
  *                   section 9); for tests and development without a network
+ *   APP_VERSION     the build, kept on every event of the usage log (design section 5):
+ *                   the git commit it was made from, set when the image is built
+ *                   (deploy/README.md); `dev` when unset
  */
 import { resolve } from 'node:path';
+import { appVersionFrom } from './usage';
 
 export interface Config {
   port: number;
@@ -26,6 +30,8 @@ export interface Config {
   clientDir: string;
   /** Read the recipe feeds at startup and every 6 hours. */
   feeds: boolean;
+  /** The build, for the usage log. */
+  appVersion: string;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -41,5 +47,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     householdTz: env.HOUSEHOLD_TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     clientDir: resolve(env.CLIENT_DIR ?? 'dist/client'),
     feeds: env.FEEDS !== 'off',
+    appVersion: appVersionFrom(env.APP_VERSION),
   };
 }
