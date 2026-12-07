@@ -14,6 +14,7 @@ import type {
   FeedItemRow,
   IdeaShelfKey,
   IsoDate,
+  NoteKind,
   PersonAverage,
   PersonRow,
   PhotoRow,
@@ -452,6 +453,28 @@ export function discoverOrder<
     out.push(...taken);
   }
   return out.slice(0, IDEAS_PER_SHELF);
+}
+
+// ---------------------------------------------------------------------------
+// Day notes (design 6.1)
+
+/**
+ * Which of the three kinds a day note is, from its words: leftovers, dining
+ * out, or any other note. Nothing is stored about it. The Plan picks the
+ * note's icon by it, and the usage log records it in place of the words.
+ */
+export function noteKind(text: string): NoteKind {
+  const t = text.trim().toLowerCase();
+  if (/\bleft-?overs?\b/.test(t)) return 'leftovers';
+  if (
+    /^out\b/.test(t) ||
+    /\b(eat(ing)? out|din(e|ing) out|out to (eat|dinner|lunch)|dinner out|lunch out|night out|take-?out|take-?away|take out|restaurant)\b/.test(
+      t,
+    )
+  ) {
+    return 'out';
+  }
+  return 'other';
 }
 
 // ---------------------------------------------------------------------------

@@ -47,6 +47,35 @@ export function todayIn(timeZone: string, now: Date = new Date()): IsoDate {
   }).format(now);
 }
 
+/**
+ * How many minutes an IANA time zone is ahead of UTC at a moment: negative
+ * west of UTC (-480 for Pacific standard time, -420 in its summer). Local time
+ * there is the moment plus that many minutes.
+ */
+export function utcOffsetMinutes(timeZone: string, at: Date = new Date()): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((p) => p.type === type)!.value);
+  const local = Date.UTC(
+    part('year'),
+    part('month') - 1,
+    part('day'),
+    part('hour'),
+    part('minute'),
+    part('second'),
+  );
+  return Math.round((local - Math.floor(at.getTime() / 1000) * 1000) / 60_000);
+}
+
 /** The Monday on or before a date (weeks run Monday to Sunday). */
 export function mondayOnOrBefore(date: IsoDate): IsoDate {
   const dow = toUtc(date).getUTCDay(); // 0 = Sunday

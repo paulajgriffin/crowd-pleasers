@@ -647,3 +647,9 @@ export const errorStatus: Record<ErrorCode, number> = {
   conflict: 409,
   rule: 422,
 };
+
+// ---------------------------------------------------------------------------
+// The usage log (design section 5, Usage log): its events, the input of
+// POST /api/usage and the request headers. Added 2026-12-07 with Paula's OK.
+
+export * from './usage';
