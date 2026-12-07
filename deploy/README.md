@@ -111,10 +111,14 @@ a `.ics` file.
 ## 4. Start it
 
 ```bash
-cd ~/crowd-pleasers/deploy && docker compose up -d --build
+cd ~/crowd-pleasers/deploy && APP_VERSION=$(git rev-parse --short HEAD) docker compose up -d --build
 ```
 
-The first build on a Pi takes several minutes. Then:
+The first build on a Pi takes several minutes. `APP_VERSION` is the commit the
+image is built from. The app keeps it on every event of its usage log (design
+section 5, **Usage log**), so use before and after a change can be told apart;
+`update.sh` sets it on every later build, and without it the build is recorded
+as `dev`. Then:
 
 ```bash
 docker compose ps
@@ -181,6 +185,13 @@ inside a `tmux` or `screen` session started earlier.
 
 Restarting is safe for the data: the server closes the database cleanly. After
 a reboot of the Pi there is nothing to do; Docker starts both containers.
+
+Each build made by `update.sh` carries the commit it was built from
+(`APP_VERSION`, step 4). To see which one is running:
+
+```bash
+docker compose exec crowd-pleasers printenv APP_VERSION
+```
 
 Migrations run when the server starts. Old images pile up; clear them now and
 then with `docker image prune`.

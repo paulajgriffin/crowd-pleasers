@@ -7,7 +7,12 @@ name: crowd-pleasers
 services:
   crowd-pleasers:
     container_name: crowd-pleasers
-    build: ..
+    build:
+      context: ..
+      args:
+        # The git commit the image is built from, for the usage log (design
+        # section 5). deploy/restart.sh --update sets it; `dev` otherwise.
+        APP_VERSION: ${APP_VERSION:-dev}
     image: crowd-pleasers:latest
     restart: unless-stopped
     init: true

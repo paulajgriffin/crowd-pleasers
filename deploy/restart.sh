@@ -16,7 +16,11 @@ case "${1:-}" in
   --update)
     echo "Pulling the latest code…"
     git -C .. pull --ff-only
-    echo "Building the image (several minutes on a Pi)…"
+    # The image keeps the commit it was built from: every event in the usage
+    # log records it as the build (compose.yaml, build args).
+    APP_VERSION="$(git -C .. rev-parse --short HEAD)"
+    export APP_VERSION
+    echo "Building the image at $APP_VERSION (several minutes on a Pi)…"
     docker compose build
     ;;
   -h | --help)
