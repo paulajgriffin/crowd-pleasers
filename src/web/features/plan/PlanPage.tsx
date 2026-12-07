@@ -24,6 +24,7 @@ import { errorMessage, queryKeys, useApi, useApiMutation } from '../../api';
 import { useSheetBackground } from '../../app/navigation';
 import { PLAN_DAY_PARAM, paths } from '../../app/paths';
 import { useSession } from '../../app/session';
+import { useUsage } from '../../app/usage';
 import {
   Button,
   DishCard,
@@ -154,13 +155,22 @@ export function PlanPage() {
   const [moveError, setMoveError] = useState<string | null>(null);
   // Cook (desktop): what the browser let through, kept only while some tabs were blocked.
   const [cooked, setCooked] = useState<CookTabsResult | null>(null);
+  const { track, newActionId } = useUsage();
   const move = useApiMutation({
     mutationFn: async ({ item, date, index }: { item: Dragged; date: string; index?: number }) => {
       if (item.kind === 'note') {
         await api.days.moveNote(item.date, { date });
       } else if (item.kind === 'dish') {
         // From the recipe box: add it to the day (last), then put it where it was dropped.
-        const cook = await api.cooks.create({ dishId: item.dish.id, date });
+        // The usage log is told which control did it, joined to the new cook by an id.
+        const actionId = newActionId();
+        track(
+          'dish_put_on_day',
+          { dishId: item.dish.id, planDate: date },
+          { control: 'box_drag' },
+          actionId,
+        );
+        const cook = await api.cooks.create({ dishId: item.dish.id, date }, actionId);
         if (index !== undefined) await api.cooks.move(cook.id, { date, index });
       } else {
         await api.cooks.move(item.cook.id, index === undefined ? { date } : { date, index });
@@ -283,7 +293,14 @@ export function PlanPage() {
             drag={drag}
             picked={day.date === pickedDate}
             onPick={pick}
-            onCooked={(result) => setCooked(result.opened < result.wanted ? result : null)}
+            onCooked={(result) => {
+              track(
+                'cook_pressed',
+                { planDate: day.date },
+                { recipes: result.wanted, opened: result.opened },
+              );
+              setCooked(result.opened < result.wanted ? result : null);
+            }}
           />
         ))}
       </div>

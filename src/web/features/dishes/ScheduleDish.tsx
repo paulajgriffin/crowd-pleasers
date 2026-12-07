@@ -7,11 +7,12 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { addDays, formatMonthDay, formatWeekday } from '../../../shared/dates';
-import type { IsoDate } from '../../../shared/types';
+import type { IdeaShelfKey, IsoDate } from '../../../shared/types';
 import { errorMessage, queryKeys, useApi, useApiMutation, useRefreshAll } from '../../api';
 import { paths } from '../../app/paths';
 import { useDayMarks } from '../../app/preferences';
 import { useSession } from '../../app/session';
+import { useUsage } from '../../app/usage';
 import {
   Button,
   ChoiceList,
@@ -52,6 +53,7 @@ export function ScheduleDish({
   onAdded,
   size = 'md',
   scheduled = false,
+  shelf,
 }: {
   dishId: string;
   dishName: string;
@@ -63,8 +65,15 @@ export function ScheduleDish({
    * "Scheduled" with a check, in the accent. It still opens the list.
    */
   scheduled?: boolean;
+  /**
+   * On an Ideas card: the shelf it is on. The usage log is then told that the
+   * dish was put on a day from that shelf, joined to the new cook by an id
+   * (design section 5, Usage log).
+   */
+  shelf?: IdeaShelfKey;
 }) {
   const api = useApi();
+  const { track, newActionId } = useUsage();
   const { today } = useSession();
   const marksOn = useDayMarks();
   const [open, setOpen] = useState(false);
@@ -84,7 +93,17 @@ export function ScheduleDish({
   // place, which it can only do before the refreshed shelves leave it out.
   const add = useApiMutation({
     invalidate: false,
-    mutationFn: (date: IsoDate) => api.cooks.create({ dishId, date }),
+    mutationFn: (date: IsoDate) => {
+      if (!shelf) return api.cooks.create({ dishId, date });
+      const actionId = newActionId();
+      track(
+        'dish_put_on_day',
+        { dishId, planDate: date },
+        { control: 'ideas_card', shelf },
+        actionId,
+      );
+      return api.cooks.create({ dishId, date }, actionId);
+    },
     onSuccess: async (card) => {
       setOpen(false);
       onAdded(card.date);

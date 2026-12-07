@@ -23,6 +23,7 @@ import type { GroceryDay, GroceryDish, IsoDate } from '../../../shared/types';
 import { errorMessage, queryKeys, useApi } from '../../api';
 import { paths } from '../../app/paths';
 import { useSession } from '../../app/session';
+import { useScreenDetail, useUsage } from '../../app/usage';
 import {
   Button,
   ButtonLink,
@@ -118,28 +119,52 @@ function Groceries({
   // A covered line (negative items leave nothing to buy) counts as done.
   const done = (l: GroceryLine) => l.covered || ticks.has(l.tickKey);
   const toBuy = lines.filter((l) => !done(l)).length;
-  const anyTicked = lines.some((l) => !l.covered && ticks.has(l.tickKey));
+  const tickedLines = lines.filter((l) => !l.covered && ticks.has(l.tickKey));
+  const anyTicked = tickedLines.length > 0;
 
-  const toggleDay = (date: IsoDate, on: boolean) =>
+  // The usage log (design section 5): the list's size as it opened, and that
+  // each control was used. Never a food, a tick's line or what was typed.
+  const { track } = useUsage();
+  useScreenDetail('/groceries', { lines: lines.length, ticked: tickedLines.length });
+
+  const toggleDay = (date: IsoDate, on: boolean) => {
+    track('groceries_days_changed', {}, {});
     setChoices((c) => ({
       ...c,
       days: on ? [...c.days, date].sort() : c.days.filter((d) => d !== date),
     }));
-  const step = (cookId: string, by: 1 | -1) =>
-    setChoices((c) => {
-      const at = MULTIPLIERS.indexOf((c.multipliers[cookId] ?? 1) as (typeof MULTIPLIERS)[number]);
-      const next = MULTIPLIERS[Math.min(MULTIPLIERS.length - 1, Math.max(0, at + by))] ?? 1;
-      return { ...c, multipliers: { ...c.multipliers, [cookId]: next } };
-    });
-  const tick = (line: GroceryLine, on: boolean) =>
+  };
+  const nextMultiplier = (from: number, by: 1 | -1) => {
+    const at = MULTIPLIERS.indexOf(from as (typeof MULTIPLIERS)[number]);
+    return MULTIPLIERS[Math.min(MULTIPLIERS.length - 1, Math.max(0, at + by))] ?? 1;
+  };
+  const step = (cookId: string, by: 1 | -1) => {
+    const next = nextMultiplier(multiplier(cookId), by);
+    if (next !== multiplier(cookId)) {
+      const dishId = dishes.find((d) => d.cookId === cookId)?.dish.id;
+      track('groceries_multiplier_changed', { cookId, dishId }, { multiplier: next });
+    }
+    setChoices((c) => ({
+      ...c,
+      multipliers: {
+        ...c.multipliers,
+        [cookId]: nextMultiplier(c.multipliers[cookId] ?? 1, by),
+      },
+    }));
+  };
+  const tick = (line: GroceryLine, on: boolean) => {
+    const others = tickedLines.filter((l) => l.tickKey !== line.tickKey).length;
+    track('groceries_line_ticked', {}, { on, lines: lines.length, ticked: others + (on ? 1 : 0) });
     setChoices((c) => ({
       ...c,
       ticks: on
         ? [...c.ticks.filter((t) => t !== line.tickKey), line.tickKey]
         : c.ticks.filter((t) => t !== line.tickKey),
     }));
+  };
   // Ticked items added by hand are bought, so they go too (design 6.11).
-  const clearTicks = () =>
+  const clearTicks = () => {
+    track('groceries_ticks_cleared', {}, {});
     setChoices((c) => {
       const shown = new Set(lines.map((l) => l.tickKey));
       const bought = new Set(lines.filter((l) => ticks.has(l.tickKey)).flatMap((l) => l.added));
@@ -149,21 +174,26 @@ function Groceries({
         added: c.added.filter((a) => !bought.has(a.id)),
       };
     });
+  };
   // Dragged back to the section the word list chose, the food's own choice is forgotten.
-  const moveLine = (line: GroceryLine, section: ShopSection) =>
+  const moveLine = (line: GroceryLine, section: ShopSection) => {
+    track('groceries_line_moved', {}, {});
     setChoices((c) => {
       const sections = { ...c.sections };
       if (section === line.listedSection) delete sections[line.key];
       else sections[line.key] = section;
       return { ...c, sections };
     });
+  };
   const drag = useLineDrag(moveLine);
   // While a line is dragged every section is a place to drop it, empty ones too.
   const shown = drag.dragging
     ? SHOP_SECTIONS.map((s) => sections.find((f) => f.key === s.key) ?? { ...s, lines: [] })
     : sections;
-  const addItem = (text: string) =>
+  const addItem = (text: string) => {
+    track('groceries_item_added', {}, {});
     setChoices((c) => ({ ...c, added: [...c.added, { id: newItemId(), text }] }));
+  };
   const removeAdded = (line: GroceryLine) =>
     setChoices((c) => ({ ...c, added: c.added.filter((a) => !line.added.includes(a.id)) }));
 

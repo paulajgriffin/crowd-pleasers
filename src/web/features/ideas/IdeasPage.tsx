@@ -14,6 +14,7 @@ import type { DishListItem, IdeaShelfKey, IsoDate, NewRecipeCard } from '../../.
 import { errorMessage, queryKeys, useApi, useApiMutation } from '../../api';
 import { paths } from '../../app/paths';
 import { useSession } from '../../app/session';
+import { useScreenDetail, useUsage } from '../../app/usage';
 import {
   Button,
   ButtonAnchor,
@@ -105,7 +106,9 @@ export function IdeasPage() {
   const [status, setStatus] = useState<Status | null>(null);
   // New recipes opened on their sites from this device: only these offer Save.
   const [opened, setOpened] = useState<Set<string>>(readOpened);
+  const { track } = useUsage();
   const markOpened = (id: string) => {
+    track('discover_opened', {}, { itemId: id });
     if (opened.has(id)) return;
     const next = new Set(opened).add(id);
     writeOpened(next);
@@ -127,6 +130,23 @@ export function IdeasPage() {
   // shelf, which may still hold a recipe saved or hidden since.
   const [firstOrder, setFirstOrder] = useState<string[] | null>(null);
   const fresh = ideas.isFetchedAfterMount || !ideas.isStale;
+  // For the usage log: how many cards each shelf showed when the page opened.
+  const shown = (key: IdeaShelfKey) =>
+    ideas.data?.shelves.find((s) => s.key === key)?.dishes.length ?? 0;
+  useScreenDetail(
+    '/ideas',
+    ideas.data && fresh
+      ? {
+          shelves: {
+            'most-loved': shown('most-loved'),
+            'try-something-new': shown('try-something-new'),
+            'bring-it-back': shown('bring-it-back'),
+            'heavy-rotation': shown('heavy-rotation'),
+            discover: ideas.data.discover.length,
+          },
+        }
+      : undefined,
+  );
   if (ideas.data && fresh && firstOrder === null) {
     setFirstOrder(ideas.data.discover.map((c) => c.id));
   }
@@ -257,6 +277,7 @@ export function IdeasPage() {
                       dishName={d.name}
                       size="sm"
                       scheduled={scheduledIds.has(d.id)}
+                      shelf={shelf.key}
                       onAdded={(date) => onScheduled(d, date)}
                     />
                   }

@@ -21,6 +21,7 @@ import type { DishListItem, IsoDate, PlanDay } from '../../../shared/types';
 import { errorMessage, queryKeys, useApi } from '../../api';
 import { paths } from '../../app/paths';
 import { useSession } from '../../app/session';
+import { useSearchReport } from '../../app/usage';
 import {
   AddButton,
   AddSlot,
@@ -86,6 +87,8 @@ export function PlanRecipeBox({
 
   const searching = search.q !== '';
   const dishes = searching ? search.dishes : (all.data ?? []);
+  // How many were found, never the words (design section 5, Usage log).
+  useSearchReport(search.q, search.settled ? search.dishes.length : undefined, { planDate: date });
   const onDay = new Set(picked?.cooks.map((c) => c.dish.id));
   const canAddNew = picked != null && search.settled && !search.exists;
   const dayNameShort = picked ? formatWeekdayLong(picked.date) : '';
@@ -189,7 +192,12 @@ export function PlanRecipeBox({
                   added={added}
                   busy={add.isPending && add.adding === d.id}
                   label={`${added ? 'Added' : 'Add'} ${d.name}`}
-                  onAdd={() => add.choose({ kind: 'existing', dishId: d.id })}
+                  onAdd={() =>
+                    add.choose(
+                      { kind: 'existing', dishId: d.id },
+                      searching ? 'search_result' : 'box_add',
+                    )
+                  }
                 />
               ) : undefined
             }

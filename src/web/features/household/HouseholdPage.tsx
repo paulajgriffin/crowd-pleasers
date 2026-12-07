@@ -9,6 +9,7 @@ import type { Person } from '../../../shared/types';
 import { errorMessage, useApi, useApiMutation } from '../../api';
 import { useShowFoodDays, useShowHolidays } from '../../app/preferences';
 import { useSession } from '../../app/session';
+import { useUsage } from '../../app/usage';
 import {
   Button,
   Card,
@@ -33,6 +34,7 @@ export function HouseholdPage() {
   const [adding, setAdding] = useState(false);
   const [showHolidays, setShowHolidays] = useShowHolidays();
   const [showFoodDays, setShowFoodDays] = useShowFoodDays();
+  const { track } = useUsage();
 
   return (
     <div className="household">
@@ -94,7 +96,13 @@ export function HouseholdPage() {
           <Stack gap={4}>
             <Stack gap={2}>
               <div>
-                <ToggleChip pressed={showHolidays} onChange={setShowHolidays}>
+                <ToggleChip
+                  pressed={showHolidays}
+                  onChange={(on) => {
+                    track('setting_switched', {}, { setting: 'holidays', on });
+                    setShowHolidays(on);
+                  }}
+                >
                   Show holidays
                 </ToggleChip>
               </div>
@@ -102,7 +110,13 @@ export function HouseholdPage() {
             </Stack>
             <Stack gap={2}>
               <div>
-                <ToggleChip pressed={showFoodDays} onChange={setShowFoodDays}>
+                <ToggleChip
+                  pressed={showFoodDays}
+                  onChange={(on) => {
+                    track('setting_switched', {}, { setting: 'food_days', on });
+                    setShowFoodDays(on);
+                  }}
+                >
                   Show food days
                 </ToggleChip>
               </div>

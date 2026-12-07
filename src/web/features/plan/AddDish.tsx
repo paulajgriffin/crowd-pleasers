@@ -13,9 +13,10 @@ import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { formatAgo } from '../../../shared/dates';
 import { matchesQuery, normalizeDishName } from '../../../shared/rules';
-import { DAY_NOTE_MAX, type IsoDate } from '../../../shared/types';
+import { DAY_NOTE_MAX, type IsoDate, type PutControl } from '../../../shared/types';
 import { errorMessage, queryKeys, useApi, useApiMutation } from '../../api';
 import { useSession } from '../../app/session';
+import { useSearchReport, useUsage } from '../../app/usage';
 import {
   Button,
   Dialog,
@@ -125,26 +126,44 @@ export function useDishSearch(scope = '') {
  * Putting a dish on `date`, last (design 6.1): one there is, or a new one
  * created with only its name. Adding an archived dish restores it (the server
  * does). `onAdded` runs after each add.
+ *
+ * `choose` is told which control was pressed, for the usage log (design
+ * section 5): the page reports it with an action id, and the same id goes
+ * with the request that adds the cook.
  */
 export function useAddToDay(date: IsoDate | null, onAdded?: () => void) {
   const api = useApi();
+  const { track, newActionId } = useUsage();
   const add = useApiMutation({
-    mutationFn: async ({ pick, date }: { pick: AddChoice; date: IsoDate }) => {
+    mutationFn: async ({
+      pick,
+      date,
+      control,
+    }: {
+      pick: AddChoice;
+      date: IsoDate;
+      control: PutControl;
+    }) => {
       const dishId =
         pick.kind === 'existing' ? pick.dishId : (await api.dishes.create({ name: pick.name })).id;
-      return api.cooks.create({ dishId, date });
+      const actionId = newActionId();
+      track('dish_put_on_day', { dishId, planDate: date }, { control }, actionId);
+      return api.cooks.create({ dishId, date }, actionId);
     },
     onSuccess: () => onAdded?.(),
   });
   const pending = add.isPending ? add.variables : undefined;
   return {
-    choose: (pick: AddChoice) => {
+    choose: (
+      pick: AddChoice,
+      control: PutControl = pick.kind === 'new' ? 'new_dish' : 'search_result',
+    ) => {
       if (date === null) return;
       // The same dish pressed twice is one add. Another dish does not wait: an
       // add stays pending until the whole page has refreshed, and a press in
       // that time must not be lost.
       if (pending && pending.date === date && samePick(pending.pick, pick)) return;
-      add.mutate({ pick, date });
+      add.mutate({ pick, date, control });
     },
     isPending: add.isPending,
     /** The id of the existing dish being added right now, if any. */
@@ -243,6 +262,8 @@ function AddDishSearch({
   const search = useDishSearch();
   const add = useAddToDay(date, search.clear);
   const { q, settled, exists } = search;
+  // How many were found, never the words (design section 5, Usage log).
+  useSearchReport(q, settled ? search.dishes.length : undefined, { planDate: date });
   const dishes = search.dishes.slice(0, MAX_RESULTS);
   const choose = add.choose;
 

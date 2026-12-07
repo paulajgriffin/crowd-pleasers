@@ -9,6 +9,7 @@ import type { DishListItem, DishSort } from '../../../shared/types';
 import { errorMessage, queryKeys, useApi } from '../../api';
 import { paths } from '../../app/paths';
 import { useSession } from '../../app/session';
+import { useSearchReport } from '../../app/usage';
 import {
   ButtonLink,
   DishCard,
@@ -54,6 +55,11 @@ export function DishesPage() {
     queryFn: () => api.dishes.list({ q: needle || undefined, sort, archived: filter }),
     placeholderData: keepPreviousData,
   });
+  // How many were found, never the words (design section 5, Usage log).
+  useSearchReport(
+    needle,
+    dishes.isSuccess && !dishes.isPlaceholderData ? dishes.data.length : undefined,
+  );
   // For the "Archived dishes (3)" link under the full list.
   const archived = useQuery({
     queryKey: queryKeys.dishes('', DEFAULT_SORT, 'only'),

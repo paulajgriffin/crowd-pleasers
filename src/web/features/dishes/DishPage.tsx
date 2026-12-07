@@ -19,6 +19,7 @@ import { errorMessage, isApiError, queryKeys, useApi, useApiMutation } from '../
 import { readMultipliers, writeMultiplier } from '../../app/multipliers';
 import { paths } from '../../app/paths';
 import { useKeepScreenOn } from '../../app/preferences';
+import { useUsage } from '../../app/usage';
 import { useSession } from '../../app/session';
 import { canKeepScreenOn, useWakeLock } from '../../app/wake-lock';
 import {
@@ -133,8 +134,12 @@ function DishView({
   const [stored, setStored] = useState(readMultipliers);
   const [own, setOwn] = useState(1);
   const multiplier = cookingMultiplier(cookId && (cook || cookPending) ? stored[cookId] : own);
+  const { track } = useUsage();
   const onStep = (by: 1 | -1) => {
     const next = stepMultiplier(multiplier, by);
+    if (next !== multiplier) {
+      track('dish_multiple_changed', { dishId: dish.id, cookId: cook?.id }, { multiple: next });
+    }
     if (cook) {
       writeMultiplier(cook.id, next);
       setStored((m) => ({ ...m, [cook.id]: next }));
@@ -253,7 +258,15 @@ function DishView({
         {dish.linkUrl && (
           <li>
             <SiteIcon src={dish.siteIcon} fallback={<Icon name="link" size={18} />} />
-            <a href={dish.linkUrl} target="_blank" rel="noopener noreferrer">
+            <a
+              href={dish.linkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => track('recipe_link_opened', { dishId: dish.id }, {})}
+              onAuxClick={(e) => {
+                if (e.button === 1) track('recipe_link_opened', { dishId: dish.id }, {});
+              }}
+            >
               {displayLink(dish.linkUrl)}
             </a>
           </li>
@@ -300,7 +313,14 @@ function DishView({
           <>
             {/* By what it changes: the screen and the dish by the title (design 6.5). */}
             {offerKeepOn && (
-              <ToggleChip icon="sun" pressed={keepOn} onChange={setKeepOn}>
+              <ToggleChip
+                icon="sun"
+                pressed={keepOn}
+                onChange={(on) => {
+                  track('keep_screen_on_switched', { dishId: dish.id }, { on });
+                  setKeepOn(on);
+                }}
+              >
                 Keep screen on
               </ToggleChip>
             )}
