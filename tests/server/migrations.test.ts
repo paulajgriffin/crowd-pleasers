@@ -2,7 +2,7 @@
  * Data migrations: each migration file run, in order, on a database holding
  * rows written before it.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { recipeToText } from '../../src/shared/recipe';
@@ -53,5 +53,91 @@ describe('recipe text becomes JSON-LD (0001, 0002)', () => {
 
     const columns = db.prepare('PRAGMA table_info(dish)').all() as { name: string }[];
     expect(columns.map((c) => c.name)).not.toContain('recipe_text');
+  });
+});
+
+describe('the usage log (0010)', () => {
+  /** Every migration file, in order. */
+  const all = readdirSync(new URL('../../src/server/db/migrations/', import.meta.url))
+    .filter((f) => f.endsWith('.sql'))
+    .sort()
+    .map((f) => f.replace(/\.sql$/, ''));
+
+  it('adds device and usage_event beside the rows already there, and touches no other table', () => {
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    const before = all.filter((name) => name < '0010');
+    expect(all.filter((name) => name >= '0010')).toEqual(['0010_usage_log']);
+    for (const name of before) run(db, name);
+    db.prepare("INSERT INTO household (id, name, timezone) VALUES ('h', 'Home', 'UTC')").run();
+    db.prepare(
+      `INSERT INTO person (id, household_id, name, notes, created_at)
+       VALUES ('p', 'h', 'Penny', '', '2026-11-01T00:00:00Z')`,
+    ).run();
+    const tables = () =>
+      db
+        .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        .all() as { name: string; sql: string }[];
+    const earlier = tables();
+
+    run(db, '0010_usage_log');
+
+    // Entered-by lives only in the log: no existing table gains a column.
+    expect(tables().filter((t) => !['device', 'usage_event'].includes(t.name))).toEqual(earlier);
+    expect(db.prepare('SELECT name FROM person').pluck().all()).toEqual(['Penny']);
+
+    const columns = (table: string) =>
+      (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string; type: string }[]).map(
+        (c) => `${c.name} ${c.type}`,
+      );
+    expect(columns('device')).toEqual([
+      'id TEXT',
+      'household_id TEXT',
+      'first_seen_at TEXT',
+      'last_seen_at TEXT',
+      'user_agent TEXT',
+    ]);
+    expect(columns('usage_event')).toEqual([
+      'id TEXT',
+      'household_id TEXT',
+      'event_time INTEGER',
+      'event_utc_offset_min INTEGER',
+      'event_dt_local TEXT',
+      'name TEXT',
+      'source TEXT',
+      'app_version TEXT',
+      'action_id TEXT',
+      'device_id TEXT',
+      'person_id TEXT',
+      'layout TEXT',
+      'screen TEXT',
+      'dish_id TEXT',
+      'cook_id TEXT',
+      'plan_dt_local TEXT',
+      'subject_person_id TEXT',
+      'detail TEXT',
+    ]);
+    const indexed = (
+      db.prepare('PRAGMA index_list(usage_event)').all() as { name: string }[]
+    ).flatMap((i) =>
+      (db.prepare(`PRAGMA index_info(${i.name})`).all() as { name: string }[]).map((c) => c.name),
+    );
+    expect(indexed.sort()).toEqual(['event_time', 'id', 'name']);
+
+    // An event is dated in whole microseconds, and outlives what it was about:
+    // its ids are plain text, not references to rows.
+    const insert = db.prepare(
+      `INSERT INTO usage_event
+         (id, household_id, event_time, event_utc_offset_min, event_dt_local, name, source,
+          app_version, person_id, dish_id)
+       VALUES (?, 'h', ?, -480, '2026-12-07', 'dish_deleted', ?, 'dev', 'p', 'a-dish-long-gone')`,
+    );
+    insert.run('e1', 1796700600000000, 'server');
+    db.prepare("DELETE FROM person WHERE id = 'p'").run();
+    expect(
+      db.prepare('SELECT event_time, typeof(event_time) AS kind, detail FROM usage_event').get(),
+    ).toEqual({ event_time: 1796700600000000, kind: 'integer', detail: '{}' });
+    // Only the server or a device records an event.
+    expect(() => insert.run('e2', 1796700600000001, 'elsewhere')).toThrow(/CHECK/);
   });
 });

@@ -204,15 +204,19 @@ export async function createTestServer(opts: TestServerOptions = {}) {
     },
   };
 
-  /** Call the API with an optional JSON body. */
+  /** Call the API with an optional JSON body, and request headers if any. */
   async function api<T = unknown>(
     method: string,
     path: string,
     body?: unknown,
+    headers: Record<string, string> = {},
   ): Promise<ApiResult<T>> {
     const res = await app.request(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: {
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...headers,
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await res.text();
@@ -224,10 +228,11 @@ export async function createTestServer(opts: TestServerOptions = {}) {
     method: 'POST' | 'PUT',
     path: string,
     image: Uint8Array,
+    headers: Record<string, string> = {},
   ): Promise<ApiResult<T>> {
     const form = new FormData();
     form.append('file', new Blob([new Uint8Array(image)], { type: 'image/jpeg' }), 'photo.jpg');
-    const res = await app.request(`/api${path}`, { method, body: form });
+    const res = await app.request(`/api${path}`, { method, body: form, headers });
     const text = await res.text();
     return { status: res.status, body: (text ? JSON.parse(text) : undefined) as T };
   }
