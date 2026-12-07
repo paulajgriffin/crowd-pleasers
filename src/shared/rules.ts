@@ -534,6 +534,21 @@ export function duplicateDishNameMessage(name: string, archived: boolean): strin
     : `There is already a dish called “${shown}”.`;
 }
 
+/**
+ * A dish's link is a web address (design section 7): everyone in the household
+ * opens it, so only http and https are kept. No link at all is fine.
+ */
+export function checkDishLink(link: string | null | undefined): RuleCheck {
+  if (!link?.trim()) return ok;
+  try {
+    const { protocol } = new URL(link.trim());
+    if (protocol === 'http:' || protocol === 'https:') return ok;
+  } catch {
+    // Not an address at all: refused below.
+  }
+  return { ok: false, code: 'invalid', message: 'A link has to start with http:// or https://.' };
+}
+
 /** Archiving a dish takes it off every day after today (design section 5, Archived dishes). */
 export function isTakenOffByArchive(cookDate: IsoDate, today: IsoDate): boolean {
   return cookDate > today;

@@ -302,6 +302,29 @@ test('editing a dish has no Save and add another', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Save and add another' })).toHaveCount(0);
 });
 
+test('a link that is not a web address is refused at the link field', async ({ page }) => {
+  await start(page, '/dishes/new');
+  const link = page.getByRole('textbox', { name: 'Link' });
+  await page.getByLabel('Name').fill('Pad thai');
+  await link.fill('javascript:alert(1)');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('alert')).toHaveText('A link has to start with http:// or https://.');
+  // Save is below the fold on a phone, so the form moves to the field to fix.
+  await expect(link).toBeFocused();
+  await expect(page.getByRole('alert')).toBeInViewport();
+  await expect(page.getByRole('heading', { name: 'New dish', level: 1 })).toBeVisible();
+
+  // Typing in the field clears the message; a web address saves.
+  await link.fill('https://example.com/pad-thai');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Pad thai', level: 1 })).toBeVisible();
+  await expect(page.getByRole('link', { name: /example\.com/ })).toHaveAttribute(
+    'href',
+    'https://example.com/pad-thai',
+  );
+});
+
 /** Replace a field's text by pasting from the clipboard, as a person does. */
 async function paste(page: Page, field: Locator, text: string) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);

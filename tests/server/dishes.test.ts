@@ -263,6 +263,19 @@ describe('POST /api/dishes', () => {
     expect(JSON.parse(raw.recipe)).toEqual(mixBake);
   });
 
+  it('refuses a link that is not a web address, with the fake message, and saves nothing', async () => {
+    t = await createTestServer();
+    for (const linkUrl of ['javascript:alert(1)', 'file:///etc/passwd', 'example.com/soup']) {
+      const res = await t.api('POST', '/dishes', { name: 'Soup', linkUrl });
+      expect(res.status).toBe(400);
+      expect(errorOf(res.body)).toEqual({
+        code: 'invalid',
+        message: 'A link has to start with http:// or https://.',
+      });
+    }
+    expect(t.db.select().from(dish).all()).toHaveLength(0);
+  });
+
   it("stores and returns a recipe's other properties as given, and keeps them on edit", async () => {
     t = await createTestServer();
     const imported = {
@@ -450,6 +463,26 @@ describe('PATCH /api/dishes/:id', () => {
       message: 'There is already a dish called “ravioli”.',
     });
     expect(t.db.select().from(dish).where(eq(dish.id, d.id)).get()!.name).toBe('Gnocchi');
+  });
+
+  it('refuses a link that is not a web address and keeps the dish as it was', async () => {
+    t = await createTestServer();
+    const d = t.make.dish({ name: 'Soup', linkUrl: 'https://example.com/soup' });
+    const res = await t.api('PATCH', `/dishes/${d.id}`, {
+      notes: 'changed',
+      linkUrl: 'javascript:alert(1)',
+    });
+    expect(res.status).toBe(400);
+    expect(errorOf(res.body)).toEqual({
+      code: 'invalid',
+      message: 'A link has to start with http:// or https://.',
+    });
+    const row = t.db.select().from(dish).where(eq(dish.id, d.id)).get()!;
+    expect(row).toMatchObject({ linkUrl: 'https://example.com/soup', notes: d.notes });
+    // An edit that sends no link, or empties it, is not held up.
+    expect((await t.api('PATCH', `/dishes/${d.id}`, { notes: 'changed' })).status).toBe(200);
+    const emptied = await t.api('PATCH', `/dishes/${d.id}`, { linkUrl: '' });
+    expect(Dish.parse(emptied.body).linkUrl).toBeNull();
   });
 
   it('refuses an empty name; 404s for an unknown dish', async () => {

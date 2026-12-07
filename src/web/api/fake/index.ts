@@ -11,6 +11,7 @@ import {
   byDayOrder,
   checkAddCook,
   checkDeleteDish,
+  checkDishLink,
   duplicateDishNameMessage,
   isTakenOffByArchive,
   checkFeedbackAllowed,
@@ -170,6 +171,7 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
       },
       async create(input) {
         const data = parse(DishCreate, input);
+        enforce(checkDishLink(data.linkUrl));
         assertUniqueName(data.name);
         const now = store.now();
         const dish: DishRow = {
@@ -193,6 +195,7 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
       async update(id, input) {
         const data = parse(DishUpdate, input);
         const dish = findDish(id);
+        enforce(checkDishLink(data.linkUrl));
         if (data.name !== undefined) assertUniqueName(data.name, id);
         applyDishFields(dish, data);
         if (data.photoFromUrl) setDishPhotoFrom(id, data.photoFromUrl);

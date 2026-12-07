@@ -24,6 +24,25 @@ describe('fake Api enforces design section 7', () => {
     await expect(api.dishes.create({ name: '' })).rejects.toMatchObject({ code: 'invalid' });
   });
 
+  it('a dish link has to be a web address, on create and on edit', async () => {
+    const refused = { code: 'invalid', message: 'A link has to start with http:// or https://.' };
+    await expect(
+      api.dishes.create({ name: 'Pho', linkUrl: 'javascript:alert(1)' }),
+    ).rejects.toMatchObject(refused);
+    expect((await api.dishes.list()).some((d) => d.name === 'Pho')).toBe(false);
+    await expect(
+      api.dishes.update('d-soup', { linkUrl: 'example.com/soup' }),
+    ).rejects.toMatchObject(refused);
+    const before = (await api.dishes.get('d-soup')).linkUrl;
+    expect(before).toMatch(/^https:/);
+    // Other edits, an emptied link and a web address are all fine.
+    await api.dishes.update('d-soup', { notes: 'More cumin' });
+    expect(
+      (await api.dishes.update('d-soup', { linkUrl: 'http://example.com/soup' })).linkUrl,
+    ).toBe('http://example.com/soup');
+    expect((await api.dishes.update('d-soup', { linkUrl: '' })).linkUrl).toBeNull();
+  });
+
   it('a dish cannot be on one day twice, and moves respect the rules', async () => {
     await expect(api.cooks.create({ dishId: 'd-soup', date: today })).rejects.toMatchObject({
       code: 'conflict',
