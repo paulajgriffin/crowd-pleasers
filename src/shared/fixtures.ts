@@ -3,23 +3,27 @@
  * Feeds both the fake Api (mockup) and the database seed, so they always match.
  *
  * It covers every screen state: about two weeks of history with varied ratings
- * and comments, a dish with a split verdict (Fish tacos: 5, 5, 2), a past cook
+ * and comments, a dish with a split verdict (Shrimp tacos: 5, 5, 2), a past cook
  * with no feedback (Shakshuka), three dishes tonight, a never-cooked dish
  * (Lemon pasta), dishes with and without photos, and a planned week ahead.
  *
- * Photos are hotlinked from Wikimedia Commons for development only:
- *   Black bean soup — Geoff Peters, CC BY 2.0
- *   Risotto de gambas — Benoît Prieur, CC0
- *   New York cheesecake — Muago, CC0
- *   Hamburger — Len Rizzi (NCI), public domain
- *   Ravioli — 3steph14, CC BY-SA 4.0
- *   Fish tacos in Pittsburg — Douglas Muth, CC BY-SA 2.0
- *   Shakshuka — Joe Mahoney, CC BY 2.0
- *   Chicken tikka masala — Lance Vanlewen, CC BY-SA 4.0
- *   Beef stew with red wine — Luca Nebuloni, CC BY 2.0
- *   Pierożki pieczone z borowikiem — Kastander, CC BY-SA 4.0
- *   Roasted Brussels sprouts — spurekar, CC BY 2.0
- *   Apple crumb pie — Stephanie Clifford, CC BY 2.0
+ * Photos are hotlinked from Wikimedia Commons and Flickr for development only.
+ * Each is its photographer's, under the license named (the README credits them too):
+ *   Black bean soup with avocado salsa — psrobin (Flickr), CC BY-SA 2.0
+ *   Risotto Champignons — PixelBrûlé, CC BY-SA 4.0
+ *   Baked cheesecake with raspberries and blueberries — zingyyellow, CC BY 2.0
+ *   Homemade Hamburger — Håkan Dahlström (Flickr), CC BY 2.0
+ *   Spinach and ricotta ravioli — Rool Paap (Flickr), CC BY 2.0
+ *   Shrimp tacos, El Dorado Kitchen — Sarah Stierch (Missvain), CC BY 4.0
+ *   Shakshuka — Joy (joyosity, Flickr), CC BY 2.0
+ *   Chicken makhani — stu_spivack, CC BY-SA 2.0
+ *   American pot roast — Mark Miller, CC BY-SA 4.0
+ *   Macaroni and cheese (2) (cropped) — Sumeet Jain, CC BY-SA 2.0
+ *   Miso salmon, roasted broccoli, burned lemon — Neeta Lind (Flickr), CC BY 2.0
+ *   Beef stew with small potato dumplings and carrots — Clemens v. Vogelsang (Flickr), CC BY 2.0
+ *   Varenyky with Potatoes — DemieK07, CC BY-SA 4.0
+ *   Roasted Brussels Sprouts with Kumquats — Kelly Sue, CC BY-SA 2.0
+ *   Apple cake with vanilla ice cream — W.carter, CC0
  *
  * Site icons (design section 5) are the sites' own favicons, hotlinked the same way.
  *
@@ -45,24 +49,29 @@ export const FIXTURE_HOUSEHOLD_ID = 'h-home';
 
 const commons = (path: string) =>
   `https://thumb.wikimedia.org/wikipedia/commons/thumb/${path}/1280px-${path.split('/').at(-1)}`;
+/** A Flickr photo at its 1024px size. */
+const flickr = (path: string) => `https://live.staticflickr.com/${path}_b.jpg`;
 
 export const fixturePhotoUrls = {
-  soup: commons('e/e6/Black_bean_soup_%283370127734%29.jpg'),
-  risotto: commons('a/ae/Risotto_de_gambas%2C_restaurant_Danieli_%28Vienne%2C_Autriche%29.jpg'),
-  cheesecake: commons('6/63/New_York_cheesecake_3.jpg'),
-  burger: commons('6/62/NCI_Visuals_Food_Hamburger.jpg'),
-  ravioli: commons('3/3d/Ravioli_3.jpg'),
-  tacos: commons('7/73/Fish_tacos_in_Pittsburg.jpg'),
-  shakshuka: commons('2/26/Shakshuka1.jpg'),
-  tikka: commons('8/86/Chicken_Tikka_Masala_on_White_Plate_with_Spoon.jpg'),
+  soup: flickr('7163/6421363773_ba2c7d5ae2'),
+  risotto: commons('a/ad/Risotto_Champignons.jpg'),
+  cheesecake: commons('e/ea/Baked_cheesecake_with_raspberries_and_blueberries.jpg'),
+  burger: flickr('7474/16175781631_9ff61f6a20'),
+  ravioli: flickr('2638/4073129072_b0021864f9'),
+  tacos: commons('0/03/Shrimp_tacos_-_El_Dorado_Kitchen_-_Sarah_Stierch.jpg'),
+  shakshuka: flickr('2904/14288758258_1618f86a44'),
+  makhani: commons('3/3c/Chicken_makhani.jpg'),
+  potRoast: commons('b/be/American_pot_roast.jpg'),
+  mac: commons('8/8f/Macaroni_and_cheese_%282%29_%28cropped%29.jpg'),
+  salmon: flickr('8781/28363516891_2795e54599'),
 };
 
 /** Photos of the fixture new recipes (Discover); the seed does not store these. */
 export const fixtureNewRecipePhotoUrls = {
-  peposo: commons('4/44/Beef_stew_with_red_wine_%2825729768926%29.jpg'),
-  pierogi: commons('6/66/Piero%C5%BCki_pieczone_z_borowikiem.jpg'),
-  sprouts: commons('d/df/Roasted_Brussels_sprouts_%2849931073552%29.jpg'),
-  applePie: commons('a/aa/Apple_Crumb_Pie_%2825949547960%29.jpg'),
+  peposo: flickr('2761/4311612078_b04e25ed60'),
+  varenyky: commons('b/b2/Varenyky_with_Potatoes_-_2026_-02.jpg'),
+  sprouts: commons('5/5b/Roasted_Brussels_Sprouts_with_Kumquats.jpg'),
+  appleCake: commons('a/a6/Apple_cake_with_vanilla_ice_cream_2.jpg'),
 };
 
 /**
@@ -283,23 +292,23 @@ const dishSeeds: DishSeed[] = [
   {
     ...blank,
     id: 'd-tacos',
-    name: 'Fish tacos',
+    name: 'Shrimp tacos',
     cookbookTitle: 'Salt, Fat, Acid, Heat',
     cookbookPage: '312',
   },
   { ...blank, id: 'd-shakshuka', name: 'Shakshuka', photo: 'shakshuka' },
   {
     ...blank,
-    id: 'd-tikka',
-    name: 'Chicken tikka masala',
+    id: 'd-makhani',
+    name: 'Chicken makhani',
     cookbookTitle: 'Made in India',
     cookbookPage: '142-3',
   },
   { ...blank, id: 'd-gnocchi', name: 'Sheet-pan gnocchi with sausage' },
   // Older favourites and untried recipes, so every Ideas shelf (design 6.9) has dishes.
-  { ...blank, id: 'd-pot-roast', name: 'Pot roast' },
+  { ...blank, id: 'd-pot-roast', name: 'Pot roast', photo: 'potRoast' },
   { ...blank, id: 'd-kofta', name: 'Lamb kofta' },
-  { ...blank, id: 'd-mac', name: 'Mac and cheese' },
+  { ...blank, id: 'd-mac', name: 'Mac and cheese', photo: 'mac' },
   {
     ...blank,
     id: 'd-dal',
@@ -311,6 +320,7 @@ const dishSeeds: DishSeed[] = [
     ...blank,
     id: 'd-salmon',
     name: 'Miso salmon',
+    photo: 'salmon',
     recipe: recipeFromText(
       'Serves 4\n\nIngredients\n- 4 salmon fillets\n- 3 tablespoons white miso\n- 1 tablespoon honey\n\nSteps\n1. Whisk the miso and honey.\n2. Spread over the salmon and roast at 425°F for 12 minutes.',
     ),
@@ -506,14 +516,14 @@ const cookSeeds: CookSeed[] = [
   },
   {
     id: 'c-10',
-    dishId: 'd-tikka',
+    dishId: 'd-makhani',
     offset: -5,
     feedback: [
       [P, 4, 'Came out dry. Less time in the oven.', true],
       [T, 3],
       [H, 2],
     ],
-    photos: ['tikka'],
+    photos: ['makhani'],
   },
   {
     id: 'c-11',
@@ -648,26 +658,26 @@ const newRecipeSeeds: NewRecipeSeed[] = [
   },
   {
     // Over 30 days old: no longer current.
-    id: 'n-apple-pie',
+    id: 'n-apple-cake',
     source: 'nyt-cooking',
-    url: 'https://cooking.nytimes.com/recipes/794575492-apple-crumb-pie',
-    title: 'Apple Crumb Pie',
+    url: 'https://cooking.nytimes.com/recipes/794575492-apple-cake',
+    title: 'Apple Cake',
     offset: -40,
-    feedImage: 'applePie',
-    image: 'applePie',
+    feedImage: 'appleCake',
+    image: 'appleCake',
     recipe:
-      'Ingredients\n- 1 pie crust\n- 3 pounds apples\n\nSteps\n1. Fill the crust, top with crumbs and bake.',
+      'Ingredients\n- 2 cups flour\n- 3 pounds apples\n\nSteps\n1. Layer the batter and apples in a pan and bake.',
   },
   {
-    id: 'n-pierogi',
+    id: 'n-varenyky',
     source: 'smitten-kitchen',
-    url: 'https://smittenkitchen.com/2026/10/skillet-pierogi-with-mushrooms/',
-    title: 'skillet pierogi with mushrooms',
-    name: 'Skillet pierogi with mushrooms',
+    url: 'https://smittenkitchen.com/2026/10/potato-varenyky/',
+    title: 'potato varenyky',
+    name: 'Potato varenyky',
     offset: -6,
-    image: 'pierogi',
+    image: 'varenyky',
     recipe:
-      'Serves 4\n\nIngredients\n- 1 pound potato pierogi\n- 8 ounces mushrooms, sliced\n- 1 onion, sliced\n- 2 tablespoons butter\n- Sour cream, to serve\n\nSteps\n1. Brown the onion and mushrooms in the butter.\n2. Add the pierogi and a splash of water, cover and cook until hot.\n3. Serve with sour cream.',
+      'Serves 4\n\nIngredients\n- 1 pound potato varenyky\n- 1 onion, sliced\n- 2 tablespoons butter\n- Sour cream, to serve\n\nSteps\n1. Brown the onion in the butter.\n2. Boil the varenyky until they float, then toss them with the onion.\n3. Serve with sour cream.',
   },
   {
     id: 'n-chicken-tacos',

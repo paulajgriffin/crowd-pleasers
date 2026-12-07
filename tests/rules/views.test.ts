@@ -94,7 +94,7 @@ describe('fixtures through the views', () => {
   it('dish search ranks prefix matches first, then most recently cooked', () => {
     const names = views.dishList({ q: 'chi' }).map((d) => d.name);
     expect(names).toEqual([
-      'Chicken tikka masala', // starts with "chi"
+      'Chicken makhani', // starts with "chi"
       'Sheet-pan gnocchi with sausage', // cooked yesterday
       'Grilled chicken thighs', // 3 days ago
       'Burst tomato galette with corn and zucchini', // 7 days ago (tonight's has no feedback yet)
@@ -126,7 +126,7 @@ describe('the Ideas view on the fixtures (design 6.9)', () => {
       'heavy-rotation',
     ]);
     // Ravioli (5.0) and Burgers are planned this week, so they are not offered.
-    expect(shelves['most-loved']).toEqual(['Pot roast', 'Fish tacos']);
+    expect(shelves['most-loved']).toEqual(['Pot roast', 'Shrimp tacos']);
     // Shakshuka and Lemon pasta have no recipe, link or cookbook.
     expect(shelves['try-something-new']).toEqual(['Miso salmon', 'Red lentil dal']);
     expect(shelves['bring-it-back']).toEqual(['Lamb kofta', 'Pot roast']);

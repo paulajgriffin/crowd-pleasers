@@ -1,7 +1,7 @@
 /**
  * Ideas (design 6.9): four shelves of dishes to plan next, each card opening
  * its dish and scheduling it. On the fixtures every shelf has dishes:
- *   Most-loved     Pot roast (4.6, 12 ratings), Fish tacos (4.0, 3)
+ *   Most-loved     Pot roast (4.6, 12 ratings), Shrimp tacos (4.0, 3)
  *   Try something new  Miso salmon, Red lentil dal (never made, with a recipe)
  *   Bring it back      Lamb kofta (45 days ago), Pot roast (38 days ago)
  *   Your heavy rotation      Pot roast (made 4×), Mac and cheese (3×)
@@ -45,7 +45,7 @@ test('the four shelves and Discover, in order, with a reason on every card', asy
   ]);
   await expect(shelf(page, 'Try something new')).toContainText('Never made, recipe ready');
 
-  expect(await cardNames(page, 'Most-loved')).toEqual(['Pot roast', 'Fish tacos']);
+  expect(await cardNames(page, 'Most-loved')).toEqual(['Pot roast', 'Shrimp tacos']);
   expect(await cardNames(page, 'Try something new')).toEqual(['Miso salmon', 'Red lentil dal']);
   expect(await cardNames(page, 'Bring it back')).toEqual(['Lamb kofta', 'Pot roast']);
   expect(await cardNames(page, 'Your heavy rotation')).toEqual(['Pot roast', 'Mac and cheese']);
@@ -102,14 +102,14 @@ test('schedule from a card: it stays, marked Scheduled, until you leave', async 
   await expect(page.getByRole('status').filter({ hasText: 'Added Pot roast to' })).toBeVisible();
 
   // Every Pot roast card stays where it was, its button now "Scheduled".
-  expect(await cardNames(page, 'Most-loved')).toEqual(['Pot roast', 'Fish tacos']);
+  expect(await cardNames(page, 'Most-loved')).toEqual(['Pot roast', 'Shrimp tacos']);
   expect(await cardNames(page, 'Bring it back')).toEqual(['Lamb kofta', 'Pot roast']);
   expect(await cardNames(page, 'Your heavy rotation')).toEqual(['Pot roast', 'Mac and cheese']);
   const scheduled = page.getByRole('button', { name: 'Scheduled Pot roast' });
   await expect(scheduled).toHaveCount(3);
   await expect(scheduled.first()).toHaveText('Scheduled');
   await expect(scheduled.first()).toHaveClass(/cp-btn--primary/);
-  await expect(page.getByRole('button', { name: 'Schedule Fish tacos' })).toHaveClass(
+  await expect(page.getByRole('button', { name: 'Schedule Shrimp tacos' })).toHaveClass(
     /cp-btn--secondary/,
   );
   await look(page, testInfo, 'ideas-scheduled');

@@ -5,7 +5,7 @@
  * starts with one `goto` and then moves around inside the app.
  *
  * Seed (src/shared/fixtures.ts): tonight has soup (c-15, Theo 5 stars),
- * galette (c-16) and cheesecake (c-17); c-05 Fish tacos is a split verdict
+ * galette (c-16) and cheesecake (c-17); c-05 Shrimp tacos is a split verdict
  * with a photo; c-07 Shakshuka has no feedback; c-13 Ravioli has only Theo's
  * rating; c-18 Hamburgers is tomorrow.
  */
@@ -288,11 +288,11 @@ test('add and remove a photo on the sheet', async ({ page }, testInfo) => {
 test('past cooks on the dish page: Edit ratings when Penny has rated, Rate when not', async ({
   page,
 }, testInfo) => {
-  // Fish tacos: a split verdict with a photo; Penny rated it and made it.
+  // Shrimp tacos: a split verdict with a photo; Penny rated it and made it.
   // An old cook link lands on the dish page at that cook.
   await page.goto('/cooks/c-05');
   await expect(page).toHaveURL(/\/dishes\/d-tacos\?cook=c-05$/);
-  await expect(page.getByRole('heading', { name: 'Fish tacos', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shrimp tacos', level: 1 })).toBeVisible();
   const cook = thisCook(page);
   await expect(cook.getByLabel('Average 4.0 out of 5, 3 ratings')).toBeVisible();
   await expect(cook.getByText('Made by Penny')).toBeVisible();
@@ -306,8 +306,8 @@ test('past cooks on the dish page: Edit ratings when Penny has rated, Rate when 
   await expect(page.getByText('No other times yet.')).toBeVisible();
 
   // The photo opens larger.
-  await page.getByRole('button', { name: 'View photo 1 of Fish tacos' }).click();
-  await expect(page.getByRole('dialog', { name: 'Fish tacos' })).toBeVisible();
+  await page.getByRole('button', { name: 'View photo 1 of Shrimp tacos' }).click();
+  await expect(page.getByRole('dialog', { name: 'Shrimp tacos' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   await expectNoHorizontalScroll(page);
@@ -319,7 +319,7 @@ test('past cooks on the dish page: Edit ratings when Penny has rated, Rate when 
   await expect(page.getByRole('heading', { name: 'Tonight', exact: true })).toHaveCount(0);
   await expect(page.getByText('10 days ago')).toBeVisible();
   await expect(
-    stars(section(page, 'Fish tacos'), 'Hana').getByRole('button', { pressed: true }),
+    stars(section(page, 'Shrimp tacos'), 'Hana').getByRole('button', { pressed: true }),
   ).toHaveAccessibleName('2 stars, tap to clear');
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page).toHaveURL(/\/dishes\/d-tacos\?cook=c-05$/);

@@ -599,7 +599,7 @@ test('the recipe box’s search finds dishes, adds on Enter and offers a new dis
 
   // Names starting with the text come first. An exact name is not offered as new.
   await field.fill('ch');
-  await expect(items.first()).toContainText('Chicken tikka masala');
+  await expect(items.first()).toContainText('Chicken makhani');
   await field.fill('hamburgers');
   await expect(items).toHaveCount(1);
   await expect(items.first()).toContainText('Hamburgers');
@@ -635,18 +635,18 @@ test('an archived dish comes last in the recipe box’s search; adding it restor
 
   // Not in the box's list of all dishes.
   await expect(box.getByRole('listitem').first()).toBeVisible();
-  await expect(boxDish(page, 'Fish tacos')).toHaveCount(0);
+  await expect(boxDish(page, 'Shrimp tacos')).toHaveCount(0);
   // Found by search, after the others, marked.
   const field = await pickDay(page, sun);
   await field.fill('a');
-  await expect(box.getByRole('listitem').last()).toContainText('Fish tacos');
+  await expect(box.getByRole('listitem').last()).toContainText('Shrimp tacos');
   await expect(box.getByRole('listitem').last()).toContainText('Archived');
-  await box.getByRole('button', { name: 'Add Fish tacos', exact: true }).click();
-  await expect(card(page, sun, 'Fish tacos')).toBeVisible();
+  await box.getByRole('button', { name: 'Add Shrimp tacos', exact: true }).click();
+  await expect(card(page, sun, 'Shrimp tacos')).toBeVisible();
   // Restored: back among all dishes.
   await expect(field).toHaveValue('');
-  await expect(boxDish(page, 'Fish tacos')).toHaveCount(1);
-  await expect(boxDish(page, 'Fish tacos')).not.toContainText('Archived');
+  await expect(boxDish(page, 'Shrimp tacos')).toHaveCount(1);
+  await expect(boxDish(page, 'Shrimp tacos')).not.toContainText('Archived');
 });
 
 test('a click on a recipe box dish opens its dish page and changes nothing (desktop)', async ({

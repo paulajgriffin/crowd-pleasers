@@ -5,6 +5,16 @@ them: plan dishes on days, rate them together after dinner (1–5 stars, a
 comment, "I made it", photos), and look back at what people loved before
 planning the next week.
 
+![The Plan on a desktop: this week's dinners by day, beside the recipe box of dishes to add](docs/screenshots/plan-desktop.png)
+
+<p>
+  <img src="docs/screenshots/rate-phone.png" width="31%" alt="Rating tonight's dishes on a phone: stars, a comment and I made it for each person" />
+  <img src="docs/screenshots/dish-phone.png" width="31%" alt="A dish page on a phone: its photo, how it went last time, and the recipe" />
+  <img src="docs/screenshots/groceries-phone.png" width="31%" alt="The grocery list on a phone: what to buy for the week's dishes, by shop section" />
+</p>
+
+The screenshots show the sample data ([Sample photos](#sample-photos)).
+
 **Status.** A personal project, built for one household and used by it, shared
 as it is. There is no hosted version and there are no releases: `main` is what
 runs at home.
@@ -39,7 +49,7 @@ pnpm dev
 
 Then open http://localhost:5173. `pnpm db:seed` fills an empty data directory
 with sample people, dishes and two weeks of history (it downloads a few sample
-photos from Wikimedia Commons); skip it to start with an empty household and add yourself.
+photos from Wikimedia Commons and Flickr); skip it to start with an empty household and add yourself.
 
 `pnpm dev` runs the server (port 8787) and the client (port 5173) together.
 To try it on a phone on the same wifi, start it with `HOST=0.0.0.0` and open
@@ -168,6 +178,34 @@ Bug reports and ideas are welcome as
 The project is not taking code contributions for now, so pull requests will be
 closed without being merged. You are free to fork it and change your own copy
 under the license below.
+
+## Sample photos
+
+The food photos in the sample data, which the screenshots show, are not part of
+this project and not under its license. Each belongs to its photographer, under
+the license named. The app crops and scales them.
+
+- [Black bean soup with avocado salsa](https://www.flickr.com/photos/14157366@N04/6421363773) by psrobin, [CC BY-SA 2.0]
+- [Risotto Champignons](https://commons.wikimedia.org/wiki/File:Risotto_Champignons.jpg) by PixelBrûlé, [CC BY-SA 4.0]
+- [Baked cheesecake with raspberries and blueberries](https://commons.wikimedia.org/wiki/File:Baked_cheesecake_with_raspberries_and_blueberries.jpg) by zingyyellow, [CC BY 2.0]
+- [Homemade Hamburger](https://www.flickr.com/photos/93755244@N00/16175781631) by Håkan Dahlström, [CC BY 2.0]
+- [Spinach and ricotta ravioli](https://www.flickr.com/photos/71317184@N00/4073129072) by Rool Paap, [CC BY 2.0]
+- [Shrimp tacos, El Dorado Kitchen](https://commons.wikimedia.org/wiki/File:Shrimp_tacos_-_El_Dorado_Kitchen_-_Sarah_Stierch.jpg) by Sarah Stierch, [CC BY 4.0]
+- [Shakshuka](https://www.flickr.com/photos/33993074@N00/14288758258) by Joy (joyosity), [CC BY 2.0]
+- [Chicken makhani](https://commons.wikimedia.org/wiki/File:Chicken_makhani.jpg) by stu_spivack, [CC BY-SA 2.0]
+- [American pot roast](https://commons.wikimedia.org/wiki/File:American_pot_roast.jpg) by Mark Miller, [CC BY-SA 4.0]
+- [Macaroni and cheese (2) (cropped)](<https://commons.wikimedia.org/wiki/File:Macaroni_and_cheese_(2)_(cropped).jpg>) by Sumeet Jain, [CC BY-SA 2.0]
+- [Miso salmon, roasted broccoli, burned lemon](https://www.flickr.com/photos/71132408@N00/28363516891) by Neeta Lind, [CC BY 2.0]
+- [Beef stew with small potato dumplings and carrots](https://www.flickr.com/photos/98193606@N00/4311612078) by Clemens v. Vogelsang, [CC BY 2.0]
+- [Varenyky with Potatoes](https://commons.wikimedia.org/wiki/File:Varenyky_with_Potatoes_-_2026_-02.jpg) by DemieK07, [CC BY-SA 4.0]
+- [Roasted Brussels Sprouts with Kumquats](https://commons.wikimedia.org/wiki/File:Roasted_Brussels_Sprouts_with_Kumquats.jpg) by Kelly Sue, [CC BY-SA 2.0]
+- [Apple cake with vanilla ice cream](https://commons.wikimedia.org/wiki/File:Apple_cake_with_vanilla_ice_cream_2.jpg) by W.carter, [CC0]
+
+[CC BY 2.0]: https://creativecommons.org/licenses/by/2.0/
+[CC BY 4.0]: https://creativecommons.org/licenses/by/4.0/
+[CC BY-SA 2.0]: https://creativecommons.org/licenses/by-sa/2.0/
+[CC BY-SA 4.0]: https://creativecommons.org/licenses/by-sa/4.0/
+[CC0]: https://creativecommons.org/publicdomain/zero/1.0/
 
 ## License
 

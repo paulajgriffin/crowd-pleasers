@@ -1,7 +1,11 @@
 /** Discover (design section 5, Discover; 6.9): the rules and the shared views. */
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../../src/shared/dates';
-import { buildFixtures, fixtureLinkPreviews } from '../../src/shared/fixtures';
+import {
+  buildFixtures,
+  fixtureLinkPreviews,
+  fixtureNewRecipePhotoUrls,
+} from '../../src/shared/fixtures';
 import {
   cleanFeedLink,
   DISCOVER_DAYS,
@@ -147,7 +151,7 @@ describe('views over the fixtures', () => {
     expect(view.discover.map((c) => c.name)).toEqual([
       'Sticky Miso Chicken',
       'Peposo (Peppery Beef Stew With Red Wine)',
-      'Skillet pierogi with mushrooms',
+      'Potato varenyky',
       'Hot Honey Brussels Sprouts',
       'Spiced Lentil Stew With Winter Squash',
       'Simple chicken tacos',
@@ -161,7 +165,7 @@ describe('views over the fixtures', () => {
     );
     expect(peposo.subscription).toBe(true);
     expect(view.discover[0]!.subscription).toBe(false);
-    expect(peposo.cover?.url).toMatch(/Beef_stew/);
+    expect(peposo.cover?.url).toBe(fixtureNewRecipePhotoUrls.peposo);
     expect(peposo.siteIcon).toBe('/photos/si-cooking-nytimes-com.png');
     expect(view.discover[0]!.cover).toBeNull();
   });

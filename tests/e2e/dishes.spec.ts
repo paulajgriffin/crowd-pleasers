@@ -57,7 +57,7 @@ test('the list searches and sorts', async ({ page }, testInfo) => {
   // Never-cooked dishes say so; cooked ones show their numbers.
   const lemon = page.getByRole('article').filter({ hasText: 'Lemon pasta' });
   await expect(lemon.getByText('Never cooked')).toBeVisible();
-  const tacos = page.getByRole('article').filter({ hasText: 'Fish tacos' });
+  const tacos = page.getByRole('article').filter({ hasText: 'Shrimp tacos' });
   await expect(tacos.getByLabel('Average 4.0 out of 5, 3 ratings')).toBeVisible();
   await expect(tacos.getByText('Cooked 1×')).toBeVisible();
   await expect(tacos.getByText('Last cooked 10 days ago')).toBeVisible();
@@ -70,9 +70,9 @@ test('the list searches and sorts', async ({ page }, testInfo) => {
     .toEqual([
       'Black bean soup with toasted cumin seed crema',
       'Burst tomato galette with corn and zucchini',
-      'Chicken tikka masala',
+      'Chicken makhani',
     ]);
-  expect((await dishNames(page)).at(-1)).toBe('Sheet-pan gnocchi with sausage');
+  expect((await dishNames(page)).at(-1)).toBe('Shrimp tacos');
 
   await sort.selectOption({ label: 'Highest rated' });
   await expect.poll(async () => (await dishNames(page))[0]).toBe('Ravioli');
@@ -85,14 +85,11 @@ test('the list searches and sorts', async ({ page }, testInfo) => {
   const search = page.getByRole('searchbox', { name: 'Search dishes' });
   await search.fill('CHICK');
   await expect(page.getByText('2 dishes', { exact: true })).toBeVisible();
-  expect((await dishNames(page)).sort()).toEqual([
-    'Chicken tikka masala',
-    'Grilled chicken thighs',
-  ]);
+  expect((await dishNames(page)).sort()).toEqual(['Chicken makhani', 'Grilled chicken thighs']);
 
   // Search and sort survive opening a dish and coming back.
-  await page.getByRole('link', { name: 'Chicken tikka masala' }).click();
-  await expect(page.getByRole('heading', { name: 'Chicken tikka masala', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Chicken makhani' }).click();
+  await expect(page.getByRole('heading', { name: 'Chicken makhani', level: 1 })).toBeVisible();
   await page.goBack();
   await expect(search).toHaveValue('CHICK');
   await expect(sort).toHaveValue('recent');
@@ -103,10 +100,12 @@ test('the list searches and sorts', async ({ page }, testInfo) => {
   await expect(page.getByLabel('Name')).toHaveValue('zzz');
 });
 
-test('the Fish tacos page shows the split verdict and the comments', async ({ page }, testInfo) => {
+test('the Shrimp tacos page shows the split verdict and the comments', async ({
+  page,
+}, testInfo) => {
   await start(page);
-  await page.getByRole('link', { name: 'Fish tacos' }).click();
-  await expect(page.getByRole('heading', { name: 'Fish tacos', level: 1 })).toBeVisible();
+  await page.getByRole('link', { name: 'Shrimp tacos' }).click();
+  await expect(page.getByRole('heading', { name: 'Shrimp tacos', level: 1 })).toBeVisible();
 
   const summary = page.getByLabel('Summary');
   await expect(summary.getByLabel('Average 4.0 out of 5, 3 ratings')).toBeVisible();
@@ -343,7 +342,7 @@ test('pasting a recipe link imports its title and photo', async ({ page }, testI
   // The fake shows the recipe page's image; the server stores its own copy.
   await expect(page.locator('main img').first()).toHaveAttribute(
     'src',
-    /New_York_cheesecake_3\.jpg|^\/photos\//,
+    /Baked_cheesecake_with_raspberries_and_blueberries\.jpg|^\/photos\//,
   );
 
   // Typing a link and leaving the field imports too; a removed photo stays removed
@@ -558,10 +557,10 @@ test('upload, replace and remove a dish photo', async ({ page }) => {
 
 test('edit and rename a dish; Cancel changes nothing', async ({ page }, testInfo) => {
   await start(page);
-  await page.getByRole('link', { name: 'Fish tacos' }).click();
+  await page.getByRole('link', { name: 'Shrimp tacos' }).click();
   await page.getByRole('link', { name: 'Edit', exact: true }).click();
   await expect(page).toHaveURL(/\/dishes\/d-tacos\/edit$/);
-  await expect(page.getByLabel('Name')).toHaveValue('Fish tacos');
+  await expect(page.getByLabel('Name')).toHaveValue('Shrimp tacos');
   await expect(page.getByLabel('Cookbook')).toHaveValue('Salt, Fat, Acid, Heat');
   await expect(page.getByLabel('Page')).toHaveValue('312');
   // A cooked dish can be renamed but never deleted.
@@ -570,20 +569,20 @@ test('edit and rename a dish; Cancel changes nothing', async ({ page }, testInfo
 
   await page.getByLabel('Name').fill('Something else');
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(page.getByRole('heading', { name: 'Fish tacos', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shrimp tacos', level: 1 })).toBeVisible();
 
   await page.getByRole('link', { name: 'Edit', exact: true }).click();
-  await page.getByLabel('Name').fill('Baja fish tacos');
+  await page.getByLabel('Name').fill('Baja shrimp tacos');
   await page.getByLabel('Notes').fill('Halve the chipotle.\nWarm the tortillas.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page).toHaveURL(/\/dishes\/d-tacos$/);
-  await expect(page.getByRole('heading', { name: 'Baja fish tacos', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Baja shrimp tacos', level: 1 })).toBeVisible();
   await expect(page.getByText(/^Halve the chipotle\./)).toBeVisible();
 
   // Save stepped back to the dish page rather than stacking another copy of it.
   await page.goBack();
   await expect(page).toHaveURL(/\/dishes$/);
-  await expect(page.getByRole('link', { name: 'Baja fish tacos' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Baja shrimp tacos' })).toBeVisible();
 });
 
 test('a never-cooked dish can be deleted; a cooked one cannot', async ({ page }) => {
@@ -608,9 +607,9 @@ test('a cooked dish can be archived and restored, keeping its history', async ({
   page,
 }, testInfo) => {
   await start(page, '/dishes/d-tacos/edit');
-  await expect(page.getByLabel('Name')).toHaveValue('Fish tacos');
+  await expect(page.getByLabel('Name')).toHaveValue('Shrimp tacos');
   await page.getByRole('button', { name: 'Archive dish' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Archive Fish tacos?' });
+  const dialog = page.getByRole('dialog', { name: 'Archive Shrimp tacos?' });
   await expect(dialog).toContainText('restore it from Archived dishes');
   await dialog.getByRole('button', { name: 'Archive' }).click();
 
@@ -623,19 +622,19 @@ test('a cooked dish can be archived and restored, keeping its history', async ({
 
   // Out of the list, in the Archived view.
   await page.getByRole('link', { name: 'Dishes', exact: true }).first().click();
-  await expect(page.getByRole('link', { name: 'Fish tacos' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Shrimp tacos' })).toHaveCount(0);
   await page.getByRole('link', { name: 'Archived dishes (1)' }).click();
   await expect(page.getByRole('heading', { name: 'Archived dishes', level: 1 })).toBeVisible();
   await expect(page.getByText('1 dish', { exact: true })).toBeVisible();
   await look(page, testInfo.outputPath('dishes-archived.png'));
 
   // Restore from its page.
-  await page.getByRole('link', { name: 'Fish tacos' }).click();
+  await page.getByRole('link', { name: 'Shrimp tacos' }).click();
   await page.getByRole('button', { name: 'Restore' }).click();
   await expect(page.getByRole('button', { name: 'Schedule' })).toBeVisible();
   await expect(page.getByText('Archived', { exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Dishes', exact: true }).first().click();
-  await expect(page.getByRole('link', { name: 'Fish tacos' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Shrimp tacos' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Archived dishes/ })).toHaveCount(0);
 });
 
@@ -647,14 +646,14 @@ test('schedule a dish from its page', async ({ page }, testInfo) => {
     ),
   );
   await page.getByRole('button', { name: 'Schedule' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Schedule Fish tacos' });
+  const dialog = page.getByRole('dialog', { name: 'Schedule Shrimp tacos' });
   const days = dialog.getByRole('list', { name: 'The next two weeks' });
   await expect(days.getByRole('listitem')).toHaveCount(14);
   // Today shows what is already planned.
   await expect(days.getByRole('listitem').first()).toContainText('Black bean soup');
   await look(page, testInfo.outputPath('schedule.png'));
 
-  // Tomorrow (Hamburgers only) gets Fish tacos.
+  // Tomorrow (Hamburgers only) gets Shrimp tacos.
   await days.getByRole('button', { name: /Tomorrow/ }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: 'Added to' })).toBeVisible();
@@ -677,6 +676,6 @@ test('schedule a dish from its page', async ({ page }, testInfo) => {
   const tomorrow = new Date(`${today}T00:00:00Z`);
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
   await expect(page.locator(`[data-date="${tomorrow.toISOString().slice(0, 10)}"]`)).toContainText(
-    'Fish tacos',
+    'Shrimp tacos',
   );
 });

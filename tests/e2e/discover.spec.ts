@@ -4,7 +4,7 @@
  * then does it offer Save, which reads the page again like a pasted link.
  * The fixtures' current new recipes, in turn by source:
  *   Sticky Miso Chicken (Bon Appétit, yesterday), Peposo (NYT Cooking),
- *   Skillet pierogi (Smitten Kitchen), Hot Honey Brussels Sprouts,
+ *   Potato varenyky (Smitten Kitchen), Hot Honey Brussels Sprouts,
  *   Spiced Lentil Stew, Simple chicken tacos, Anchovy-Garlic Pasta.
  * Not shown: a roundup with no recipe, a hidden pie, one 40 days old, and the
  * Black bean soup page, which a dish already links to.
@@ -14,7 +14,7 @@ import { expect, test, type Page, type TestInfo } from './fixtures';
 const SHELF = [
   'Sticky Miso Chicken',
   'Peposo (Peppery Beef Stew With Red Wine)',
-  'Skillet pierogi with mushrooms',
+  'Potato varenyky',
   'Hot Honey Brussels Sprouts',
   'Spiced Lentil Stew With Winter Squash',
   'Simple chicken tacos',
@@ -71,7 +71,7 @@ test('Discover is last, in turn by source, each card offering Open', async ({ pa
   expect(await names(page)).toEqual(SHELF);
   await expect(card(page, 'Sticky Miso Chicken')).toContainText('Bon Appétit · yesterday');
   await expect(card(page, 'Peposo')).toContainText('NYT Cooking · 3 days ago');
-  for (const gone of ['Thanksgiving', 'Pecan', 'Apple Crumb', 'black bean']) {
+  for (const gone of ['Thanksgiving', 'Pecan', 'Apple Cake', 'black bean']) {
     await expect(discover(page).getByText(gone, { exact: false })).toHaveCount(0);
   }
   // Read it on its site first: nothing offers Save yet.
@@ -121,7 +121,7 @@ test('open a recipe on its site, then save it: it stays, marked Saved, then beco
   await expect(discover(page).getByRole('heading', { level: 3 })).toHaveText([
     'Hot Honey Brussels Sprouts',
     'Peposo (Peppery Beef Stew With Red Wine)',
-    'Skillet pierogi with mushrooms',
+    'Potato varenyky',
     'Anchovy-Garlic Pasta',
     'Spiced Lentil Stew With Winter Squash',
     'Simple chicken tacos',

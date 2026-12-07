@@ -44,7 +44,7 @@ test('every screen', async ({ page }, testInfo) => {
   await shoot(page, testInfo, '02-rate-tonight');
 
   await page.goto('/cooks/c-05');
-  await expect(page.getByRole('heading', { name: 'Fish tacos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Shrimp tacos' })).toBeVisible();
   await shoot(page, testInfo, '03-cook-summary');
 
   await page.goto('/cooks/c-07');
