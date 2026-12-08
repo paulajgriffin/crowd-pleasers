@@ -18,6 +18,7 @@ import {
   normalizeDishName,
   siteKey,
 } from '../../shared/rules';
+import { hasRecipeText } from '../../shared/recipe';
 import {
   DishCreate,
   DishQuery,
@@ -254,7 +255,7 @@ export function dishesRoutes() {
       { dishId: id },
       {
         hasLink: data.linkUrl != null,
-        hasRecipe: data.recipe != null,
+        hasRecipe: hasRecipeText(data.recipe),
         fromDiscover: isNewRecipeLink(c, data.linkUrl),
       },
     );

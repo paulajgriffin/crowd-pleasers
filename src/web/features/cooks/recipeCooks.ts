@@ -4,6 +4,7 @@
  * say, so each dish is asked for; that is a handful for one day.
  */
 import { useQueries } from '@tanstack/react-query';
+import { hasRecipeText } from '../../../shared/recipe';
 import type { CookCard } from '../../../shared/types';
 import { queryKeys, useApi } from '../../api';
 
@@ -20,7 +21,7 @@ export function useRecipeCooks(
     })),
   });
   return {
-    cooks: cooks.filter((_, i) => details[i]?.data?.recipe != null),
+    cooks: cooks.filter((_, i) => hasRecipeText(details[i]?.data?.recipe)),
     settled: details.every((q) => q.data !== undefined || q.isError),
   };
 }

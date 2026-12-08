@@ -3,6 +3,7 @@
  * The fake Api and the server both call these, so they cannot disagree.
  */
 import { addDays } from './dates';
+import { hasRecipeText } from './recipe';
 import { recipeSource } from './sources';
 import type {
   CookRow,
@@ -288,7 +289,7 @@ export const HEAVY_ROTATION_MIN_AVERAGE = 3;
 export function hasRecipeSource(
   dish: Pick<DishRow, 'recipe' | 'linkUrl' | 'cookbookTitle'>,
 ): boolean {
-  return dish.recipe != null || !!dish.linkUrl?.trim() || !!dish.cookbookTitle?.trim();
+  return hasRecipeText(dish.recipe) || !!dish.linkUrl?.trim() || !!dish.cookbookTitle?.trim();
 }
 
 export interface IdeaCandidate {

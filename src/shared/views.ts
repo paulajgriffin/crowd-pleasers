@@ -6,6 +6,7 @@
  * e.g. only the dates in a plan range plus those dishes' cooks).
  */
 import { addDays, dateRange } from './dates';
+import { dishDetails } from './details';
 import { GROCERY_DAYS } from './groceries';
 import { recipeSource } from './sources';
 import { IdeaShelfKey } from './types';
@@ -221,6 +222,7 @@ export function createViews(
       cookbookTitle: row.cookbookTitle,
       cookbookPage: row.cookbookPage,
       recipe: row.recipe,
+      details: dishDetails(row),
       notes: row.notes,
       photo: photo ? photoUrls(photo) : null,
       siteIcon: siteIconOf(row),
