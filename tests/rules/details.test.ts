@@ -257,6 +257,15 @@ describe('writing the form’s changes', () => {
     });
   });
 
+  it("clears a total that was added up from a page's times", () => {
+    const times = { prepTime: 'PT10M', cookTime: 'PT30M' };
+    expect(storedDetails(times).totalMinutes).toBe(40);
+    const cleared = withDetailChanges(times, { totalMinutes: null });
+    expect(cleared).toEqual({ prepTime: 'PT10M' });
+    expect(storedDetails(cleared).totalMinutes).toBeUndefined();
+    expect(storedDetails(withDetailChanges(times, { totalMinutes: 60 })).totalMinutes).toBe(60);
+  });
+
   it('removes diets when none is left', () => {
     expect(
       withDetailChanges({ suitableForDiet: ['https://schema.org/VeganDiet'] }, { diets: [] }),

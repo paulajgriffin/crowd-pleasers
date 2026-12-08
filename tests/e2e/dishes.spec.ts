@@ -495,7 +495,7 @@ test('pasting a recipe link fills in its recipe', async ({ page }, testInfo) => 
   await look(page, testInfo.outputPath('dish-page-imported-recipe.png'));
 });
 
-test("an imported recipe keeps its page's other properties, until the text is emptied", async ({
+test("an imported recipe keeps its page's other properties, and only its details once the text is emptied", async ({
   page,
 }) => {
   test.skip(process.env.E2E_API === 'fake', 'reads the stored recipe from the server');
@@ -522,20 +522,32 @@ test("an imported recipe keeps its page's other properties, until the text is em
   });
   expect(saved).not.toHaveProperty('review');
   expect(JSON.stringify(saved)).toContain('Rest for 2 minutes.');
-  // Nothing of them is shown.
-  await expect(page.getByText('A. Cook')).toHaveCount(0);
+  // Its details are shown (design section 5, Dish details); nothing else of them is.
+  await expect(detailValue(page, 'Author')).toHaveText('A. Cook');
+  await expect(detailValue(page, 'Total time')).toHaveText('40 min');
+  await expect(page.getByText('520 kcal')).toHaveCount(0);
 
-  // A recipe emptied and typed again is a new one, without them.
+  // A recipe emptied and typed again is a new one: the details stay with the
+  // dish, and the page's other properties go.
   await page.getByRole('link', { name: 'Edit', exact: true }).first().click();
   await recipe.fill('');
   await recipe.fill('Stir until creamy.');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Risotto for two', level: 1 })).toBeVisible();
-  expect(await storedRecipe()).toEqual({
+  const retyped = await storedRecipe();
+  expect(retyped).toMatchObject({
     '@context': 'https://schema.org',
     '@type': 'Recipe',
     recipeInstructions: 'Stir until creamy.',
+    recipeCuisine: 'Italian',
+    prepTime: 'PT10M',
+    cookTime: 'PT30M',
+    author: { '@type': 'Person', name: 'A. Cook' },
   });
+  for (const gone of ['name', 'nutrition', 'aggregateRating', 'recipeIngredient']) {
+    expect(retyped).not.toHaveProperty(gone);
+  }
+  await expect(detailValue(page, 'Author')).toHaveText('A. Cook');
 });
 
 test('a link never replaces recipe text the dish already has', async ({ page }) => {

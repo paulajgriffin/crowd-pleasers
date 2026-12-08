@@ -76,7 +76,9 @@ export const RECIPE_SHOWN_KEYS = [
  * The properties that hold a dish's details (design section 5, Dish details):
  * course, cuisine, method, diets, total time, hands-on time, author and
  * description. Kept as a page gives them or as the dish form sets them, and
- * read with `storedDetails` (shared/details.ts). Added 2026-12-07 with Paula's OK.
+ * read with `storedDetails` (shared/details.ts). `cookTime` is with them because
+ * a page that gives no total time has its preparation and cooking times added
+ * up. Added 2026-12-07 with Paula's OK.
  */
 export const RECIPE_DETAIL_KEYS = [
   'recipeCategory',
@@ -85,6 +87,7 @@ export const RECIPE_DETAIL_KEYS = [
   'suitableForDiet',
   'totalTime',
   'prepTime',
+  'cookTime',
   'author',
   'description',
 ] as const;

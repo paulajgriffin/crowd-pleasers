@@ -415,6 +415,8 @@ export function withDetailChanges(
   }
   if (changes.totalMinutes !== undefined) {
     put('totalTime', changes.totalMinutes ? isoDuration(changes.totalMinutes) : undefined);
+    // A cleared total takes the page's cooking time with it, or it would be added up again.
+    if (!changes.totalMinutes) put('cookTime', undefined);
   }
   if (changes.handsOnMinutes !== undefined) {
     put('prepTime', changes.handsOnMinutes ? isoDuration(changes.handsOnMinutes) : undefined);
