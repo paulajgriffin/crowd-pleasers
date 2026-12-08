@@ -267,7 +267,7 @@ function RecipeBoxKit({ dishes }: { dishes: DishListItem[] }) {
           </div>
         </div>
       </Specimen>
-      <Specimen title="RecipeBox: a first list of rows ahead of its own dishes, with a control that shows the rest; Picked: a food picked out in a row's line">
+      <Specimen title="RecipeBox: a first list of rows ahead of its own dishes, with a control that shows the rest; Picked: a food picked out in a row's line; oneLine: a row's line cut short beside Add (the second box)">
         <div className="kit-boxes">
           <div className="kit-box kit-box--cards">
             <RecipeBox
@@ -321,25 +321,34 @@ function RecipeBoxKit({ dishes }: { dishes: DishListItem[] }) {
               first={{
                 heading: 'Suggested',
                 note: 'For the week ahead',
-                children: first
-                  .slice(0, 3)
-                  .map((d, i) => (
-                    <RecipeBoxDish
-                      key={d.id}
-                      form="list"
-                      dish={d}
-                      to="#"
-                      meta={<span>{i === 0 ? 'On Sat, Nov 28' : reasons[i]}</span>}
-                      dimmed={i === 0}
-                      action={
-                        <AddButton
-                          added={i === 0}
-                          label={`${i === 0 ? 'Added' : 'Add'} ${d.name}`}
-                          onAdd={() => {}}
-                        />
-                      }
-                    />
-                  )),
+                // Beside Add the line has half the box: `oneLine` cuts it short.
+                children: first.slice(0, 4).map((d, i) => (
+                  <RecipeBoxDish
+                    key={d.id}
+                    form="list"
+                    dish={d}
+                    to="#"
+                    meta={
+                      i === 3 ? (
+                        <>
+                          <Score average={4.6} showCount={false} />
+                          <span>last had 5 weeks ago</span>
+                        </>
+                      ) : (
+                        <span>{i === 0 ? 'On Sat, Nov 28' : reasons[i]}</span>
+                      )
+                    }
+                    dimmed={i === 0}
+                    oneLine
+                    action={
+                      <AddButton
+                        added={i === 0}
+                        label={`${i === 0 ? 'Added' : 'Add'} ${d.name}`}
+                        onAdd={() => {}}
+                      />
+                    }
+                  />
+                )),
               }}
               heading="Other dishes"
               note="Newest first"

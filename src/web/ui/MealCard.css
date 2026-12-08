@@ -166,6 +166,25 @@
   font-size: var(--text-xs);
   color: var(--ink-soft);
 }
+/*
+ * The line kept to one line (DishRow's oneLine): its pieces stay side by side
+ * and the last, the sentence, is cut short with an ellipsis. Only the drawing
+ * is cut; the words are all still in the page.
+ */
+.cp-dish-row--one-line .cp-dish-row__meta {
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.cp-dish-row--one-line .cp-dish-row__meta > * {
+  flex: none;
+}
+.cp-dish-row--one-line .cp-dish-row__meta > :last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 /* A word picked out in a line (Picked): heavier, in ink. */
 .cp-picked {
   font-weight: 600;

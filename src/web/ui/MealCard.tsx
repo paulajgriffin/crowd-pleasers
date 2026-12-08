@@ -64,6 +64,11 @@ export function Picked({ children }: { children: ReactNode }) {
  * clickable. `muted` is the greyed "No feedback" state. `surface` draws the
  * row as a small card of its own (the recipe box's list); without it the row
  * sits on its MealCard.
+ *
+ * `oneLine` keeps the meta line to one line, cut short with an ellipsis where
+ * it does not fit (a sentence beside a button in a narrow box). Only what is
+ * drawn is cut: the whole line stays in the page, so a screen reader reads it
+ * all. Its last piece is the one cut, so put a sentence last, in one `<span>`.
  */
 export function DishRow({
   dish,
@@ -72,6 +77,7 @@ export function DishRow({
   end,
   muted,
   surface,
+  oneLine,
   label,
 }: {
   dish: DishRef;
@@ -80,12 +86,18 @@ export function DishRow({
   end?: ReactNode;
   muted?: boolean;
   surface?: boolean;
+  oneLine?: boolean;
   /** Accessible name for the link; defaults to the dish name. */
   label?: string;
 }) {
   return (
     <article
-      className={['cp-dish-row', surface && 'cp-dish-row--surface', muted && 'cp-dish-row--muted']
+      className={[
+        'cp-dish-row',
+        surface && 'cp-dish-row--surface',
+        muted && 'cp-dish-row--muted',
+        oneLine && 'cp-dish-row--one-line',
+      ]
         .filter(Boolean)
         .join(' ')}
     >

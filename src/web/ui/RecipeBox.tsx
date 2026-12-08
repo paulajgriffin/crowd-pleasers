@@ -196,6 +196,8 @@ export function RecipeBox({
  * (`list`), with the same link, meta line and `action` (Add, while a day is
  * picked) either way. `dimmed` is a dish already on an upcoming day; its
  * action stays at full strength, since it can still go on another day.
+ * `oneLine` keeps a row's meta line to one line, cut short where it does not
+ * fit (DishRow's `oneLine`); a card's line is never cut.
  * Other props (drag handlers, data attributes) go on the list item.
  */
 export function RecipeBoxDish({
@@ -205,6 +207,7 @@ export function RecipeBoxDish({
   meta,
   action,
   dimmed,
+  oneLine,
   ...rest
 }: {
   form: 'cards' | 'list';
@@ -213,13 +216,14 @@ export function RecipeBoxDish({
   meta?: ReactNode;
   action?: ReactNode;
   dimmed?: boolean;
+  oneLine?: boolean;
 } & HTMLAttributes<HTMLLIElement>) {
   return (
     <li className="cp-recipe-box__item" data-dimmed={dimmed || undefined} {...rest}>
       {form === 'cards' ? (
         <DishCard dish={dish} to={to} layout="stack" meta={meta} footer={action} />
       ) : (
-        <DishRow surface dish={dish} to={to} meta={meta} end={action} />
+        <DishRow surface dish={dish} to={to} meta={meta} end={action} oneLine={oneLine} />
       )}
     </li>
   );
