@@ -5,10 +5,11 @@
  * loaded from SQLite. Pass the rows a view needs (the server may pass a subset,
  * e.g. only the dates in a plan range plus those dishes' cooks).
  */
-import { addDays, dateRange } from './dates';
+import { addDays, dateRange, todayIn } from './dates';
 import { dishDetails } from './details';
 import { GROCERY_DAYS } from './groceries';
 import { recipeSource } from './sources';
+import { suggestDishes } from './suggestions';
 import { IdeaShelfKey } from './types';
 import {
   byDayOrder,
@@ -55,6 +56,7 @@ import type {
   PhotoRow,
   PlanView,
   SiteRow,
+  SuggestionsView,
 } from './types';
 
 export interface Rows {
@@ -362,6 +364,42 @@ export function createViews(
         today,
         shelves: IdeaShelfKey.options.map((key) => ({ key, dishes: shelves[key].map(item) })),
         discover: discoverOrder(current).map(newRecipeCard),
+      };
+    },
+
+    /**
+     * The suggested dishes (design section 5, Suggestions), most likely first,
+     * each as the Dishes list gives it with its reason. Never the score.
+     */
+    suggestions(today: IsoDate): SuggestionsView {
+      const { timezone } = rows.household;
+      const candidates = rows.dishes.map((d) => {
+        const stats = statsOfDish(d.id);
+        return {
+          id: d.id,
+          name: d.name,
+          createdAt: d.createdAt,
+          // The day it was added is the household's, like "today".
+          addedOn: Number.isNaN(Date.parse(d.createdAt))
+            ? today
+            : todayIn(timezone, new Date(d.createdAt)),
+          archived: d.archivedAt !== null,
+          ingredients: d.recipe?.recipeIngredient ?? [],
+          stats,
+          average: stats.average,
+        };
+      });
+      return {
+        today,
+        dishes: suggestDishes(candidates, rows.cooks, today).map(({ dish: d, reason }) => ({
+          id: d.id,
+          name: d.name,
+          cover: cover(d.id),
+          siteIcon: siteIconOf(dishesById.get(d.id)!),
+          stats: d.stats,
+          archived: false,
+          reason,
+        })),
       };
     },
 
