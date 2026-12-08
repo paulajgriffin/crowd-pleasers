@@ -26,7 +26,8 @@
 .plan-rows {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 0;
+  border-bottom: 1px solid var(--line);
 }
 .plan-foot {
   display: flex;
