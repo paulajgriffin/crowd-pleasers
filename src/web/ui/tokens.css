@@ -23,18 +23,19 @@
   --paper-sunk: #f2e8e8;
   --ink: #2e1230;
   --ink-soft: #5a4259;
-  --ink-faint: #85718a;
+  --ink-faint: #76647a;
   --line: #e2d6da;
   --line-strong: #2e1230;
 
-  /* One accent: tomato */
-  --accent: #d8432b;
+  /* One accent: tomato, deep enough that small labels in it, white text on it
+     and the faint ink all pass 4.5 to 1 on the page and on white. */
+  --accent: #cc3f29;
   --accent-strong: #b53420;
   --accent-soft: #fbe0d8;
   --on-accent: #ffffff;
 
   /* Stars are the accent */
-  --star: #d8432b;
+  --star: #cc3f29;
   --star-empty: #e2d6da;
 
   /* States */
@@ -44,7 +45,7 @@
   --ok: #3f7a4a;
   --ok-strong: #2f5c38;
   --ok-soft: #e6efe1;
-  --focus-ring: 0 0 0 3px rgba(216, 67, 43, 0.3);
+  --focus-ring: 0 0 0 3px rgba(204, 63, 41, 0.3);
 
   /* Placeholder tiles: a soft background and a darker ink for the initial */
   --tint-0-bg: #ece1e8;
