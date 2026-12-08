@@ -8,6 +8,7 @@ import { noteKind } from '../../src/shared/rules';
 import {
   parseUsageDetail,
   ReportedEvent,
+  SuggestionPart,
   USAGE_EVENTS,
   UsageAbout,
   usageEventNames,
@@ -59,7 +60,7 @@ const examples: { [N in UsageEventName]: Record<string, unknown> } = {
   person_picked: {},
   dishes_searched: { found: 3 },
   cook_pressed: { recipes: 3, opened: 1 },
-  dish_put_on_day: { control: 'ideas_card', shelf: 'most-loved' },
+  dish_put_on_day: { control: 'ideas_card', shelf: 'most-loved', suggested: 'shares' },
   discover_opened: { itemId: 'n-1' },
   groceries_days_changed: {},
   groceries_multiplier_changed: { multiplier: 1.5 },
@@ -109,6 +110,20 @@ describe('what an event may carry', () => {
     expect(preview('cooking.nytimes.com')).not.toBeNull();
     expect(preview('smittenkitchen.com/2010/01/black-bean-soup')).toBeNull();
     expect(preview('black bean soup')).toBeNull();
+  });
+
+  it('takes each part of a suggested dish on a dish put on a day, and no other word', () => {
+    const put = (suggested: unknown) =>
+      parseUsageDetail('dish_put_on_day', { control: 'box_add', suggested });
+    for (const part of SuggestionPart.options) {
+      expect(put(part)).toEqual({ control: 'box_add', suggested: part });
+    }
+    expect(put('recommended')).toBeNull();
+    expect(put(2.5)).toBeNull();
+    // A card that was not a suggested one says nothing.
+    expect(parseUsageDetail('dish_put_on_day', { control: 'box_drag' })).toEqual({
+      control: 'box_drag',
+    });
   });
 
   it('says for every event who records it', () => {

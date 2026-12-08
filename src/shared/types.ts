@@ -473,6 +473,58 @@ export const IdeasView = z.object({
 });
 export type IdeasView = z.infer<typeof IdeasView>;
 
+/** The three parts of a suggested dish's score (design section 5, Suggestions). */
+export const SuggestionPart = z.enum(['never', 'shares', 'rested']);
+export type SuggestionPart = z.infer<typeof SuggestionPart>;
+
+/**
+ * Why a dish is suggested: the part of its score that gave the most points,
+ * with the facts its line is written from (`suggestionLine`, shared/suggestions.ts).
+ * Facts, not words, so the wording can change without the contract changing.
+ */
+export const SuggestionReason = z.discriminatedUnion('part', [
+  /** Added lately and never on a past day. */
+  z.object({
+    part: z.literal('never'),
+    /** The day the dish was added, in the household's calendar. */
+    addedOn: IsoDate,
+  }),
+  /** Shares a fresh food with a dish planned on today or one of the next 13 days. */
+  z.object({
+    part: z.literal('shares'),
+    /** One or two shared foods as the dish's recipe writes them, the one fewest dishes use first. */
+    foods: z.array(z.string().min(1)).min(1).max(2),
+    /** The day of the planned dish that shares the first of them. */
+    date: IsoDate,
+  }),
+  /** Liked, and not had for a while. Its average is in the dish's stats. */
+  z.object({
+    part: z.literal('rested'),
+    /** The latest day before today that the dish was on the Plan, rated or not. */
+    lastHad: IsoDate,
+  }),
+]);
+export type SuggestionReason = z.infer<typeof SuggestionReason>;
+
+/** A suggested dish: the dish as the Dishes list gives it, and its reason. Never its score. */
+export const SuggestedDish = DishListItem.extend({ reason: SuggestionReason });
+export type SuggestedDish = z.infer<typeof SuggestedDish>;
+
+/** The most dishes suggested at once (design section 5, Suggestions). */
+export const SUGGESTIONS_MAX = 12;
+
+/**
+ * GET /api/suggestions: the dishes most likely to be cooked next, most likely
+ * first, for the desktop Plan's recipe box (design section 5, Suggestions; 6.1).
+ * Worked out from the rows whenever it is asked for. Added 2026-12-07 with
+ * Paula's OK.
+ */
+export const SuggestionsView = z.object({
+  today: IsoDate,
+  dishes: z.array(SuggestedDish).max(SUGGESTIONS_MAX),
+});
+export type SuggestionsView = z.infer<typeof SuggestionsView>;
+
 /** One dish on a day of the grocery list (design 6.11): what the list is built from. */
 export const GroceryDish = z.object({
   cookId: Id,

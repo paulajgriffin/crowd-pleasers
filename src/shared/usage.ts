@@ -77,6 +77,12 @@ export type PutControl = z.infer<typeof PutControl>;
 /** The Ideas shelves a dish is scheduled from (the contract's IdeaShelfKey). */
 const Shelf = z.enum(['most-loved', 'try-something-new', 'bring-it-back', 'heavy-rotation']);
 
+/**
+ * The part of a suggested dish's score that gave its reason (the contract's
+ * SuggestionPart; design section 5, Suggestions).
+ */
+const Suggested = z.enum(['never', 'shares', 'rested']);
+
 const nothing = z.strictObject({});
 
 const server = <S extends z.ZodType>(detail: S) => ({ source: 'server' as const, detail });
@@ -185,8 +191,18 @@ export const USAGE_EVENTS = {
   dishes_searched: device(z.strictObject({ found: Count })),
   /** Cook pressed on the Plan: how many recipes the day has, and how many tabs opened. */
   cook_pressed: device(z.strictObject({ recipes: Count, opened: Count })),
-  /** About the dish and the day. Shares its action id with the server's `cook_added`. */
-  dish_put_on_day: device(z.strictObject({ control: PutControl, shelf: Shelf.optional() })),
+  /**
+   * About the dish and the day. Shares its action id with the server's `cook_added`.
+   * `suggested`: the recipe box card was a suggested dish, and which part gave
+   * its reason (added 2026-12-07 with Paula's OK).
+   */
+  dish_put_on_day: device(
+    z.strictObject({
+      control: PutControl,
+      shelf: Shelf.optional(),
+      suggested: Suggested.optional(),
+    }),
+  ),
   discover_opened: device(z.strictObject({ itemId: UsageId })),
   groceries_days_changed: device(nothing),
   /** About the cook and its dish. */
