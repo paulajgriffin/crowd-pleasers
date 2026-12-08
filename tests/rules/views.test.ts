@@ -8,6 +8,7 @@ import {
   DishListItem,
   IdeasView,
   PlanView,
+  SuggestionsView,
 } from '../../src/shared/types';
 import { createViews, serverPhotoUrls } from '../../src/shared/views';
 
@@ -23,6 +24,7 @@ describe('fixtures through the views', () => {
     for (const c of rows.cooks) CookSummary.parse(views.cookSummary(c.id));
     DishListItem.array().parse(views.dishList({}));
     IdeasView.parse(views.ideas(today));
+    SuggestionsView.parse(views.suggestions(today));
   });
 
   it('the plan lists every date in range, empty days included, cooks in added order', () => {
@@ -138,5 +140,56 @@ describe('the Ideas view on the fixtures (design 6.9)', () => {
       timesCooked: 4,
       lastCooked: addDays(today, -38),
     });
+  });
+});
+
+describe('the suggestions view on the fixtures (design section 5, Suggestions)', () => {
+  const suggested = views.suggestions(today);
+
+  it('gives each suggested dish as the Dishes list does, with its reason', () => {
+    expect(suggested.today).toBe(today);
+    expect(suggested.dishes.length).toBeGreaterThanOrEqual(7);
+    const listed = new Map(views.dishList({}).map((d) => [d.id, d]));
+    for (const { reason, ...dish } of suggested.dishes) {
+      expect(dish).toEqual(listed.get(dish.id));
+      expect(['never', 'shares', 'rested']).toContain(reason.part);
+    }
+    // No dish twice.
+    expect(new Set(suggested.dishes.map((d) => d.id)).size).toBe(suggested.dishes.length);
+  });
+
+  it('takes a dish out once it is on a day, and works the others out again', () => {
+    const tacos = rows.dishes.find((d) => d.name === 'Shrimp tacos')!;
+    const kofta = suggested.dishes.find((d) => d.name === 'Lamb kofta')!;
+    expect(kofta.reason).toMatchObject({ part: 'shares', foods: ['onion'] });
+    const planned = createViews(
+      {
+        ...rows,
+        cooks: [
+          ...rows.cooks,
+          {
+            id: 'c-new',
+            householdId: rows.household.id,
+            dishId: tacos.id,
+            date: addDays(today, 2),
+            position: 0,
+            createdAt: `${today}T20:00:00.000Z`,
+          },
+        ],
+      },
+      serverPhotoUrls,
+    ).suggestions(today);
+    expect(planned.dishes.map((d) => d.name)).not.toContain('Shrimp tacos');
+    expect(planned.dishes).toHaveLength(suggested.dishes.length - 1);
+  });
+
+  it('counts the day a dish was added in the household’s time zone', () => {
+    // Added at 7pm in Los Angeles, which is already tomorrow in UTC.
+    const late = { ...rows.dishes[0]!, id: 'd-late', name: 'Late addition' };
+    const stamped = { ...late, createdAt: `${addDays(today, 1)}T03:00:00.000Z`, recipe: null };
+    const view = createViews({ ...rows, dishes: [...rows.dishes, stamped] }, serverPhotoUrls);
+    const dish = view.suggestions(today).dishes[0]!;
+    expect(dish.name).toBe('Late addition');
+    expect(dish.reason).toEqual({ part: 'never', addedOn: today });
   });
 });

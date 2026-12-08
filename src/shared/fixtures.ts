@@ -7,6 +7,13 @@
  * with no feedback (Shakshuka), three dishes tonight, a never-cooked dish
  * (Lemon pasta), dishes with and without photos, and a planned week ahead.
  *
+ * For the Plan's suggested dishes (design section 5, Suggestions; section 10)
+ * it has each kind of reason, seven dishes in all so that "more suggested"
+ * shows: three never-made dishes added in the last few days (Lemon pasta, Miso
+ * salmon, Red lentil dal); three that share a fresh food with a dish planned
+ * this week (Mac and cheese, Lamb kofta, Shrimp tacos); and one well rated and
+ * last had five weeks ago (Pot roast).
+ *
  * Photos are hotlinked from Wikimedia Commons and Flickr for development only.
  * Each is its photographer's, under the license named (the README credits them too):
  *   Black bean soup with avocado salsa — psrobin (Flickr), CC BY-SA 2.0
@@ -222,6 +229,11 @@ const dishLinkPreviews: Record<string, CannedPreview> = {
 
 type DishSeed = Omit<DishRow, 'householdId' | 'createdAt' | 'updatedAt' | 'archivedAt'> & {
   photo?: keyof typeof fixturePhotoUrls;
+  /**
+   * Days relative to today that the dish was added: -1 is yesterday. Left
+   * out, it was added with the household, months back.
+   */
+  added?: number;
 };
 
 const blank = {
@@ -295,6 +307,10 @@ const dishSeeds: DishSeed[] = [
     name: 'Shrimp tacos',
     cookbookTitle: 'Salt, Fat, Acid, Heat',
     cookbookPage: '312',
+    // Suggested for the sour cream it shares with tonight's soup (design section 5, Suggestions).
+    recipe: recipeFromText(
+      'Serves 4\n\nIngredients\n- 1 pound shrimp, peeled\n- 8 corn tortillas\n- 2 cups shredded red cabbage\n- 1/2 cup sour cream\n- 1 lime\n\nSteps\n1. Sear the shrimp in a hot pan, 2 minutes a side.\n2. Warm the tortillas and fill them with the shrimp and cabbage.\n3. Finish with the sour cream and a squeeze of lime.',
+    ),
   },
   { ...blank, id: 'd-shakshuka', name: 'Shakshuka', photo: 'shakshuka' },
   {
@@ -306,21 +322,44 @@ const dishSeeds: DishSeed[] = [
   },
   { ...blank, id: 'd-gnocchi', name: 'Sheet-pan gnocchi with sausage' },
   // Older favourites and untried recipes, so every Ideas shelf (design 6.9) has dishes.
+  // Pot roast is also the suggested dish that is liked and rested: well rated,
+  // last had five weeks ago (design section 5, Suggestions).
   { ...blank, id: 'd-pot-roast', name: 'Pot roast', photo: 'potRoast' },
-  { ...blank, id: 'd-kofta', name: 'Lamb kofta' },
-  { ...blank, id: 'd-mac', name: 'Mac and cheese', photo: 'mac' },
+  {
+    ...blank,
+    id: 'd-kofta',
+    name: 'Lamb kofta',
+    // Suggested for the onion it shares with the soup and the burgers.
+    recipe: recipeFromText(
+      'Serves 4\n\nIngredients\n- 1 pound ground lamb\n- 1 small onion, grated\n- 1/4 cup chopped mint\n- 2 cloves garlic, minced\n- 1 teaspoon ground cumin\n- Kosher salt\n\nSteps\n1. Mix everything and shape it onto skewers.\n2. Grill over high heat, turning, about 8 minutes.',
+    ),
+  },
+  {
+    ...blank,
+    id: 'd-mac',
+    name: 'Mac and cheese',
+    photo: 'mac',
+    // Suggested for two foods: the burgers' cheddar and the risotto's butter.
+    recipe: recipeFromText(
+      'Serves 6\n\nIngredients\n- 1 pound macaroni\n- 12 ounces cheddar, grated\n- 4 tablespoons butter\n- 1/4 cup flour\n- 3 cups milk\n- 1/2 cup panko\n\nSteps\n1. Boil the macaroni until just tender.\n2. Melt the butter, stir in the flour, then whisk in the milk until thick.\n3. Melt in the cheddar, fold in the macaroni, top with the panko and bake until golden.',
+    ),
+  },
+  // The three never-made dishes were added in the last few days, so each is
+  // suggested as "Added…" (design section 5, Suggestions).
   {
     ...blank,
     id: 'd-dal',
     name: 'Red lentil dal',
     cookbookTitle: 'Made in India',
     cookbookPage: '88',
+    added: -9,
   },
   {
     ...blank,
     id: 'd-salmon',
     name: 'Miso salmon',
     photo: 'salmon',
+    added: -4,
     recipe: recipeFromText(
       'Serves 4\n\nIngredients\n- 4 salmon fillets\n- 3 tablespoons white miso\n- 1 tablespoon honey\n\nSteps\n1. Whisk the miso and honey.\n2. Spread over the salmon and roast at 425°F for 12 minutes.',
     ),
@@ -330,6 +369,7 @@ const dishSeeds: DishSeed[] = [
     id: 'd-lemon-pasta',
     name: 'Lemon pasta',
     notes: 'Saw this on a menu; want to try it.',
+    added: -1,
   },
 ];
 
@@ -742,13 +782,11 @@ export function buildFixtures(
     { id: H, name: 'Hana', notes: 'Not a fan of spicy food.' },
   ].map((p, i) => ({ ...p, householdId, createdAt: stamp(origin, i) }));
 
-  const dishes: DishRow[] = dishSeeds.map(({ photo: _photo, ...d }, i) => ({
-    ...d,
-    householdId,
-    createdAt: stamp(origin, 10 + i),
-    updatedAt: stamp(origin, 10 + i),
-    archivedAt: null,
-  }));
+  const dishes: DishRow[] = dishSeeds.map(({ photo: _photo, added, ...d }, i) => {
+    // In the list's order whatever the day: a later seed is the newer dish.
+    const created = stamp(added === undefined ? origin : addDays(today, added), 10 + i);
+    return { ...d, householdId, createdAt: created, updatedAt: created, archivedAt: null };
+  });
 
   const photos: PhotoRow[] = dishSeeds.flatMap((d) =>
     d.photo

@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { addDays } from '../../src/shared/dates';
+import { buildFixtures } from '../../src/shared/fixtures';
 import {
   freshFoods,
   neverPoints,
@@ -14,7 +15,8 @@ import {
   suggestionLineText,
   type SuggestionCandidate,
 } from '../../src/shared/suggestions';
-import { SuggestionReason } from '../../src/shared/types';
+import { SuggestionReason, SuggestionsView } from '../../src/shared/types';
+import { createViews, serverPhotoUrls } from '../../src/shared/views';
 
 // A Monday, so the days ahead have known names.
 const today = '2026-12-07';
@@ -417,5 +419,52 @@ describe('the line', () => {
       text({ part: 'rested', lastHad: day(-40) }, 4.6),
     ];
     for (const line of lines) expect(line).not.toMatch(/recommend|score|points/i);
+  });
+});
+
+describe('the dev dataset (design section 10)', () => {
+  // Any day will do: the fixtures are relative to today. A Tuesday here.
+  const fixtureDay = '2026-11-10';
+  const rows = buildFixtures(fixtureDay);
+  const view = createViews(rows, serverPhotoUrls).suggestions(fixtureDay);
+  const lines = view.dishes.map(
+    (d) =>
+      `${d.name}: ${suggestionLineText(suggestionLine(d.reason, fixtureDay, d.stats.average))}`,
+  );
+
+  it('suggests seven dishes, with every kind of reason among the six that show', () => {
+    // A change to the rules or to the fixtures shows here.
+    expect(lines).toEqual([
+      'Lemon pasta: Added yesterday',
+      'Miso salmon: Added 4 days ago',
+      'Mac and cheese: Uses cheddar and butter, like Wednesday’s dinner',
+      'Lamb kofta: Uses onion, like tonight’s dinner',
+      'Pot roast: ★ 4.6 · last had 5 weeks ago',
+      'Shrimp tacos: Uses sour cream, like tonight’s dinner',
+      'Red lentil dal: Added 9 days ago',
+    ]);
+    expect(new Set(view.dishes.slice(0, 6).map((d) => d.reason.part))).toEqual(
+      new Set(['never', 'shares', 'rested']),
+    );
+  });
+
+  it('answers in the contract’s shape, without a score', () => {
+    expect(SuggestionsView.parse(view)).toEqual(view);
+    expect(JSON.stringify(view)).not.toMatch(/score|points/);
+  });
+
+  it('leaves out what is planned, and what was had in the last week', () => {
+    const names = view.dishes.map((d) => d.name);
+    // On tonight, on Saturday, had yesterday, had five days ago.
+    for (const name of [
+      'New York cheesecake',
+      'Classic risotto',
+      'Sheet-pan gnocchi with sausage',
+      'Chicken makhani',
+    ]) {
+      expect(names).not.toContain(name);
+    }
+    // Shakshuka was on the Plan eight days ago and never rated: had, so not "never had".
+    expect(names).not.toContain('Shakshuka');
   });
 });
