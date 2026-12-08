@@ -72,6 +72,29 @@ export const RECIPE_SHOWN_KEYS = [
   'recipeIngredient',
   'recipeInstructions',
 ] as const;
+/**
+ * The properties that hold a dish's details (design section 5, Dish details):
+ * course, cuisine, method, diets, total time, hands-on time, author and
+ * description. Kept as a page gives them or as the dish form sets them, and
+ * read with `storedDetails` (shared/details.ts). `cookTime` is with them because
+ * a page that gives no total time has its preparation and cooking times added
+ * up. Added 2026-12-07 with Paula's OK.
+ */
+export const RECIPE_DETAIL_KEYS = [
+  'recipeCategory',
+  'recipeCuisine',
+  'cookingMethod',
+  'suitableForDiet',
+  'totalTime',
+  'prepTime',
+  'cookTime',
+  'author',
+  'description',
+] as const;
+export type RecipeDetailKey = (typeof RECIPE_DETAIL_KEYS)[number];
+function hasDetailProperty(recipe: Record<string, unknown>): boolean {
+  return RECIPE_DETAIL_KEYS.some((key) => recipe[key] !== undefined);
+}
 /** The most a recipe's other properties may take, as JSON characters (design section 5). */
 export const RECIPE_EXTRAS_MAX = 64 * 1024;
 /** Any JSON value: what a recipe's other properties hold. */
@@ -98,8 +121,9 @@ export const Recipe = z
   })
   /** The page's other Recipe properties, kept as given (design section 5, Recipes). */
   .catchall(JsonValue)
-  .refine((r) => r.recipeIngredient || r.recipeInstructions, {
-    message: 'A recipe needs ingredients or steps',
+  // Since 2026-12-07 a dish without recipe text may hold details alone.
+  .refine((r) => r.recipeIngredient || r.recipeInstructions || hasDetailProperty(r), {
+    message: 'A recipe needs ingredients, steps or a detail',
   })
   .refine((r) => JSON.stringify(recipeExtras(r)).length <= RECIPE_EXTRAS_MAX, {
     message: "A recipe's other properties are too large",
@@ -493,13 +517,59 @@ export const CalendarLink = z.object({
 });
 export type CalendarLink = z.infer<typeof CalendarLink>;
 
+/** The courses a dish can be (design section 5, Dish details). */
+export const COURSES = [
+  'Main',
+  'Side',
+  'Breakfast',
+  'Bread',
+  'Dessert',
+  'Snack or starter',
+  'Sauce or condiment',
+  'Drink',
+] as const;
+export const Course = z.enum(COURSES);
+export type Course = z.infer<typeof Course>;
+
+/** The diets a dish can be marked as suiting; never worked out by the app. */
+export const DIETS = ['Vegetarian', 'Vegan', 'Gluten-free'] as const;
+export const Diet = z.enum(DIETS);
+export type Diet = z.infer<typeof Diet>;
+
+/** The details the app works out when a dish has none stored. */
+export const WorkedOutDetail = z.enum(['course', 'cuisine', 'method']);
+export type WorkedOutDetail = z.infer<typeof WorkedOutDetail>;
+
+/**
+ * A dish's details as shown (design section 5, Dish details): what its recipe
+ * stores, and for course, cuisine and method what the app works out from the
+ * name and ingredients when nothing is stored. Added 2026-12-07 with Paula's OK.
+ */
+export const DishDetails = z.object({
+  course: Course.nullable(),
+  cuisine: z.array(z.string()),
+  method: z.array(z.string()),
+  diets: z.array(Diet),
+  /** From starting to the table. */
+  totalMinutes: z.number().int().positive().nullable(),
+  handsOnMinutes: z.number().int().positive().nullable(),
+  author: z.string().nullable(),
+  description: z.string().nullable(),
+  /** Which of the values above were worked out, not stored. */
+  workedOut: z.array(WorkedOutDetail),
+});
+export type DishDetails = z.infer<typeof DishDetails>;
+
 export const Dish = z.object({
   id: Id,
   name: z.string(),
   linkUrl: z.string().nullable(),
   cookbookTitle: z.string().nullable(),
   cookbookPage: z.string().nullable(),
+  /** May hold details alone: `hasRecipeText` says whether there is a recipe to read. */
   recipe: Recipe.nullable(),
+  /** Added 2026-12-07 with Paula's OK (design section 5, Dish details). */
+  details: DishDetails,
   notes: z.string().nullable(),
   /** The dish's own photo, not the derived cover. */
   photo: Photo.nullable(),

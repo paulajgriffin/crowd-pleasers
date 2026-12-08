@@ -11,6 +11,7 @@ import {
   DishDetail,
   DishListItem,
   ErrorBody,
+  IdeasView,
   Photo,
   RECIPE_EXTRAS_MAX,
   type DishSort,
@@ -228,6 +229,18 @@ describe('POST /api/dishes', () => {
       cookbookTitle: null,
       cookbookPage: null,
       recipe: null,
+      // Worked out from the name (design section 5, Dish details).
+      details: {
+        course: 'Main',
+        cuisine: [],
+        method: [],
+        diets: [],
+        totalMinutes: null,
+        handsOnMinutes: null,
+        author: null,
+        description: null,
+        workedOut: ['course'],
+      },
       notes: null,
       photo: null,
       siteIcon: null,
@@ -296,6 +309,60 @@ describe('POST /api/dishes', () => {
       recipe: string;
     };
     expect(JSON.parse(raw.recipe)).toEqual(edited);
+  });
+
+  it("shows a recipe's details as the page gave them, and works out the rest", async () => {
+    t = await createTestServer();
+    const imported = {
+      ...mixBake,
+      recipeCategory: 'Cake, Dessert',
+      recipeCuisine: 'Turkish, italian',
+      suitableForDiet: 'https://schema.org/VegetarianDiet',
+      prepTime: 'PT10M',
+      cookTime: 'PT50M',
+      author: [{ '@type': 'Person', name: 'Someone' }],
+      description: '<p>Quick &amp; plain.</p>',
+    };
+    const created = await t.api('POST', '/dishes', { name: 'Sheet-pan cake', recipe: imported });
+    expect(Dish.parse(created.body).details).toEqual({
+      course: 'Dessert',
+      cuisine: ['Turkish', 'Italian'],
+      method: ['Sheet pan'],
+      diets: ['Vegetarian'],
+      totalMinutes: 60,
+      handsOnMinutes: 10,
+      author: 'Someone',
+      description: 'Quick & plain.',
+      workedOut: ['method'],
+    });
+  });
+
+  it('keeps details on a dish without recipe text, which is still not a recipe', async () => {
+    t = await createTestServer();
+    const details = {
+      '@context': 'https://schema.org',
+      '@type': 'Recipe',
+      recipeCategory: [],
+      totalTime: 'PT20M',
+    };
+    const created = await t.api('POST', '/dishes', { name: 'Mashed potatoes', recipe: details });
+    expect(created.status).toBe(201);
+    const d = Dish.parse(created.body);
+    expect(d.recipe).toEqual(details);
+    // "None" was chosen for the course, so the app does not work out Side.
+    expect(d.details).toMatchObject({ course: null, totalMinutes: 20, workedOut: [] });
+
+    // Not a recipe to cook from, so it is not on Try something new.
+    const ideas = IdeasView.parse((await t.api('GET', '/ideas')).body);
+    expect(ideas.shelves.flatMap((shelf) => shelf.dishes.map((item) => item.id))).not.toContain(
+      d.id,
+    );
+
+    const cleared = await t.api('PATCH', `/dishes/${d.id}`, { recipe: null });
+    expect(Dish.parse(cleared.body).details).toMatchObject({
+      course: 'Side',
+      workedOut: ['course'],
+    });
   });
 
   it('refuses a recipe whose other properties are over the limit', async () => {

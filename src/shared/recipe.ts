@@ -284,6 +284,17 @@ export function recipeFromJsonLd(data: unknown): Recipe | null {
   return node ? normalizeRecipe(node, nodesById(data)) : null;
 }
 
+/**
+ * Whether there is a recipe to read and cook from: ingredients or
+ * instructions. A stored recipe can hold a dish's details alone (design
+ * section 5, Dish details), and that is not a recipe.
+ */
+export function hasRecipeText(recipe: Recipe | null | undefined): recipe is Recipe {
+  return (
+    !!recipe && (recipe.recipeIngredient !== undefined || recipe.recipeInstructions !== undefined)
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Other properties (design section 5, Recipes): stored, never shown
 

@@ -13,7 +13,9 @@ import {
   stepMultiplier,
 } from '../../../shared/cooking';
 import { formatFullDate } from '../../../shared/dates';
+import { formatMinutes } from '../../../shared/details';
 import { formatMultiplier } from '../../../shared/groceries';
+import { hasRecipeText } from '../../../shared/recipe';
 import type { DishDetail, IsoDate, Recipe } from '../../../shared/types';
 import { errorMessage, isApiError, queryKeys, useApi, useApiMutation } from '../../api';
 import { readMultipliers, writeMultiplier } from '../../app/multipliers';
@@ -117,7 +119,9 @@ function DishView({
 
   const [scheduled, setScheduled] = useState<string | null>(null);
   const hasSource = dish.linkUrl || dish.cookbookTitle || dish.cookbookPage;
-  const hasText = dish.notes || dish.recipe;
+  // A stored recipe can hold details alone: that is not a recipe to read (section 5, Dish details).
+  const recipe = hasRecipeText(dish.recipe) ? dish.recipe : null;
+  const hasText = dish.notes || recipe;
   const restore = useApiMutation({ mutationFn: () => api.dishes.restore(dish.id) });
 
   // The browser tab is named for the dish, so a row of tabs reads as the dinner (6.12).
@@ -148,7 +152,7 @@ function DishView({
 
   // Keep screen on: a switch that starts off, one choice for every dish page today.
   const [keepOn, setKeepOn] = useKeepScreenOn(today);
-  const offerKeepOn = dish.recipe != null && canKeepScreenOn();
+  const offerKeepOn = recipe != null && canKeepScreenOn();
   useWakeLock(offerKeepOn && keepOn, () => setKeepOn(false));
 
   useKeptPlace(today, cook?.id ?? null);
@@ -161,7 +165,7 @@ function DishView({
         photo={dish.cover}
         name={dish.name}
         variant="hero"
-        ratio={dish.recipe ? '16 / 10' : undefined}
+        ratio={recipe ? '16 / 10' : undefined}
         alt={dish.name}
       />
     </div>
@@ -251,6 +255,32 @@ function DishView({
         </Section>
       )}
     </div>
+  );
+  // Details (design 6.5): only those with a value, stored or worked out.
+  const d = dish.details;
+  const detailRows: [string, string][] = [
+    ['Course', d.course ?? ''],
+    ['Cuisine', d.cuisine.join(', ')],
+    ['Method', d.method.join(', ')],
+    ['Diets', d.diets.join(', ')],
+    ['Total time', d.totalMinutes !== null ? formatMinutes(d.totalMinutes) : ''],
+    ['Hands-on time', d.handsOnMinutes !== null ? formatMinutes(d.handsOnMinutes) : ''],
+    ['Author', d.author ?? ''],
+  ].filter((row): row is [string, string] => row[1] !== '');
+  const details = (detailRows.length > 0 || d.description) && (
+    <Section title="Details">
+      {d.description && <p className="cp-prose">{d.description}</p>}
+      {detailRows.length > 0 && (
+        <dl className="dish__details">
+          {detailRows.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </Section>
   );
   const source = hasSource && (
     <Section title="Source">
@@ -349,7 +379,7 @@ function DishView({
         </div>
       )}
 
-      {dish.recipe ? (
+      {recipe ? (
         /*
           A page for reading the recipe. Phone: photo, This cook and Last time,
           notes and recipe, then the numbers, the source and Earlier. Desktop:
@@ -366,7 +396,7 @@ function DishView({
               {notes}
               <DishRecipe
                 dish={dish}
-                recipe={dish.recipe}
+                recipe={recipe}
                 multiplier={multiplier}
                 onStep={onStep}
                 canStep={!cookPending}
@@ -375,6 +405,7 @@ function DishView({
           </div>
           <div className="dish__below">
             {facts}
+            {details}
             {source}
             {earlierCooks}
           </div>
@@ -388,6 +419,7 @@ function DishView({
             {notes}
             {nothingYet}
             {facts}
+            {details}
             {source}
             {earlierCooks}
           </div>

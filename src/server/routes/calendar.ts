@@ -10,6 +10,7 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { and, eq, isNotNull, max, min } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { buildCalendar, calendarFeedPath, calendarTokenFromFile } from '../../shared/calendar';
+import { hasRecipeText } from '../../shared/recipe';
 import type { CalendarLink } from '../../shared/types';
 import type { AppEnv } from '../context';
 import { calendarFeed, cook, dayNote, dish } from '../db/schema';
@@ -96,12 +97,14 @@ export function calendarFeedRoutes() {
       froms.length > 0 ? c.var.views().plan(froms[0]!, tos[tos.length - 1]!, today).days : [];
 
     // The dishes with a stored recipe: the first on a day is that day's location.
+    // A recipe that holds details alone is not one to cook from (design section 5, Dish details).
     const withRecipe = new Set(
       db
-        .select({ id: dish.id })
+        .select({ id: dish.id, recipe: dish.recipe })
         .from(dish)
         .where(and(eq(dish.householdId, household.id), isNotNull(dish.recipe)))
         .all()
+        .filter((d) => hasRecipeText(d.recipe))
         .map((d) => d.id),
     );
     const body = buildCalendar({

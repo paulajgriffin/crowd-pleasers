@@ -51,6 +51,12 @@ seems wrong, stop and say so; change it first, then the code.
   exported through `types.ts`: `USAGE_EVENTS` (every event, who records it, and a strict
   shape of what its detail may hold: never typed text), the input of `POST /api/usage`,
   and `USAGE_HEADERS`. A new event, or a new key in a detail, is added here first.
+- `src/shared/details.ts` — dish details (design section 5, Dish details): a dish's course,
+  cuisine, method, diets, times, author and description, read from its recipe's JSON-LD
+  (`storedDetails`), with course, cuisine and method worked out from the name and
+  ingredients when nothing is stored (`workedOutDetails`); `dishDetails` is what the views
+  show. A stored recipe may hold details alone, so ask `hasRecipeText` (`recipe.ts`), not
+  `recipe != null`, whether a dish has a recipe to read.
 - `src/shared/fixtures.ts` — the dev dataset (design section 10), relative to today.
 - `src/web/api` — the `Api` interface. Screens get it with `useApi()` and never call
   `fetch`. `VITE_API=http` (default) uses the real server; `VITE_API=fake` runs entirely
