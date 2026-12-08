@@ -830,8 +830,8 @@ export function KitPage() {
           <h2 style={{ fontSize: 'var(--text-xl)' }}>A step down, 26px</h2>
           <h3 style={{ fontSize: 'var(--text-lg)' }}>And another, 20px</h3>
           <p>
-            Libre Franklin throughout; body text at 17px. Came out a little dry; next time pull it
-            from the oven five minutes sooner and rest it under foil.
+            Manrope throughout; body text at 17px. Came out a little dry; next time pull it from the
+            oven five minutes sooner and rest it under foil.
           </p>
           <p className="cp-muted" style={{ fontSize: 'var(--text-sm)' }}>
             Secondary text, 15px · last cooked {formatAgo('2026-10-20', '2026-11-10')}
