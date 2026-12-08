@@ -123,5 +123,6 @@
 .cp-card:has(> .cp-dish-head) {
   border: 1px solid var(--line);
   border-top: 3px solid var(--ink);
+  border-radius: var(--radius-lg);
   background: var(--paper-raised);
 }

@@ -1,8 +1,8 @@
 /*
  * Design tokens: a food magazine's pages in aubergine and tomato (design
  * section 8). Aubergine ink on a warm white page, one tomato accent, one
- * sans-serif family, ruled lines in place of cards: almost no rounding and
- * no shadows under surfaces.
+ * sans-serif family, ruled lines in place of cards, rounded corners on what
+ * has an edge of its own, and no shadows under surfaces.
  * Every colour and font in the app comes from here, and the steps of the type
  * scale; a kit component may set a size of its own between the steps. Light
  * theme only.
@@ -12,8 +12,7 @@
  * queries cannot read custom properties, so the number is repeated in
  * `@media (min-width: 900px)` rules and in `useIsWide()` (ui/hooks.ts).
  */
-@import '@fontsource-variable/libre-franklin/wght.css';
-@import '@fontsource-variable/libre-franklin/wght-italic.css';
+@import '@fontsource-variable/manrope/wght.css';
 
 :root {
   /* Paper and ink. The ink is a deep aubergine, used where black would be:
@@ -62,9 +61,10 @@
   --tint-5-ink: #4a3d55;
 
   /* Type */
-  /* One sans-serif family throughout; headings are the same face, bold and set tight. */
-  --font-display: 'Libre Franklin Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-body: 'Libre Franklin Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* One sans-serif family throughout; headings are the same face, bold and set tight.
+     Manrope has no italic: the browser slants it where one is asked for (a comment). */
+  --font-display: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --display-weight: 700;
   --display-tracking: -0.03em;
   --text-label: 0.71875rem; /* 11.5: a label in small capitals, the same on a phone */
@@ -90,13 +90,14 @@
   --space-10: 40px;
   --space-12: 48px;
 
-  /* Shape and depth: square corners, and a shadow only under what opens over
-     the page (a menu, a dialog, search results). `--radius-pill` is a name kept
-     from the rounded look: buttons, pills and chips take their corner from it. */
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-lg: 4px;
-  --radius-pill: 3px;
+  /* Shape and depth: rounded corners on whatever has an edge of its own (photos,
+     buttons, fields, panels); ruled lines stay straight. A shadow only under what
+     opens over the page (a menu, a dialog, search results). `--radius-pill` is a
+     name kept from an earlier look: buttons and chips take their corner from it. */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 10px;
   --shadow-card: none;
   --shadow-pop: 0 10px 34px rgba(21, 18, 15, 0.2);
 

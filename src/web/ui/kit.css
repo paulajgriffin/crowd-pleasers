@@ -118,7 +118,7 @@
   height: var(--tap);
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 3px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--ink-soft);
   cursor: pointer;
@@ -172,7 +172,7 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 2px;
+  border-radius: 7px;
   background: var(--paper-sunk);
   color: var(--ink-faint);
 }
@@ -967,7 +967,7 @@ select.cp-input {
   align-items: center;
   gap: var(--space-1);
   padding: 2px var(--space-2);
-  border-radius: 2px;
+  border-radius: var(--radius-sm);
   font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.12em;
