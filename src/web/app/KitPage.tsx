@@ -377,7 +377,7 @@ function WorktopKit({ cooks }: { cooks: CookCard[] }) {
   const menu = (c: CookCard) => <Menu label={`Actions for ${c.dish.name}`} items={MENU_ITEMS} />;
   return (
     <>
-      <Specimen title="MealCard and DishRow: a day's dishes as equal rows, two across">
+      <Specimen title="MealCard and DishRow: a day's dishes as equal rows, one under another">
         <div className="kit-worktop">
           <MealCard
             action={
@@ -426,7 +426,7 @@ function WorktopKit({ cooks }: { cooks: CookCard[] }) {
             ))}
           </MealCard>
           <p className="kit-sample__label">
-            A narrow card (under 445px): one across, the action at the end of the last row
+            A narrow card: the names wrap, the action stays at the end of the last row
           </p>
           <div className="kit-worktop__narrow">
             <MealCard

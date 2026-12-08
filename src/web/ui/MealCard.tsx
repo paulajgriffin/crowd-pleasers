@@ -7,16 +7,15 @@ import './MealCard.css';
 
 /**
  * A day's dishes on the desktop Plan (design 6.1, "The days"): one card of
- * DishRows, two across, in the day's order. Every dish is the same row; none
- * is drawn larger. The card is as tall as its rows, so nothing scrolls in it.
- * Where the card is too narrow for two names side by side (under 445px) the
- * rows are one across, so that no word is broken in the middle.
+ * DishRows, one under another in the day's order, each the card's full width.
+ * Every dish is the same row; none is drawn larger. The card is as tall as
+ * its rows, so nothing scrolls in it.
  *
- * `action` goes at the end of the card (today's Rate button). `quiet` is a
- * past day: the same rows without the raised surface.
+ * `action` goes at the end of the last row (today's Rate button). `quiet` is
+ * a past day: the same rows without the raised surface.
  *
  * While a dish is dragged, `data-drop-mark="before"` or `"after"` on a child
- * draws the line where it will land, beside that row.
+ * draws the line where it will land, above or below that row.
  */
 export function MealCard({
   children,
@@ -31,7 +30,7 @@ export function MealCard({
   quiet?: boolean;
 } & HTMLAttributes<HTMLDivElement>) {
   return (
-    // The box measures the card's width, for the one-across form (MealCard.css).
+    // The box measures the card's width, for a layout that depends on it (MealCard.css).
     <div className="cp-meal-box">
       <div
         className={['cp-meal', quiet && 'cp-meal--quiet', className].filter(Boolean).join(' ')}

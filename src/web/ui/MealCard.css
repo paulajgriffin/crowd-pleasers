@@ -1,20 +1,21 @@
-/* MealCard and DishRow: a day's dishes on the desktop Plan, as equal rows two across. */
+/* MealCard and DishRow: a day's dishes on the desktop Plan, as equal rows one under another. */
 
-/* Measures the card, so that a narrow one can go one across (end of the MealCard rules). */
+/* Measures the card, for a layout that depends on its width (today's buttons on the Plan). */
 .cp-meal-box {
   container: cp-meal / inline-size;
 }
+/* Each row is the card's full width; the action sits at the end of the last one. */
 .cp-meal {
-  --meal-gap: 14px;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px var(--meal-gap);
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 14px;
   padding: 7px var(--space-2);
   border-radius: var(--radius-md);
   background: var(--paper-raised);
   box-shadow: var(--shadow-card);
 }
 .cp-meal > * {
+  grid-column: 1 / -1;
   min-width: 0;
 }
 /* A past day: the same rows, a little quieter. */
@@ -30,16 +31,19 @@
 .cp-meal--quiet .cp-dish-row__name {
   font-weight: 500;
 }
-/* The card's action (Rate): at the end of the last row, or on a row of its own. */
-.cp-meal__action {
-  grid-column: -2 / -1;
+/* The card's action (Rate): at the end of the last row. */
+.cp-meal > :has(+ .cp-meal__action) {
+  grid-column: 1;
+}
+.cp-meal > .cp-meal__action {
+  grid-column: 2;
   display: flex;
   align-items: center;
   justify-content: flex-end;
 }
 
 /*
- * Where a dragged dish will land: a line beside one of the card's rows
+ * Where a dragged dish will land: a line above or below one of the card's rows
  * (data-drop-mark="before" or "after" on a child), drawn in the gap so
  * nothing shifts while dragging.
  */
@@ -49,53 +53,18 @@
 .cp-meal > [data-drop-mark]::before {
   content: '';
   position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 3px;
+  left: 0;
+  right: 0;
+  height: 3px;
   border-radius: 999px;
   background: var(--accent);
   pointer-events: none;
 }
 .cp-meal > [data-drop-mark='before']::before {
-  left: calc(var(--meal-gap) / -2 - 1.5px);
+  top: -4.5px;
 }
 .cp-meal > [data-drop-mark='after']::before {
-  right: calc(var(--meal-gap) / -2 - 1.5px);
-}
-
-/*
- * A narrow card (the desktop Plan in a window under about 1020px): two across
- * would leave a name 50 to 100px and break words in the middle, so the rows are
- * one across. The action stays at the end of the last row, and the line for a
- * dragged dish is drawn above or below a row.
- */
-@container cp-meal (max-width: 444.98px) {
-  .cp-meal {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-  .cp-meal > * {
-    grid-column: 1 / -1;
-  }
-  .cp-meal > :has(+ .cp-meal__action) {
-    grid-column: 1;
-  }
-  .cp-meal > .cp-meal__action {
-    grid-column: 2;
-  }
-  .cp-meal > [data-drop-mark]::before {
-    left: 0;
-    right: 0;
-    width: auto;
-    height: 3px;
-  }
-  .cp-meal > [data-drop-mark='before']::before {
-    top: -4.5px;
-    bottom: auto;
-  }
-  .cp-meal > [data-drop-mark='after']::before {
-    top: auto;
-    bottom: -4.5px;
-  }
+  bottom: -4.5px;
 }
 
 .cp-dish-row {

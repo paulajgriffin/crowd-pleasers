@@ -131,7 +131,7 @@
   gap: var(--space-3);
   max-width: 640px;
 }
-/* A meal card as narrow as in a 900px window, where it goes one across. */
+/* A meal card as narrow as in a 900px window. */
 .kit-worktop__narrow {
   max-width: 340px;
 }
