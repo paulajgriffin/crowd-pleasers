@@ -2,12 +2,24 @@
  * Design 6.6: the dish form, for `/dishes/new` and `/dishes/:id/edit`.
  * Nothing is saved until Save; Cancel leaves the dish exactly as it was.
  */
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { recipeExtras, recipeFromText, recipeToText, withExtras } from '../../../shared/recipe';
+import {
+  detailProperties,
+  dishDetails,
+  withDetailChanges,
+  withDetails,
+} from '../../../shared/details';
+import {
+  hasRecipeText,
+  recipeExtras,
+  recipeFromText,
+  recipeToText,
+  withExtras,
+} from '../../../shared/recipe';
 import { checkDishLink } from '../../../shared/rules';
-import type { Dish, DishDetail, JsonValue, Photo } from '../../../shared/types';
+import type { Dish, DishDetail, JsonValue, Photo, RecipeDetailKey } from '../../../shared/types';
 import {
   errorMessage,
   isApiError,
@@ -34,6 +46,14 @@ import {
   TextField,
   useDebouncedCallback,
 } from '../../ui';
+import {
+  DishDetailFields,
+  HANDS_ON_FIELD,
+  TOTAL_TIME_FIELD,
+  detailChangesOf,
+  detailErrors,
+  type DetailEdits,
+} from './DishDetailFields';
 import { cameFromDishPage } from './nav-state';
 import { isWebLink, sharedLink } from './shared-link';
 import './dishes.css';
@@ -79,15 +99,16 @@ function fieldsOf(dish: Dish): Fields {
     linkUrl: dish.linkUrl ?? '',
     cookbookTitle: dish.cookbookTitle ?? '',
     cookbookPage: dish.cookbookPage ?? '',
-    recipeText: dish.recipe ? recipeToText(dish.recipe) : '',
-    recipeExtras: dish.recipe ? recipeExtras(dish.recipe) : {},
+    // A recipe can hold details alone (design section 5, Dish details): no text then.
+    recipeText: hasRecipeText(dish.recipe) ? recipeToText(dish.recipe) : '',
+    recipeExtras: hasRecipeText(dish.recipe) ? recipeExtras(dish.recipe) : {},
     notes: dish.notes ?? '',
   };
 }
 
 type LinkStatus =
   | { kind: 'idle' | 'looking' | 'none' }
-  /** `what`: the parts the page offered, in order: title, photo, recipe. */
+  /** `what`: the parts the page offered, in order: title, photo, recipe, details. */
   | { kind: 'found'; what: string[] };
 
 /** "Imported the title, photo and recipe from the recipe page. Change any of them as you like." */
@@ -195,6 +216,26 @@ function DishForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmArchive, setConfirmArchive] = useState(false);
+
+  // --- Details (design 6.6, Details) ---
+  // Three layers, the later winning: what the latest pasted link gave, what the
+  // dish already had, and what the person changed here. So a link fills only
+  // what the dish lacked, and a second link replaces what the first one gave.
+  const storedDetails = useMemo(() => detailProperties(dish?.recipe), [dish?.recipe]);
+  const [linkDetails, setLinkDetails] = useState<Partial<Record<RecipeDetailKey, JsonValue>>>({});
+  const [detailEdits, setDetailEdits] = useState<DetailEdits>({});
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [timeErrors, setTimeErrors] = useState<{ total?: string; handsOn?: string }>({});
+  const detailProps = withDetailChanges(
+    { ...linkDetails, ...storedDetails },
+    detailChangesOf(detailEdits),
+  );
+  /** The recipe Save will store: the text, its other properties, and the details. */
+  const recipeOf = (f: Fields) =>
+    withDetails(withExtras(recipeFromText(f.recipeText), f.recipeExtras), detailProps);
+  // As they stand now, with a course, cuisine and method worked out from the
+  // name and ingredients being typed where none is set.
+  const shownDetails = dishDetails({ name: fields.name, recipe: recipeOf(fields) });
   /** Set once a new dish exists, so a retry after a failed photo upload does not create it twice. */
   const createdId = useRef<string | null>(null);
 
@@ -257,6 +298,10 @@ function DishForm({
         const image = preview.imageUrl;
         const recipe = preview.recipe ? recipeToText(preview.recipe) : null;
         const extras = preview.recipe ? recipeExtras(preview.recipe) : {};
+        // The page's details fill what the dish does not have (design 6.6, Details).
+        const details = detailProperties(preview.recipe);
+        setLinkDetails(details);
+        const newDetails = Object.keys(details).some((key) => !(key in storedDetails));
         // Updaters stay pure (React may run them twice); remember what this link
         // imported afterwards. If a value was not replaced, it differs from the
         // remembered import, so the next link will not replace it either.
@@ -290,9 +335,12 @@ function DishForm({
           return fromEarlierLink ? { ...f, recipeText: '', recipeExtras: {} } : f;
         });
         imported.current.recipe = recipe;
-        const what = [title && 'title', image && 'photo', recipe && 'recipe'].filter(
-          (w): w is string => !!w,
-        );
+        const what = [
+          title && 'title',
+          image && 'photo',
+          recipe && 'recipe',
+          newDetails && 'details',
+        ].filter((w): w is string => !!w);
         setLinkStatus(what.length > 0 ? { kind: 'found', what } : { kind: 'none' });
       })
       // A failed lookup is silent.
@@ -325,7 +373,7 @@ function DishForm({
         linkUrl: f.linkUrl,
         cookbookTitle: f.cookbookTitle,
         cookbookPage: f.cookbookPage,
-        recipe: withExtras(recipeFromText(f.recipeText), f.recipeExtras),
+        recipe: recipeOf(f),
         notes: f.notes,
         photoFromUrl: photo.kind === 'fromUrl' ? photo.url : undefined,
       };
@@ -375,9 +423,20 @@ function DishForm({
     const link = checkDishLink(fields.linkUrl);
     if (nameMissing) setNameError('Give the dish a name.');
     if (!link.ok) setLinkError(link.message);
+    // A time that cannot be read is said at its field, with Details opened to show it.
+    const times = detailErrors(detailEdits);
+    setTimeErrors(times);
+    const timeWrong = times.total !== undefined || times.handsOn !== undefined;
+    if (timeWrong) setDetailsOpen(true);
     if (nameMissing || !link.ok) {
       // Save sits below these fields on a phone: bring the first one to fix into view.
       document.getElementById(nameMissing ? NAME_FIELD : LINK_FIELD)?.focus();
+      return;
+    }
+    if (timeWrong) {
+      const field = times.total !== undefined ? TOTAL_TIME_FIELD : HANDS_ON_FIELD;
+      // Details may only now be opening: its fields are there after this render.
+      setTimeout(() => document.getElementById(field)?.focus(), 0);
       return;
     }
     save.mutate({ fields, another });
@@ -509,6 +568,17 @@ function DishForm({
           hint="Changes for next time, sizes, timings."
           value={fields.notes}
           onChange={(e) => set('notes')(e.target.value)}
+        />
+        <DishDetailFields
+          open={detailsOpen}
+          onToggle={setDetailsOpen}
+          shown={shownDetails}
+          edits={detailEdits}
+          errors={timeErrors}
+          onEdit={(changed) => {
+            setDetailEdits((edits) => ({ ...edits, ...changed }));
+            if ('total' in changed || 'handsOn' in changed) setTimeErrors({});
+          }}
         />
 
         {formError && <ErrorState message={formError} />}

@@ -702,3 +702,90 @@ test('schedule a dish from its page', async ({ page }, testInfo) => {
     'Shrimp tacos',
   );
 });
+
+// --- Dish details (design section 5, Dish details; 6.5 and 6.6) ---
+
+const detailValue = (page: Page, label: string) =>
+  page.locator('.dish__details div').filter({ hasText: label }).locator('dd');
+
+test('details are worked out from the name, shown on the dish page and changed on the form', async ({
+  page,
+}, testInfo) => {
+  await start(page, '/dishes/new');
+  await page.getByLabel('Name').fill('Mashed potatoes');
+  // Tucked under one line, which says what the app worked out.
+  const details = page.getByRole('button', { name: /^Details/ });
+  await expect(details).toContainText('Side');
+  await details.click();
+  await expect(page.getByLabel('Course')).toHaveValue('Side');
+  await expect(page.getByText('Suggested from the name. Change it if it is wrong.')).toBeVisible();
+  await look(page, testInfo.outputPath('dish-form-details.png'));
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+  // Nothing was changed, so nothing is stored: the page shows the worked-out course.
+  await expect(page.getByRole('heading', { level: 1, name: 'Mashed potatoes' })).toBeVisible();
+  await expect(detailValue(page, 'Course')).toHaveText('Side');
+
+  // Set some by hand. A time that cannot be read is said at its field.
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: /^Details/ }).click();
+  await page.getByLabel('Cuisine').fill('American, french');
+  await page.getByRole('button', { name: 'Vegetarian' }).click();
+  await page.getByLabel('Total time').fill('soon');
+  await page.getByLabel('Hands-on time').fill('10');
+  await page.getByLabel('Author').fill('Grandma');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText('Write a time like 45 min or 1 hr 30 min.')).toBeVisible();
+  await expect(page.getByLabel('Total time')).toBeFocused();
+  await page.getByLabel('Total time').fill('1h30');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+  await expect(detailValue(page, 'Cuisine')).toHaveText('American, French');
+  await expect(detailValue(page, 'Diets')).toHaveText('Vegetarian');
+  await expect(detailValue(page, 'Total time')).toHaveText('1 hr 30 min');
+  await expect(detailValue(page, 'Hands-on time')).toHaveText('10 min');
+  await expect(detailValue(page, 'Author')).toHaveText('Grandma');
+  // Details alone are not a recipe: nothing to keep the screen on for.
+  await expect(page.getByRole('button', { name: 'Keep screen on' })).toHaveCount(0);
+  await look(page, testInfo.outputPath('dish-page-details.png'));
+
+  // "None" for the course stops the app working one out; what was set is still there.
+  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByRole('button', { name: /^Details/ }).click();
+  await expect(page.getByLabel('Total time')).toHaveValue('1 hr 30 min');
+  await page.getByLabel('Course').selectOption('None');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(detailValue(page, 'Total time')).toHaveText('1 hr 30 min');
+  await expect(detailValue(page, 'Course')).toHaveCount(0);
+});
+
+test('a pasted link fills in the details its page gives', async ({ page }, testInfo) => {
+  await start(page, '/dishes/new');
+  const link = page.getByRole('textbox', { name: 'Link' });
+  await paste(page, link, 'https://www.seriouseats.com/classic-risotto-recipe-8347844');
+  await expect(page.getByText(/Imported the title, photo, recipe and details/)).toBeVisible();
+  await page.getByRole('button', { name: /^Details/ }).click();
+  await expect(page.getByLabel('Course')).toHaveValue('Main');
+  await expect(page.getByLabel('Cuisine')).toHaveValue('Italian');
+  await expect(page.getByLabel('Total time')).toHaveValue('40 min');
+  await expect(page.getByLabel('Hands-on time')).toHaveValue('10 min');
+  await expect(page.getByLabel('Author')).toHaveValue('A. Cook');
+
+  // A page without them takes them away again; what the person set stays.
+  await page.getByLabel('Author').fill('Us');
+  await paste(page, link, 'https://smittenkitchen.com/2010/04/new-york-cheesecake/');
+  await expect(page.getByText(/Imported the title, photo and recipe/)).toBeVisible();
+  await expect(page.getByLabel('Total time')).toHaveValue('');
+  await expect(page.getByLabel('Author')).toHaveValue('Us');
+  await expect(page.getByLabel('Course')).toHaveValue('Dessert');
+
+  await paste(page, link, 'https://www.seriouseats.com/classic-risotto-recipe-8347844');
+  await expect(page.getByLabel('Total time')).toHaveValue('40 min');
+  // The sample data already has a Classic risotto.
+  await page.getByLabel('Name').fill('Weeknight risotto');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Weeknight risotto' })).toBeVisible();
+  await expect(detailValue(page, 'Total time')).toHaveText('40 min');
+  await expect(detailValue(page, 'Author')).toHaveText('Us');
+  await look(page, testInfo.outputPath('dish-page-recipe-details.png'));
+});
