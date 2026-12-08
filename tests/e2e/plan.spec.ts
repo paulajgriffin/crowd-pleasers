@@ -906,6 +906,66 @@ test('a suggested dish just put on a day holds its place until the day is done w
   await expect(suggested.filter({ hasText: 'Lamb kofta' })).toContainText('Uses onion');
 });
 
+test('in a narrower window a suggested dish’s reason is one line while a day is picked (desktop)', async ({
+  page,
+}, testInfo) => {
+  test.skip(!isDesktop(testInfo), 'Suggested dishes are the desktop Plan’s.');
+  // Under about 1200px the box is all rows, and Add leaves a row's line half the box.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  const today = await openPlan(page);
+  const sun = addDays(today, 5);
+  const box = recipeBox(page);
+  const suggested = suggestedRows(page);
+  await expect(suggested).toHaveCount(6);
+  const mac = suggested.filter({ hasText: 'Mac and cheese' });
+  const line = mac.locator('.cp-dish-row__meta');
+  const sentence = line.locator('span').last();
+  const whole = `Uses cheddar and butter, like ${formatWeekdayLong(addDays(today, 1))}’s dinner`;
+  const cut = () => sentence.evaluate((el) => el.scrollWidth > el.clientWidth);
+  const heights = () =>
+    suggested.evaluateAll((rows) =>
+      rows.map((row) => row.querySelector('.cp-dish-row__meta')!.getBoundingClientRect().height),
+    );
+
+  // Browsing: a reason wraps as it needs, and none is cut.
+  const browsing = await heights();
+  const oneLine = browsing[0]!; // "Added yesterday"
+  expect(browsing[2]).toBeGreaterThan(oneLine * 1.5);
+  expect(await cut()).toBe(false);
+  await expect(line).toHaveText(whole);
+  await expect(suggested.locator('.cp-dish-row--one-line')).toHaveCount(0);
+
+  // A day picked: every suggested row's reason is one line high. The one that
+  // does not fit is cut short with an ellipsis, and all of it is still in the page.
+  await pickDay(page, sun);
+  await expect(suggested.getByRole('button', { name: /^Add / })).toHaveCount(6);
+  for (const height of await heights()) expect(height).toBeLessThan(oneLine * 1.5);
+  expect(await cut()).toBe(true);
+  await expect(sentence).toHaveCSS('text-overflow', 'ellipsis');
+  await expect(line).toHaveText(whole);
+  await expect(mac.locator('b')).toHaveText(['cheddar', 'butter']);
+  // A liked and rested dish keeps its score whole before the words.
+  const roast = suggested.filter({ hasText: 'Pot roast' });
+  await expect(roast.getByLabel('Average 4.6 out of 5')).toBeVisible();
+  await expect(roast.locator('.cp-dish-row__meta')).toHaveText(/4\.6\s*last had 5 weeks ago$/);
+  // Only the suggested rows: the other dishes' lines are as they were.
+  await expect(otherDishes(page).first()).toBeVisible();
+  await expect(otherDishes(page).locator('.cp-dish-row--one-line')).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath('worktop-1024-suggested-picked.png') });
+
+  // Done with the day: the reasons wrap again.
+  await box.getByRole('button', { name: 'Done' }).click();
+  await expect(suggested.locator('.cp-dish-row--one-line')).toHaveCount(0);
+  expect(await heights()).toEqual(browsing);
+
+  // From 1200px a reason is never cut, with a day picked or not.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await pickDay(page, sun);
+  await expect(suggested.getByRole('button', { name: /^Add / })).toHaveCount(6);
+  await expect(suggested.locator('.cp-dish-row--one-line')).toHaveCount(0);
+  expect(await cut()).toBe(false);
+});
+
 test('the phone’s Plan and its add dialog have no suggested dishes', async ({ page }, testInfo) => {
   test.skip(isDesktop(testInfo), 'The desktop has them in its recipe box.');
   let asked = false;
