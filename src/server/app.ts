@@ -26,6 +26,7 @@ import { ideasRoutes } from './routes/ideas';
 import { peopleRoutes } from './routes/people';
 import { planRoutes } from './routes/plan';
 import { ratingRoutes } from './routes/rating';
+import { suggestionsRoutes } from './routes/suggestions';
 import { usageRoutes } from './routes/usage';
 import { testingRoutes } from './testing';
 import { createUsageLog, usageFor } from './usage';
@@ -97,6 +98,7 @@ export function createApp({
   api.route('/', planRoutes()); // A2
   api.route('/', ratingRoutes()); // A3
   api.route('/', ideasRoutes()); // Ideas (design 6.9)
+  api.route('/', suggestionsRoutes()); // Suggested dishes (design section 5)
   api.route('/', discoverRoutes()); // Discover (design 6.9)
   api.route('/', groceriesRoutes()); // Groceries (design 6.11)
   api.route('/', calendarRoutes()); // Calendar feed (design section 5)

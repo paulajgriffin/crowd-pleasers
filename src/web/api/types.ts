@@ -33,6 +33,7 @@ import type {
   PersonUpdate,
   Photo,
   PlanView,
+  SuggestionsView,
   UsageReport,
 } from '../../shared/types';
 
@@ -125,6 +126,11 @@ export interface Api {
   ideas: {
     /** GET /api/ideas — every shelf in order, empty ones included. */
     get(): Promise<IdeasView>;
+  };
+  // --- Suggested dishes (design section 5, Suggestions) ------------------------
+  suggestions: {
+    /** GET /api/suggestions — the dishes most likely to be cooked next, at most 12. */
+    get(): Promise<SuggestionsView>;
   };
   /**
    * New recipes from the sources' feeds (design 6.9); their cards come with

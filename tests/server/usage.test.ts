@@ -569,6 +569,37 @@ describe('POST /api/usage', () => {
     expect(JSON.stringify(events())).not.toMatch(/apples|black bean/);
   });
 
+  it('keeps which part gave a suggested dish its reason, and drops a part it does not know', async () => {
+    t = await createTestServer();
+    const put = (detail: Record<string, unknown>, actionId: string) => ({
+      name: 'dish_put_on_day',
+      agoMs: 0,
+      about: { dishId: 'd-kofta', planDate: '2026-11-12' },
+      detail,
+      actionId,
+    });
+    const res = await report(
+      [
+        put({ control: 'box_add', suggested: 'shares' }, 'a-1'),
+        put({ control: 'box_drag', suggested: 'never' }, 'a-2'),
+        put({ control: 'box_drag', suggested: 'rested' }, 'a-3'),
+        // Not one of the three parts: the event is dropped, like any detail the contract does not know.
+        put({ control: 'box_add', suggested: 'recommended' }, 'a-4'),
+        put({ control: 'box_add', suggested: 2.5 }, 'a-5'),
+        // A card that was not a suggested one says nothing about it.
+        put({ control: 'box_add' }, 'a-6'),
+      ],
+      page({ layout: 'desktop', screen: '/' }),
+    );
+    expect(res.status).toBe(204);
+    expect(named('dish_put_on_day').map((e) => [e.actionId, e.detail])).toEqual([
+      ['a-1', { control: 'box_add', suggested: 'shares' }],
+      ['a-2', { control: 'box_drag', suggested: 'never' }],
+      ['a-3', { control: 'box_drag', suggested: 'rested' }],
+      ['a-6', { control: 'box_add' }],
+    ]);
+  });
+
   it('holds an age between nothing and a day, and dates the event by it', async () => {
     t = await createTestServer({ today: '2026-12-07' });
     // 00:00:30 on the 8th in Los Angeles: a minute ago was still the 7th.

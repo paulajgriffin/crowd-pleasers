@@ -413,6 +413,12 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
       },
     },
 
+    suggestions: {
+      async get() {
+        return respond(store.views().suggestions(store.today()));
+      },
+    },
+
     groceries: {
       async get() {
         return respond(store.views().groceries(store.today()));

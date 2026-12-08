@@ -17,6 +17,7 @@ import { newRecipes } from './newRecipes';
 import { people } from './people';
 import { photos } from './photos';
 import { plan } from './plan';
+import { suggestions } from './suggestions';
 import { usage } from './usage';
 
 export function createHttpApi(): Api {
@@ -31,6 +32,7 @@ export function createHttpApi(): Api {
     feedback,
     photos,
     ideas,
+    suggestions,
     groceries,
     newRecipes,
     calendar,

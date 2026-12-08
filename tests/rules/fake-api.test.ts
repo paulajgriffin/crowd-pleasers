@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addDays } from '../../src/shared/dates';
+import { SuggestionsView } from '../../src/shared/types';
 import { createFakeApi } from '../../src/web/api/fake';
 import { createFakeStore, setFakeDelay } from '../../src/web/api/fake/store';
 import type { Api } from '../../src/web/api/types';
@@ -127,6 +128,49 @@ describe('fake Api enforces design section 7', () => {
     });
     const d = await api.dishes.create({ name: 'Cheesecake 2', photoFromUrl: known.imageUrl });
     expect(d.photo?.url).toBe(known.imageUrl);
+  });
+});
+
+describe('fake Api suggested dishes (design section 5, Suggestions)', () => {
+  it('gives the suggested dishes in the contract’s shape', async () => {
+    const view = await api.suggestions.get();
+    expect(SuggestionsView.parse(view)).toEqual(view);
+    expect(view.today).toBe(today);
+    expect(view.dishes.map((d) => d.name)).toEqual([
+      'Lemon pasta',
+      'Miso salmon',
+      'Mac and cheese',
+      'Lamb kofta',
+      'Pot roast',
+      'Shrimp tacos',
+      'Red lentil dal',
+    ]);
+  });
+
+  it('putting a dish on a day takes it out, and what the others share follows the plan', async () => {
+    const before = await api.suggestions.get();
+    const mac = before.dishes.find((d) => d.id === 'd-mac')!;
+    expect(mac.reason).toMatchObject({ part: 'shares', foods: ['cheddar', 'butter'] });
+
+    const cook = await api.cooks.create({ dishId: 'd-salmon', date: addDays(today, 5) });
+    const after = await api.suggestions.get();
+    expect(after.dishes.map((d) => d.name)).not.toContain('Miso salmon');
+    expect(after.dishes).toHaveLength(before.dishes.length - 1);
+
+    // Taking the burgers off tomorrow leaves the mac and cheese only the risotto's butter.
+    await api.cooks.remove('c-18');
+    const noBurgers = await api.suggestions.get();
+    expect(noBurgers.dishes.find((d) => d.id === 'd-mac')!.reason).toEqual({
+      part: 'shares',
+      foods: ['butter'],
+      date: addDays(today, 4),
+    });
+
+    // Off its day again, the salmon is suggested again; archived, it is not.
+    await api.cooks.remove(cook.id);
+    expect((await api.suggestions.get()).dishes.map((d) => d.name)).toContain('Miso salmon');
+    await api.dishes.archive('d-salmon');
+    expect((await api.suggestions.get()).dishes.map((d) => d.name)).not.toContain('Miso salmon');
   });
 });
 

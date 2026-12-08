@@ -28,8 +28,33 @@ beforeAll(async () => {
   );
 
   const insertDish = sqlite.prepare(
-    `INSERT INTO dish (id, household_id, name, name_key, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO dish (id, household_id, name, name_key, recipe, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
   );
+  // Every third dish has an ingredient list of a dozen lines, which the
+  // suggested dishes read on each request (design section 5, Suggestions).
+  const FRESH = ['onion', 'leeks', 'chicken thighs', 'sour cream', 'cheddar', 'fennel', 'beets'];
+  const recipeFor = (d: number) =>
+    d % 3 === 0
+      ? JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'Recipe',
+          recipeYield: 'Serves 4',
+          recipeIngredient: [
+            `${1 + (d % 4)} ${FRESH[d % FRESH.length]}, chopped`,
+            `1 pound ${FRESH[(d + 3) % FRESH.length]}`,
+            `2 cups food${d % 40}`,
+            '2 tablespoons olive oil',
+            '1 (14-ounce) can crushed tomatoes',
+            '3 cloves garlic, minced',
+            '1/2 cup/120 ml dry white wine',
+            '1 1/2 cups arborio rice',
+            '1 teaspoon cumin seeds',
+            'Kosher salt and black pepper',
+            '2 tablespoons unsalted butter, plus more for the pan',
+            'Finely grated zest of 1 lemon (about 1 tablespoon)',
+          ],
+        })
+      : null;
   const insertCook = sqlite.prepare(
     `INSERT INTO cook (id, household_id, dish_id, date, created_at) VALUES (?, ?, ?, ?, ?)`,
   );
@@ -43,7 +68,7 @@ beforeAll(async () => {
   sqlite.transaction(() => {
     for (let d = 0; d < DISHES; d++) {
       const name = `Dish ${d} ${d % 7 === 0 ? 'chicken' : d % 5 === 0 ? 'pasta' : 'stew'}`;
-      insertDish.run(`d${d}`, hid, name, normalizeDishName(name), stamp, stamp);
+      insertDish.run(`d${d}`, hid, name, normalizeDishName(name), recipeFor(d), stamp, stamp);
     }
     // Cooks spread over about three years up to a week ahead; no dish twice a day.
     for (let c = 0; c < COOKS; c++) {
@@ -90,6 +115,7 @@ describe(`at ${DISHES} dishes and ${COOKS} cooks`, () => {
     ['Cook summary', 'GET', '/cooks/c30'],
     ['Save a star', 'PUT', '/cooks/c30/feedback/:rater', { stars: 4 }],
     ['Bootstrap', 'GET', '/bootstrap'],
+    ['Suggested dishes', 'GET', '/suggestions'],
   ];
 
   it.each(cases)(`%s answers within ${BUDGET_MS}ms`, async (_label, method, path, body) => {
@@ -104,5 +130,6 @@ describe(`at ${DISHES} dishes and ${COOKS} cooks`, () => {
     expect(count('dish')).toBe(DISHES);
     expect(count('cook')).toBe(COOKS);
     expect(count('feedback')).toBeGreaterThan(5000);
+    expect(count('dish WHERE recipe IS NOT NULL')).toBeGreaterThan(300);
   });
 });
