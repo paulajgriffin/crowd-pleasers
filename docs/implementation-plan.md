@@ -511,6 +511,8 @@ On `agent/suggested-dishes`, one agent, the seven steps in order, each its own c
 
 **Tests** as listed above, with these beside them: the 1.0 line is tested at exactly 1.0 (scores that close are taken as equal, since sums of fractions are not exact); `tests/server/perf.test.ts` now gives a third of its 1,000 dishes a twelve-line ingredient list.
 
+**Checks.** `pnpm check` passes. `pnpm e2e` passes (199 passed, 27 skipped by size). `E2E_API=fake pnpm e2e` fails the four specs that fail on `main` (the core loop at both sizes, the Plan's two desktop drag specs) and no other, on its second full run. On the first, two more desktop specs failed, neither about suggestions: "when the browser blocks the other tabs" (`cook.spec.ts`) and "in the narrowest desktop window" (`plan.spec.ts`). Both passed 16 times of 16 when run alone on the same code. Each reads the Plan while today's Cook button is still waiting on the fake's slow answers, so they can lose that race in a long run. Left as they are: a follow-up, not this build's.
+
 **How long it takes.** Reading the lists and scoring took about 50 ms for 1,000 dishes with 334 lists on a laptop, and nothing worth measuring for the household's 65. Each request reads every list again; nothing is kept between requests. `todayIn` now keeps its date formatter, which had cost as much again when called once per dish.
 
 **Main-word matching, tried and not adopted.** Run on a scratch copy of the household's data of 2026-12-07 (65 dishes, 29 with an ingredient list), with the main word of design section 5, **Cooking amounts**: a food's last word, or the word before it when the last is one that steps drop ("parmesan cheese" is "parmesan", "chicken thighs" is "chicken").
