@@ -13,7 +13,12 @@ import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { formatAgo } from '../../../shared/dates';
 import { matchesQuery, normalizeDishName } from '../../../shared/rules';
-import { DAY_NOTE_MAX, type IsoDate, type PutControl } from '../../../shared/types';
+import {
+  DAY_NOTE_MAX,
+  type IsoDate,
+  type PutControl,
+  type SuggestionPart,
+} from '../../../shared/types';
 import { errorMessage, queryKeys, useApi, useApiMutation } from '../../api';
 import { useSession } from '../../app/session';
 import { useSearchReport, useUsage } from '../../app/usage';
@@ -129,7 +134,8 @@ export function useDishSearch(scope = '') {
  *
  * `choose` is told which control was pressed, for the usage log (design
  * section 5): the page reports it with an action id, and the same id goes
- * with the request that adds the cook.
+ * with the request that adds the cook. For a suggested dish it is also told
+ * which part gave the dish its reason.
  */
 export function useAddToDay(date: IsoDate | null, onAdded?: () => void) {
   const api = useApi();
@@ -139,15 +145,22 @@ export function useAddToDay(date: IsoDate | null, onAdded?: () => void) {
       pick,
       date,
       control,
+      suggested,
     }: {
       pick: AddChoice;
       date: IsoDate;
       control: PutControl;
+      suggested?: SuggestionPart;
     }) => {
       const dishId =
         pick.kind === 'existing' ? pick.dishId : (await api.dishes.create({ name: pick.name })).id;
       const actionId = newActionId();
-      track('dish_put_on_day', { dishId, planDate: date }, { control }, actionId);
+      track(
+        'dish_put_on_day',
+        { dishId, planDate: date },
+        { control, ...(suggested && { suggested }) },
+        actionId,
+      );
       return api.cooks.create({ dishId, date }, actionId);
     },
     onSuccess: () => onAdded?.(),
@@ -157,13 +170,14 @@ export function useAddToDay(date: IsoDate | null, onAdded?: () => void) {
     choose: (
       pick: AddChoice,
       control: PutControl = pick.kind === 'new' ? 'new_dish' : 'search_result',
+      suggested?: SuggestionPart,
     ) => {
       if (date === null) return;
       // The same dish pressed twice is one add. Another dish does not wait: an
       // add stays pending until the whole page has refreshed, and a press in
       // that time must not be lost.
       if (pending && pending.date === date && samePick(pending.pick, pick)) return;
-      add.mutate({ pick, date, control });
+      add.mutate({ pick, date, control, suggested });
     },
     isPending: add.isPending,
     /** The id of the existing dish being added right now, if any. */

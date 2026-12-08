@@ -3,13 +3,23 @@
  * day, or a dish from the recipe box onto a day (design 6.1, desktop only).
  */
 import { checkAddCook, checkMoveCook, checkMoveNote, type RuleCheck } from '../../../shared/rules';
-import type { CookCard, DishRef, IsoDate, PlanDay } from '../../../shared/types';
+import type { CookCard, DishRef, IsoDate, PlanDay, SuggestionPart } from '../../../shared/types';
 
 /** What is being dragged: a dish on a day, a day's note, or a dish from the recipe box. */
 export type Dragged =
   | { kind: 'cook'; cook: CookCard }
   | { kind: 'note'; date: IsoDate; text: string }
-  | { kind: 'dish'; dish: DishRef };
+  | {
+      kind: 'dish';
+      dish: DishRef;
+      /**
+       * It was a suggested dish: the part that gave its reason, for the usage
+       * log (design section 5, Suggestions).
+       */
+      suggested?: SuggestionPart;
+      /** Told the day it was dropped on: the recipe box holds a suggested row in its place. */
+      onDropped?: (date: IsoDate) => void;
+    };
 
 export interface PlanDrag {
   /** The card or note being dragged, if any. */

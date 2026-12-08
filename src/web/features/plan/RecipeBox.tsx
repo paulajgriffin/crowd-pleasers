@@ -1,14 +1,19 @@
 /**
  * The recipe box of the desktop Plan (design 6.1): every dish that could go on
- * a day, newest added first, beside the days. A click on a dish always opens
- * its dish page; a dish can be dragged onto any day at any time.
+ * a day, beside the days. A click on a dish always opens its dish page; a dish
+ * can be dragged onto any day at any time.
+ *
+ * The suggested dishes come first (design section 5, Suggestions): one ranked
+ * list of dish rows, each with its reason as its line, six showing and the
+ * rest behind "N more suggested". The other dishes follow, newest added
+ * first, as cards. A search replaces both lists.
  *
  * Nothing is being added to until a day is picked with its "+". Then the box
  * does what the phone's add dialog does (AddDish.tsx), in place: each dish
  * gets an Add button, the search adds the first result on Enter and offers the
  * text as a new dish, and "On this day" and "Not cooking?" sit under the field.
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   daysBetween,
@@ -17,7 +22,14 @@ import {
   formatWeekday,
   formatWeekdayLong,
 } from '../../../shared/dates';
-import type { DishListItem, IsoDate, PlanDay } from '../../../shared/types';
+import { suggestionLine } from '../../../shared/suggestions';
+import {
+  SUGGESTIONS_MAX,
+  type DishListItem,
+  type IsoDate,
+  type PlanDay,
+  type SuggestedDish,
+} from '../../../shared/types';
 import { errorMessage, queryKeys, useApi } from '../../api';
 import { paths } from '../../app/paths';
 import { useSession } from '../../app/session';
@@ -28,6 +40,7 @@ import {
   ButtonLink,
   ErrorState,
   Loading,
+  Picked,
   RecipeBox,
   RecipeBoxDish,
   Score,
@@ -46,6 +59,21 @@ export interface PickIntent {
 
 /** Last cooked dates older than this are shown with their year. */
 const SHOW_YEAR_AFTER_DAYS = 300;
+
+/** How many suggested dishes show before "N more suggested" (design 6.1). */
+const SUGGESTED_SHOWN = 6;
+
+/**
+ * A suggested dish that has just been put on a day: it holds its place in the
+ * list, so that the row under the pointer does not vanish (design section 5,
+ * Following the plan). The dish as it was suggested, where it was in the
+ * list, and the day it went on.
+ */
+interface HeldRow {
+  dish: SuggestedDish;
+  index: number;
+  date: IsoDate;
+}
 
 export function PlanRecipeBox({
   picked,
@@ -84,9 +112,55 @@ export function PlanRecipeBox({
     queryKey: queryKeys.dishes('', 'added', 'hide'),
     queryFn: () => api.dishes.list({ sort: 'added', archived: 'hide' }),
   });
+  // Worked out again whenever the plan changes: every change refreshes every query.
+  const suggestions = useQuery({
+    queryKey: queryKeys.suggestions,
+    queryFn: () => api.suggestions.get(),
+  });
+  // "N more suggested" stays open until the Plan is left.
+  const [showAll, setShowAll] = useState(false);
+  // The rows held in place. They are let go of when the picked day is done
+  // with (Done, Escape, another day), and for a dish dragged with no day
+  // picked, when a day is next picked: so they are kept for one `date` only.
+  const [holding, setHolding] = useState<{ scope: IsoDate | null; rows: HeldRow[] }>({
+    scope: date,
+    rows: [],
+  });
+  const held = holding.scope === date ? holding.rows : [];
+  const hold = (row: HeldRow) =>
+    setHolding((h) => {
+      const rows = h.scope === date ? h.rows.filter((r) => r.dish.id !== row.dish.id) : [];
+      return { scope: date, rows: [...rows, row] };
+    });
 
   const searching = search.q !== '';
-  const dishes = searching ? search.dishes : (all.data ?? []);
+  // The suggested dishes as the server has them now, with each held row back
+  // in its place: the others are worked out again around it.
+  const answer = suggestions.data?.dishes ?? [];
+  const answered = new Map(answer.map((d) => [d.id, d]));
+  const heldIds = new Set(held.map((h) => h.dish.id));
+  const suggested: { dish: SuggestedDish; held?: HeldRow }[] = answer
+    .filter((d) => !heldIds.has(d.id))
+    .map((dish) => ({ dish }));
+  for (const row of [...held].sort((a, b) => a.index - b.index)) {
+    // Until the server's answer has caught up, and if the dish comes off its
+    // day again, the dish is still a suggested one: it shows its reason.
+    const live = answered.get(row.dish.id);
+    const item = live ? { dish: live } : { dish: row.dish, held: row };
+    suggested.splice(Math.min(row.index, suggested.length), 0, item);
+  }
+  suggested.length = Math.min(suggested.length, SUGGESTIONS_MAX);
+  const suggestedIds = new Set(suggested.map((s) => s.dish.id));
+
+  // Under the suggested dishes, every other dish; a search replaces both lists.
+  // Both lists come in together, so the dishes do not jump when the second arrives.
+  const loading = !searching && (all.isPending || suggestions.isPending);
+  const dishes = searching
+    ? search.dishes
+    : loading
+      ? []
+      : (all.data ?? []).filter((d) => !suggestedIds.has(d.id));
+  const showSuggested = !searching && !loading && suggested.length > 0;
   // How many were found, never the words (design section 5, Usage log).
   useSearchReport(search.q, search.settled ? search.dishes.length : undefined, { planDate: date });
   const onDay = new Set(picked?.cooks.map((c) => c.dish.id));
@@ -107,11 +181,11 @@ export function PlanRecipeBox({
         )}
       </>
     );
-  } else if (all.isPending) {
+  } else if (loading) {
     after = <Loading />;
   } else if (all.isError) {
     after = <ErrorState message={errorMessage(all.error)} onRetry={() => all.refetch()} />;
-  } else if (dishes.length === 0) {
+  } else if (all.data?.length === 0) {
     after = (
       <>
         <p className="cp-muted">No dishes yet.</p>
@@ -170,56 +244,140 @@ export function PlanRecipeBox({
           </div>
         )
       }
-      heading={searching ? 'Search results' : 'All dishes'}
+      first={
+        showSuggested
+          ? {
+              heading: 'Suggested',
+              note: 'For the week ahead',
+              children: suggested
+                .slice(0, showAll ? suggested.length : SUGGESTED_SHOWN)
+                .map((s, index) => item(s.dish, { suggested: { index, held: s.held } })),
+              more:
+                !showAll && suggested.length > SUGGESTED_SHOWN
+                  ? {
+                      label: `${suggested.length - SUGGESTED_SHOWN} more suggested`,
+                      onClick: () => setShowAll(true),
+                    }
+                  : undefined,
+            }
+          : undefined
+      }
+      heading={
+        searching
+          ? 'Search results'
+          : !showSuggested
+            ? 'All dishes'
+            : dishes.length > 0
+              ? 'Other dishes'
+              : undefined
+      }
       note={searching ? undefined : 'Newest first'}
       form={form}
       after={after}
     >
-      {dishes.map((d) => {
-        const added = onDay.has(d.id);
-        const planned = plannedOn.get(d.id);
-        return (
-          <RecipeBoxDish
-            key={d.id}
-            form={form}
-            dish={d}
-            to={paths.dish(d.id)}
-            meta={<BoxMeta dish={d} plannedOn={planned} today={today} />}
-            dimmed={planned != null}
-            action={
-              picked ? (
-                <AddButton
-                  added={added}
-                  busy={add.isPending && add.adding === d.id}
-                  label={`${added ? 'Added' : 'Add'} ${d.name}`}
-                  onAdd={() =>
-                    add.choose(
-                      { kind: 'existing', dishId: d.id },
-                      searching ? 'search_result' : 'box_add',
-                    )
-                  }
-                />
-              ) : undefined
-            }
-            draggable
-            data-dish-id={d.id}
-            data-dragging={
-              (drag.dragging?.kind === 'dish' && drag.dragging.dish.id === d.id) || undefined
-            }
-            onDragStart={(e) => {
-              e.dataTransfer.effectAllowed = 'copy';
-              e.dataTransfer.setData('text/plain', d.name);
-              e.dataTransfer.setDragImage(e.currentTarget, 24, 24);
-              drag.start({
-                kind: 'dish',
-                dish: { id: d.id, name: d.name, cover: d.cover, siteIcon: d.siteIcon },
-              });
-            }}
-            onDragEnd={drag.end}
-          />
-        );
-      })}
+      {dishes.map((d) => item(d))}
     </RecipeBox>
+  );
+
+  /**
+   * One dish in the box. A suggested dish is always a row, with its reason as
+   * its line; one held in place after it was put on a day is dimmed and says
+   * the day, like any dish already planned.
+   */
+  function item(
+    d: DishListItem | SuggestedDish,
+    { suggested }: { suggested?: { index: number; held?: HeldRow } } = {},
+  ) {
+    const added = onDay.has(d.id);
+    // A held row's day, until the plan has caught up with the change.
+    const planned = plannedOn.get(d.id) ?? suggested?.held?.date;
+    // The reason shows while the dish is a suggested one: not once it is on a day.
+    const reason = suggested && !planned && 'reason' in d ? d.reason : null;
+    /** The row holds this place from now on, wherever the dish goes in the answer. */
+    const holdOn = (to: IsoDate) => {
+      if (suggested && 'reason' in d) hold({ dish: d, index: suggested.index, date: to });
+    };
+    return (
+      <RecipeBoxDish
+        key={d.id}
+        form={suggested ? 'list' : form}
+        dish={d}
+        to={paths.dish(d.id)}
+        meta={
+          reason ? (
+            <SuggestedMeta dish={d} reason={reason} today={today} />
+          ) : (
+            <BoxMeta dish={d} plannedOn={planned} today={today} />
+          )
+        }
+        dimmed={planned != null}
+        action={
+          picked ? (
+            <AddButton
+              added={added}
+              busy={add.isPending && add.adding === d.id}
+              label={`${added ? 'Added' : 'Add'} ${d.name}`}
+              onAdd={() => {
+                holdOn(picked.date);
+                add.choose(
+                  { kind: 'existing', dishId: d.id },
+                  searching ? 'search_result' : 'box_add',
+                  // The usage log is told which part gave a suggested dish its reason.
+                  reason?.part,
+                );
+              }}
+            />
+          ) : undefined
+        }
+        draggable
+        data-dish-id={d.id}
+        data-suggested={reason?.part}
+        data-dragging={
+          (drag.dragging?.kind === 'dish' && drag.dragging.dish.id === d.id) || undefined
+        }
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = 'copy';
+          e.dataTransfer.setData('text/plain', d.name);
+          e.dataTransfer.setDragImage(e.currentTarget, 24, 24);
+          drag.start({
+            kind: 'dish',
+            dish: { id: d.id, name: d.name, cover: d.cover, siteIcon: d.siteIcon },
+            suggested: reason?.part,
+            onDropped: holdOn,
+          });
+        }}
+        onDragEnd={drag.end}
+      />
+    );
+  }
+}
+
+/**
+ * A suggested dish's line: its reason (design section 5, The reason), in
+ * place of its average and when it was last cooked. Each shared food is
+ * picked out, and a liked and rested dish's average is drawn as a score.
+ */
+function SuggestedMeta({
+  dish,
+  reason,
+  today,
+}: {
+  dish: DishListItem;
+  reason: SuggestedDish['reason'];
+  today: IsoDate;
+}) {
+  const line = suggestionLine(reason, today, dish.stats.average);
+  return (
+    <>
+      {line.average != null && (
+        <Score average={line.average} count={dish.stats.ratingCount} showCount={false} />
+      )}
+      <span>
+        {line.words.map((word, i) =>
+          typeof word === 'string' ? word : <Picked key={i}>{word.food}</Picked>,
+        )}
+      </span>
+    </>
   );
 }
 

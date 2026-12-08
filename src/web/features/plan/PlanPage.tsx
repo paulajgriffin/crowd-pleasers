@@ -167,7 +167,8 @@ export function PlanPage() {
         track(
           'dish_put_on_day',
           { dishId: item.dish.id, planDate: date },
-          { control: 'box_drag' },
+          // A suggested dish says which part gave its reason (design section 5, Suggestions).
+          { control: 'box_drag', ...(item.suggested && { suggested: item.suggested }) },
           actionId,
         );
         const cook = await api.cooks.create({ dishId: item.dish.id, date }, actionId);
@@ -221,7 +222,10 @@ export function PlanPage() {
     },
     end: () => setDragging(null),
     drop: (date, index) => {
-      if (dragging) move.mutate({ item: dragging, date, index });
+      if (dragging) {
+        move.mutate({ item: dragging, date, index });
+        if (dragging.kind === 'dish') dragging.onDropped?.(date);
+      }
       setDragging(null);
     },
   };
