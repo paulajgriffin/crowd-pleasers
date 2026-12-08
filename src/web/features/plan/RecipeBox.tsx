@@ -311,6 +311,9 @@ export function PlanRecipeBox({
           )
         }
         dimmed={planned != null}
+        // In the narrower window's list, Add leaves a suggested row's line about
+        // half the box: there it is one line, cut short (design 6.1).
+        oneLine={suggested != null && form === 'list' && picked != null}
         action={
           picked ? (
             <AddButton
