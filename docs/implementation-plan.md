@@ -423,3 +423,58 @@ Risks:
 - Every screen gets `track` calls by hand, so a control can be missed. The end-to-end spec covers the three journeys the log is for; the rest is read against design section 5's table before reporting.
 
 Done means a week of the household's use is in the log, and a query over it answers the first question it is for: which dinners were rated, on the day or later, and by whom.
+
+## 19. After the MVP plan: suggested dishes (2026-12-07)
+
+Paula added suggested dishes to the desktop Plan's recipe box: the dishes most likely to be cooked next, as one ranked list of rows, each with its reason (design section 5, **Suggestions**; 6.1; decision log **Suggested dishes**). How they are ranked was tried as a script on a copy of the household's data, and how they look was chosen from mockups on the same copy: `docs/design-iterations/2026-12-07-suggested-dishes/` (`b-rows-six-day-words.jpg` is the chosen form, `b-rows-added.jpg` a dish just added; `suggest.mts` is the rules as a script). **Not built.** This is the plan.
+
+To be built by the orchestrator on `agent/suggested-dishes`, in its own worktree, because it touches the frozen contract, `src/shared`, the kit and the server's `app.ts`. One agent, the steps in order: each needs the one before. The phone does not change, and there is no schema change.
+
+Before the build:
+
+- `docs/design.md` on `main` has to be committed. On 2026-12-07 the Suggestions section was uncommitted there, beside another session's Dish details edits, so a new worktree would not have it.
+- Dinner or not is not waited for. Suggestions are built without it; when dishes have a course (design section 5, **Dish details**), it becomes one more multiplier in `suggestDishes` and nothing else here changes.
+
+The work, in this order, each step its own commits:
+
+1. Contract, with Paula's OK of 2026-12-07, in `types.ts`: `SuggestedDish` (the dish as a `DishListItem`, and `reason`, one of three shapes told apart by `part`: `never` with the day the dish was added, `shares` with one or two foods and the planned dish's date, `rested` with the day last had) and `SuggestionsView` (`today`, and `dishes`, at most 12). No score. In `usage.ts`: `dish_put_on_day` may carry `suggested`, one of the three parts.
+2. Shared rules, a new `src/shared/suggestions.ts`, pure, beside `groceries.ts` and built on its reader (`readIngredient`, `foodWords`, `shopSection`):
+   - `suggestDishes(dishes, cooks, today)`: had and last had from every cook before today, rated or not; the three parts with their weights as named constants (3, 2, 3; 14 days; 14 to 42 days; 3.0 to 5.0, unrated 4.0); the foods worth matching (the three fresh sections; not one used by more than a fifth of the dishes with an ingredient list and by at least five); a shared food worth 2 divided by the dishes that use it, added up to at most 1; never an archived dish, one on the Plan from today on, or one had in the seven days before today; 1.0 or more, highest first, then more recently added, then by name; at most 12; the reason from the part with the most points.
+   - `suggestionLine(reason, today)`: the words of design section 5's table ("Added yesterday", "Added 4 weeks ago", "tonight's dinner", "Wednesday's dinner", "the dinner on Dec 16", "last had 5 weeks ago"), as parts the page can draw, so a food can be picked out and the average drawn as a `Score`.
+   - `views.suggestions(today)` in `views.ts`, giving each dish the same item `dishList` does.
+3. Fixtures (design section 10): what the dev dataset needs so that each kind is suggested. A dish added in the last few days that was never on a day; a dish not on the plan that shares a fresh food few dishes use with one planned in the coming week, which means ingredient lists on both; a well-rated dish last on a day three to six weeks ago. Enough dishes that at least seven are suggested, so "more suggested" shows. Existing specs that count dishes or read the first card follow.
+4. Server and Api: `routes/suggestions.ts` (`c.var.views().suggestions(c.var.today)`), added in `app.ts`; `Api.suggestions.get()`, `http/suggestions.ts`, the fake, `queryKeys.suggestions`. Nothing else is needed for them to follow the plan: `useApiMutation` already refreshes every query after a change.
+5. Kit, each its own `kit:` commit, shown on `/kit`:
+   - `RecipeBox` takes a first list ahead of its own: a heading, a note, its dishes always as rows, and an optional control under them that shows the rest ("6 more suggested", a quiet `Button`). With no first list it draws exactly as today.
+   - A food picked out in a row's line (heavier, in ink).
+   - Nothing new for a row itself: `RecipeBoxDish` in its `list` form is the row, with `dimmed` and `AddButton` as they are.
+6. Screen, in `features/plan/RecipeBox.tsx` (and `drag.ts`, `PlanPage.tsx` for the drag):
+   - The suggested rows first, under "Suggested · For the week ahead", their line from `suggestionLine`; six, then the control, which stays open until the Plan is left. The list after them is headed "Other dishes" and leaves the suggested ones out; with none suggested the box is as today, "All dishes".
+   - A search replaces both lists, as today.
+   - A dish just added holds its place: the screen keeps the row and its place when its dish leaves the answer, dimmed, with its day and "Added", and lets go of it when the picked day is done with (Done, Escape, another day) or the page is left; for a drag with no day picked, when a day is next picked.
+   - The usage log: Add on a suggested row and a suggested row dragged onto a day report `box_add` and `box_drag` with `suggested`.
+   - Under about 1200px every dish in the box is already a row; the suggested ones come first under their heading, with the same control.
+7. Docs: `CLAUDE.md`'s "How the code fits together" (`suggestions.ts`, the view, the route); what was built, written into this section.
+
+Tests:
+
+- `tests/rules/suggestions.test.ts`: each part's points at its edges (the day added, 14 and 28 days; 14, 28 and 42 days rested; averages of 3.0, 4.0, 5.0 and none); an unrated past day counts as had; the staple rule on a small and a large collection; a rarer food counting for more and the cap at 1; the three kinds of dish that are never suggested; the 1.0 line, the cap of 12 and both tie-breaks; which part gives the reason; every form of `suggestionLine`. One test runs the rules on the fixtures and names what is suggested, so a change to either shows.
+- `tests/rules/views.test.ts` and `fake-api.test.ts`: the view through the fake, and that putting a dish on a day takes it out.
+- `tests/server/suggestions.test.ts`: the route answers with the contract's shape; a planned dish, an archived dish and one had this week are not in it; `tests/server/usage.test.ts`: `suggested` is kept, and an unknown part is dropped.
+- `tests/e2e/plan.spec.ts`, desktop: the suggested rows come first with their reasons; six, then the rest; a click on a row opens the dish and changes nothing; Add puts the dish on the picked day, its row stays, dimmed and "Added", and is gone after Done; a search hides them; "Other dishes" does not repeat them. Phone: the add dialog has none. `tests/e2e/usage.spec.ts`: a suggested dish added carries its part.
+- `pnpm check` and `pnpm e2e` pass; `E2E_API=fake pnpm e2e` fails only the four specs that already fail on `main`.
+
+Check: screenshots at 1440×900 against `b-rows-six-day-words.jpg` and, with a day picked and a dish just added, `b-rows-added.jpg`; at 1024×768, which was not mocked, for Paula to see before merging; at 390×844 to confirm the phone Plan and its add dialog are unchanged.
+
+Tried during the build and reported, not adopted without Paula: matching foods on their main word, so that "onion" and "red onion" are one (design section 13), run on a copy of the household's data with what it joins that it should not.
+
+Not in this build: anything on a phone, on Ideas or on Groceries; dismissing a suggestion; weights that can be changed in the app; dinner or not; recording how many suggested dishes were shown, or "more suggested" being pressed (each needs a line in design section 5's usage table first); reading the usage log to set the weights.
+
+Risks:
+
+- The fixtures change under tests that were written against them. Kept small by adding dishes and ingredient lists rather than changing the ones there.
+- The held row is state the screen keeps apart from the server's answer, the one place the two can disagree. It is let go of on every way out of a picked day, and the spec above covers the main one.
+- Every dish's ingredient lines are read on each request. On the household's 65 dishes the script took no time worth measuring; `tests/server/perf.test.ts` gets a case at several hundred dishes, and if it shows, the reading is kept per dish until the dish changes.
+- The weights are a first pass (design section 5, **How it was tried**). The build does not tune them.
+
+Done means Paula has planned a week with them on the home machine's data, where liked and rested has not yet been seen on the household's own dishes, and the usage log says which reasons she took.
