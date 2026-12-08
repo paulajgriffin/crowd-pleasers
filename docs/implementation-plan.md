@@ -531,3 +531,31 @@ On `agent/suggested-dishes`, one agent, the seven steps in order, each its own c
 - Browsing at that width (six in view, reasons wrapping) and everything from 1200px are as they were; the pictures show both.
 
 **Not done:** anything in "Not in this build", above. The window under 1200px was built as the plan says, then changed as above, and still has no mockup to be held against. Liked and rested is still unseen on the household's own rated dinners; on the scratch copy four of its dishes are suggested for it.
+
+## 20. After the MVP plan: the look of 2026-12-08
+
+Design section 8, rewritten first (with section 1's "What it is for", 6.1's wording for today and for a day note, and the decision log). Appearance only: no screen gained or lost an element, and the contract, the schema and the rules are untouched.
+
+**How it was chosen.** Not from hand-drawn mockups. Each option was one stylesheet laid over the running sample app (`pnpm dev:mock`), drawn at 390×844 and 1440×900 by a script, so what Paula chose between was the real pages. Five rounds, all kept in `docs/design-iterations/2026-12-07-look-and-feel/` with a README of what was said after each.
+
+**How it was built.** By one session with Paula, standing in for the orchestrator: it changed `src/web/ui` and `src/web/app`, which section 3 keeps to the orchestrator.
+
+- The chosen stylesheet was moved into the kit's own files by a script (`port.mts` in that folder), rule by rule into the file that owns each selector, then put in order by hand. The palette, type and shape are in `tokens.css`.
+- `kit:` commit: the tokens (aubergine ink, tomato accent, Libre Franklin, square corners, no shadow under a surface, and `--text-label` with `--label-tracking` for small capitals); every component's look; a rating section's card as a white sheet (`.cp-card:has(> .cp-dish-head)`); and `PageHeader`'s new `quiet`, a smaller title, used by the dish form.
+- One package changed, with Paula's agreement: `@fontsource-variable/libre-franklin` in place of `@fontsource-variable/figtree`.
+- App shell (`app.css`): the bar's links as small capitals, the current one marked on the bar's rule. Feature CSS, layout only: the Plan's days ruled with no gap, a hairline between the Dishes rows on a phone, the dish page's photo from edge to edge on a phone.
+
+**Checks.**
+
+- The built app was drawn on the same 18 screens as the chosen stylesheet (Plan, dish page, rating sheet, Dishes, Ideas, Groceries, Household and the dish form at both sizes, and `/kit`) and the two sets compared pixel by pixel (`compare.py`). 14 are identical. The dish page differs in under 0.1% of its pixels (the count beside the large score sits a fraction differently). `/kit` differs where it should: its rating-sheet sample is now the white sheet, and its stacked dish cards have the larger name.
+- `pnpm check` passes. `pnpm e2e` passes after one change to a test: `dishes.spec.ts` read a person's name as drawn, and beside the per-person stars it is now in capitals, so it matches in any case.
+- The README's four pictures were retaken from the built app.
+
+**Not done, and deviations.**
+
+- **The logo and favicon** are as they were, drawn for terracotta (design section 13).
+- **Sizes are not all tokens.** The type scale's steps are, and the label size; many of the kit's rules set a size of their own between the steps (a dish row's name at 18px, a page title at 52px). The tokens file says so. Before this the kit used only the steps.
+- **A day note on a phone is still a white card** while the dishes under it no longer are, as in the pictures Paula chose from. Design 6.1 now says only that it has a dish's text and name size.
+- **Not looked at:** the "who are you?" screen, menus and dialogs open, the add dialog on a phone, the Schedule list, drag states, error and empty states, and any width between 900 and 1440. They take the tokens and the kit's rules like everything else; `/kit` shows most of them at rest, and none was drawn with the options.
+- **Contrast was not measured.** Tomato on the page for small labels and links, and the faint ink for secondary text, were judged by eye only.
+- The iteration folder is git-ignored and, since this was built in a worktree, has to be copied to the main checkout to be kept.
