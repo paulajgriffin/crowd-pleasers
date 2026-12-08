@@ -17,8 +17,11 @@
 }
 .cp-dish-head__name {
   grid-area: name;
-  font-size: var(--text-lg);
+  font-size: 1.1875rem;
   overflow-wrap: anywhere;
+  font-weight: 650;
+  line-height: 1.14;
+  letter-spacing: -0.02em;
 }
 .cp-dish-head__actions {
   grid-area: actions;
@@ -53,7 +56,7 @@
   border-bottom-right-radius: inherit;
 }
 .cp-rater[data-open='true'] {
-  background: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+  background: var(--paper-sunk);
 }
 .cp-rater__line {
   display: flex;
@@ -70,13 +73,21 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
-  font-weight: 600;
+  font-weight: 700;
   text-align: left;
   cursor: pointer;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 .cp-rater__note {
   font-weight: 400;
   color: var(--ink-faint);
+  font-family: var(--font-display);
+  letter-spacing: 0;
+  text-transform: none;
+  font-style: normal;
+  font-size: 0.75rem;
 }
 .cp-rater__chevron {
   flex: none;
@@ -106,4 +117,11 @@
     margin-left: calc(32px + var(--space-2) - 3px);
     margin-top: calc(-1 * var(--space-2));
   }
+}
+
+/* The card that holds a dish's section stands apart from the page: white, under a heavy rule. */
+.cp-card:has(> .cp-dish-head) {
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--ink);
+  background: var(--paper-raised);
 }

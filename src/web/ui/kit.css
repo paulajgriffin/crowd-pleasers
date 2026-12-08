@@ -17,7 +17,7 @@
   border-radius: var(--radius-pill);
   font-family: var(--font-body);
   font-size: var(--text-md);
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
@@ -118,7 +118,7 @@
   height: var(--tap);
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 50%;
+  border-radius: 3px;
   background: transparent;
   color: var(--ink-soft);
   cursor: pointer;
@@ -133,11 +133,11 @@
   height: 32px;
 }
 .cp-icon-btn--onphoto {
-  background: rgba(42, 33, 28, 0.55);
+  background: rgba(46, 18, 48, 0.55);
   color: #fff;
 }
 .cp-icon-btn--onphoto:hover:not(:disabled) {
-  background: rgba(42, 33, 28, 0.75);
+  background: rgba(46, 18, 48, 0.75);
   color: #fff;
 }
 
@@ -172,7 +172,7 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 50%;
+  border-radius: 2px;
   background: var(--paper-sunk);
   color: var(--ink-faint);
 }
@@ -255,7 +255,7 @@
   display: inline-flex;
   align-items: baseline;
   gap: var(--space-1);
-  font-weight: 600;
+  font-weight: 650;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -273,8 +273,15 @@
   color: var(--ink-faint);
 }
 .cp-score--lg {
-  font-size: var(--text-xl);
+  font-size: 2rem;
   font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.cp-score--lg .cp-score__count {
+  font-family: var(--font-body);
+  font-size: 0.45em;
+  letter-spacing: 0;
 }
 
 /* -------------------------------------------------------------------- Photos */
@@ -305,10 +312,11 @@
   width: 100%;
   height: 100%;
   font-family: var(--font-display);
-  font-weight: 500;
+  font-weight: 700;
   font-size: clamp(1.25rem, 38cqi, 6rem);
   container-type: inline-size;
   user-select: none;
+  font-style: normal;
 }
 .cp-photo-wrap {
   container-type: inline-size;
@@ -376,16 +384,16 @@
   position: relative;
   display: flex;
   gap: var(--space-3);
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--paper-raised);
-  box-shadow: var(--shadow-card);
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
   transition:
     box-shadow var(--dur) var(--ease),
     transform var(--dur) var(--ease);
 }
 .cp-dish-card:has(.cp-dish-card__link:hover) {
-  box-shadow: var(--shadow-pop);
+  box-shadow: none;
 }
 .cp-dish-card--row {
   align-items: center;
@@ -424,11 +432,17 @@
   padding: 0 0 var(--space-1);
 }
 .cp-dish-card--stack .cp-dish-card__name {
-  font-size: var(--text-sm);
-  hyphens: auto;
+  font-size: 1.0625rem;
+  hyphens: manual;
   display: block;
   -webkit-line-clamp: unset;
   overflow: visible;
+  letter-spacing: -0.012em;
+  font-weight: 600;
+  line-height: 1.18;
+}
+.cp-dish-card--stack .cp-photo--card {
+  --photo-ratio: 1 / 1;
 }
 .cp-dish-card__name {
   font-family: var(--font-display);
@@ -523,6 +537,9 @@ button.cp-dish-card__link {
   transition:
     border-color var(--dur) var(--ease),
     color var(--dur) var(--ease);
+  border-color: var(--line);
+  font-family: var(--font-display);
+  font-style: normal;
 }
 .cp-add-slot--start {
   justify-content: flex-start;
@@ -590,7 +607,7 @@ textarea.cp-input {
 select.cp-input {
   appearance: none;
   padding-right: var(--space-8);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235e5249' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235a4259' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9l7 7 7-7'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 12px center;
 }
@@ -747,7 +764,7 @@ select.cp-input {
   overscroll-behavior: contain;
 }
 .cp-dialog::backdrop {
-  background: rgba(42, 33, 28, 0.4);
+  background: rgba(46, 18, 48, 0.4);
 }
 .cp-dialog[open] {
   animation: cp-pop var(--dur) var(--ease);
@@ -780,12 +797,20 @@ select.cp-input {
 /* -------------------------------------------------------- Surfaces and text */
 
 .cp-card {
-  border-radius: var(--radius-lg);
-  background: var(--paper-raised);
-  box-shadow: var(--shadow-card);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  border-top: 2px solid var(--ink);
 }
 .cp-card--padded {
-  padding: var(--space-5);
+  padding: 14px 0 0;
+}
+/* Under a section's own rule a card needs none. */
+.cp-section .cp-card {
+  border-top: 0;
+}
+.cp-section .cp-card--padded {
+  padding-top: 0;
 }
 
 .cp-stack {
@@ -819,34 +844,57 @@ select.cp-input {
   align-items: center;
   gap: var(--space-1);
   margin-left: -6px;
-  font-size: var(--text-sm);
-  font-weight: 600;
+  font-size: var(--text-label);
+  font-weight: 700;
   text-decoration: none;
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--accent);
 }
 .cp-page-header__eyebrow {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: var(--text-label);
+  font-weight: 700;
+  letter-spacing: var(--label-tracking);
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--accent);
+  font-family: var(--font-body);
 }
 .cp-page-header__title {
-  font-size: var(--text-xl);
+  font-size: 2.125rem;
   overflow-wrap: anywhere;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  font-weight: 700;
 }
 @media (min-width: 900px) {
   .cp-page-header__title {
-    font-size: var(--text-2xl);
+    font-size: 3.25rem;
   }
 }
 .cp-page-header--compact {
   padding: 14px 0 var(--space-1);
+  padding-top: 12px;
+  padding-bottom: 10px;
 }
 .cp-page-header--compact .cp-page-header__titles {
   gap: 0;
 }
 .cp-page-header--compact .cp-page-header__title {
   font-size: var(--text-xl);
+}
+@media (min-width: 900px) {
+  .cp-page-header--compact .cp-page-header__title {
+    font-size: 2.75rem;
+  }
+}
+/* `quiet`: a smaller title, for a page whose title is not what it shows off (a form). */
+.cp-page-header--quiet .cp-page-header__title {
+  font-size: 1.75rem;
+}
+@media (min-width: 900px) {
+  .cp-page-header--quiet .cp-page-header__title {
+    font-size: 2.25rem;
+  }
 }
 .cp-page-header__actions {
   display: flex;
@@ -859,9 +907,9 @@ select.cp-input {
   top: 0;
   z-index: 10;
   padding-top: env(safe-area-inset-top);
-  background: color-mix(in srgb, var(--paper) 92%, transparent);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  backdrop-filter: none;
+  border-bottom: 2px solid var(--ink);
 }
 .cp-sheet-header__inner {
   display: flex;
@@ -877,11 +925,17 @@ select.cp-input {
   min-width: 0;
 }
 .cp-sheet-header__title {
-  font-size: var(--text-lg);
+  font-size: 1.625rem;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-weight: 700;
 }
 .cp-sheet-header__subtitle {
-  font-size: var(--text-sm);
-  color: var(--ink-faint);
+  font-size: 0.6875rem;
+  color: var(--accent);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  font-weight: 700;
 }
 
 .cp-section {
@@ -895,8 +949,17 @@ select.cp-input {
   justify-content: space-between;
   gap: var(--space-3);
 }
+.cp-section > .cp-section__head {
+  padding-top: 10px;
+  border-top: 2px solid var(--ink);
+}
 .cp-section__title {
-  font-size: var(--text-lg);
+  font-size: var(--text-label);
+  font-family: var(--font-body);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 700;
 }
 
 .cp-pill {
@@ -904,12 +967,13 @@ select.cp-input {
   align-items: center;
   gap: var(--space-1);
   padding: 2px var(--space-2);
-  border-radius: var(--radius-pill);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  border-radius: 2px;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   line-height: 1.5;
   white-space: nowrap;
+  text-transform: uppercase;
 }
 .cp-pill--neutral {
   background: var(--paper-sunk);
@@ -987,6 +1051,8 @@ select.cp-input {
   background: var(--paper-raised);
   font-weight: 600;
   cursor: pointer;
+  border-color: var(--ink);
+  font-size: 0.875rem;
 }
 .cp-name-chip:hover {
   background: var(--paper-sunk);
