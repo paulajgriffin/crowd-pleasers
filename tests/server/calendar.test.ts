@@ -88,12 +88,15 @@ describe('the feed', () => {
 
   it('has one all-day event per day with a dish or a note, past and future', async () => {
     t = await createTestServer({ today: '2026-11-10' });
-    // The lasagna has a stored recipe; the salad has none.
+    // The lasagna has a stored recipe; the salad has only details (design section 5, Dish details).
     const lasagna = t.make.dish({
       name: 'Lasagna',
       recipe: recipeFromText('Serves 6\n\nIngredients\n- 12 lasagna sheets'),
     });
-    const salad = t.make.dish({ name: 'Green salad, with herbs' });
+    const salad = t.make.dish({
+      name: 'Green salad, with herbs',
+      recipe: { '@context': 'https://schema.org', '@type': 'Recipe', recipeCategory: 'Side' },
+    });
     // Long ago, today, and far ahead: all history, not only upcoming days.
     const longAgo = t.make.cook({ dishId: lasagna.id, date: '2025-03-01' });
     const tonight = t.make.cook({ dishId: lasagna.id, date: '2026-11-10' });
@@ -119,7 +122,7 @@ describe('the feed', () => {
       `https://meals.example.com/dishes/${lasagna.id}?cook=${longAgo.id}`,
       `https://meals.example.com/dishes/${lasagna.id}?cook=${tonight.id}`,
       undefined, // only a note: nothing to cook
-      undefined, // a salad with no recipe: nothing to cook from
+      undefined, // a salad with details and no recipe text: nothing to cook from
     ]);
     expect(evs[1]!.UID).toBe(`2026-11-10-${t.household.id}@crowd-pleasers`);
     expect(evs[1]!.TRANSP).toBe('TRANSPARENT');

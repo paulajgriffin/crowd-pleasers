@@ -233,7 +233,7 @@ const DINNER = w(
     'beans?|lentils?|dal|chickpeas?|tofu|tempeh|halloumi|paneer',
     'shakshuka|frittata|omelet(?:te)?s?|quiche',
     'soup|stew|chili|chowder|curry|ramen|pho',
-    'pasta|spaghetti|lasagna|ravioli|gnocchi|mac and cheese|noodles?|chow mein|penne|orzo',
+    'pasta|spaghetti|lasagna|ravioli|gnocchi|mac and cheese|noodles?|chow mein|pad thai|penne|orzo',
     'risotto|pilaf|paella|biryani|fried rice',
     'sandwich(?:es)?|subs?|melts?|wraps?',
     'tacos?|burritos?|quesadillas?|enchiladas?|fajitas?',
