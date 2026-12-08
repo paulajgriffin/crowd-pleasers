@@ -41,6 +41,17 @@ const recipeBox = (page: Page) =>
 /** A dish in the recipe box: a card, or a row in a narrower window. */
 const boxDish = (page: Page, name: string) =>
   recipeBox(page).getByRole('listitem').filter({ hasText: name });
+/** The suggested dishes that lead the recipe box, as rows (design section 5, Suggestions). */
+const suggestedRows = (page: Page) =>
+  recipeBox(page).getByRole('list', { name: 'Suggested' }).getByRole('listitem');
+/** The dishes after them: cards, or rows in a narrower window. */
+const otherDishes = (page: Page) =>
+  recipeBox(page).getByRole('list', { name: 'Other dishes' }).getByRole('listitem');
+/** Shows the suggested dishes held back behind "N more suggested". */
+const showAllSuggested = (page: Page) =>
+  recipeBox(page)
+    .getByRole('button', { name: /more suggested$/ })
+    .click();
 /** Where a day is added to: the phone's dialog, the desktop's recipe box. */
 const adder = (page: Page, testInfo: TestInfo) =>
   isDesktop(testInfo) ? recipeBox(page) : addDialog(page);
@@ -397,6 +408,8 @@ test('a dish’s menu is fully in view on a five-dish day (desktop)', async ({ p
   const last = addDays(today, 7);
   const dishes = ['Lemon pasta', 'Miso salmon', 'Red lentil dal', 'Mac and cheese', 'Lamb kofta'];
   await pickDay(page, last);
+  // All five are suggested dishes, and the dal is the seventh: behind "1 more suggested".
+  await showAllSuggested(page);
   for (const name of dishes) {
     await recipeBox(page)
       .getByRole('button', { name: `Add ${name}`, exact: true })
@@ -572,13 +585,17 @@ test('the recipe box’s search finds dishes, adds on Enter and offers a new dis
   const items = box.getByRole('listitem');
   const addNew = box.getByRole('button', { name: /as a new dish$/ });
 
-  // Browsing: every dish, newest added first; the search only narrows the list.
-  await expect(box).toContainText('All dishes');
+  // Browsing: the suggested dishes, then every other dish, newest added first;
+  // the search replaces both lists with its results.
+  await expect(box).toContainText('Suggested');
+  await expect(box).toContainText('Other dishes');
   await expect(items.first()).toContainText('Lemon pasta');
   const browse = box.getByRole('searchbox');
   await browse.fill('ravi');
   await expect(items).toHaveCount(1);
   await expect(items.first()).toContainText('Ravioli');
+  await expect(box).toContainText('Search results');
+  await expect(box).not.toContainText('Suggested');
   await expect(addNew).toHaveCount(0);
   await browse.press('Enter');
   await browse.fill('');
@@ -611,8 +628,8 @@ test('the recipe box’s search finds dishes, adds on Enter and offers a new dis
   await box.getByRole('button', { name: 'Add "Pumpkin soup" as a new dish' }).click();
   await expect(card(page, sun, 'Pumpkin soup')).toBeVisible();
   await expect(field).toHaveValue('');
-  // It is a real dish now, the newest: first in the box, and Added.
-  await expect(items.first()).toContainText('Pumpkin soup');
+  // It is a real dish now, the newest: first of the other dishes, and Added.
+  await expect(otherDishes(page).first()).toContainText('Pumpkin soup');
   await field.fill('pumpkin soup');
   await expect(box.getByRole('button', { name: 'Added Pumpkin soup', exact: true })).toBeVisible();
   await expect(addNew).toHaveCount(0);
@@ -691,6 +708,225 @@ test('a click on a recipe box dish opens its dish page and changes nothing (desk
   await expect(page.locator('[data-date]')).toHaveCount(16);
 });
 
+test('suggested dishes lead the recipe box, each with its reason (desktop)', async ({
+  page,
+}, testInfo) => {
+  test.skip(!isDesktop(testInfo), 'Suggested dishes are the desktop Plan’s.');
+  const today = await openPlan(page);
+  const sun = addDays(today, 5);
+  const box = recipeBox(page);
+  const suggested = suggestedRows(page);
+  const others = otherDishes(page);
+
+  // Six rows first, the most likely first, each with its reason as its line:
+  // added lately and never had, a fresh food shared with a planned dinner
+  // (which is named by its day), or liked and not had for a while.
+  await expect(box).toContainText('For the week ahead');
+  const tomorrows = `${formatWeekdayLong(addDays(today, 1))}’s dinner`;
+  await expect(suggested).toHaveText([
+    /Lemon pasta\s*Added yesterday$/,
+    /Miso salmon\s*Added 4 days ago$/,
+    new RegExp(`Mac and cheese\\s*Uses cheddar and butter, like ${tomorrows}$`),
+    /Lamb kofta\s*Uses onion, like tonight’s dinner$/,
+    /Pot roast\s*4\.6\s*last had 5 weeks ago$/,
+    /Shrimp tacos\s*Uses sour cream, like tonight’s dinner$/,
+  ]);
+  // Rows one to a line, with each shared food picked out. Never a score or "recommended".
+  await expect(suggested.first().locator('.cp-dish-row')).toHaveCount(1);
+  await expect(suggested.nth(2).locator('b')).toHaveText(['cheddar', 'butter']);
+  await expect(suggested.nth(4).getByLabel('Average 4.6 out of 5')).toBeVisible();
+  const tops = await suggested.evaluateAll((els) =>
+    els.map((el) => Math.round(el.getBoundingClientRect().top)),
+  );
+  expect(new Set(tops).size).toBe(6);
+  await expect(box).not.toContainText(/recommend/i);
+  await page.screenshot({ path: testInfo.outputPath('worktop-suggested.png') });
+
+  // The other dishes follow as cards under their own heading, and repeat none
+  // of the suggested ones, the one held back included.
+  await expect(box).toContainText('Other dishes');
+  await expect(box).not.toContainText('All dishes');
+  await expect(others).toHaveCount(10);
+  await expect(others.first().locator('.cp-dish-card--stack')).toHaveCount(1);
+  for (const name of [
+    'Lemon pasta',
+    'Miso salmon',
+    'Mac and cheese',
+    'Lamb kofta',
+    'Pot roast',
+    'Shrimp tacos',
+    'Red lentil dal',
+  ]) {
+    await expect(others.filter({ hasText: name })).toHaveCount(0);
+  }
+  await expect(boxDish(page, 'Red lentil dal')).toHaveCount(0);
+
+  // A click on a row opens the dish and changes nothing.
+  const planned = () => page.locator('[data-date]').getByRole('article').count();
+  const count = await planned();
+  await suggested.getByRole('link', { name: 'Lamb kofta' }).click();
+  await expect(page).toHaveURL(/\/dishes\/d-kofta$/);
+  await page.goBack();
+  await expect(suggested).toHaveCount(6);
+  expect(await planned()).toBe(count);
+
+  // Six show, then one quiet control with the number left. It shows the rest,
+  // and they stay shown while a day is picked and done with.
+  await box.getByRole('button', { name: '1 more suggested' }).click();
+  await expect(suggested).toHaveCount(7);
+  await expect(suggested.last()).toHaveText(/Red lentil dal\s*Added 9 days ago$/);
+  await expect(box.getByRole('button', { name: /more suggested$/ })).toHaveCount(0);
+  await pickDay(page, sun);
+  await expect(suggested).toHaveCount(7);
+  // Picking a day changes nothing about them: they are for the whole week.
+  await expect(suggested.first()).toContainText('Lemon pasta');
+  await expect(suggested.nth(3)).toContainText('Uses onion, like tonight’s dinner');
+
+  // A search replaces both lists; clearing it brings them back.
+  const field = box.getByRole('searchbox');
+  await field.fill('ravi');
+  await expect(box.getByRole('listitem')).toHaveCount(1);
+  await expect(box.getByRole('list', { name: 'Suggested' })).toHaveCount(0);
+  await expect(box).not.toContainText('For the week ahead');
+  await field.fill('');
+  await expect(suggested).toHaveCount(7);
+  await box.getByRole('button', { name: 'Done' }).click();
+  await expect(suggested).toHaveCount(7);
+
+  // Until the Plan is left: back on it, six show again.
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: 'Dishes' })
+    .click();
+  await expect(page).toHaveURL(/\/dishes$/);
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Plan' }).click();
+  await expect(suggested).toHaveCount(6);
+  await expect(box.getByRole('button', { name: '1 more suggested' })).toBeVisible();
+});
+
+test('a suggested dish just put on a day holds its place until the day is done with (desktop)', async ({
+  page,
+}, testInfo) => {
+  test.skip(!isDesktop(testInfo), 'Suggested dishes are the desktop Plan’s.');
+  const today = await openPlan(page);
+  const sun = addDays(today, 5);
+  const last = addDays(today, 7);
+  const box = recipeBox(page);
+  const suggested = suggestedRows(page);
+  const others = otherDishes(page);
+  const names = () =>
+    suggested.evaluateAll((els) => els.map((el) => el.querySelector('h3')?.textContent ?? ''));
+  const before = [
+    'Lemon pasta',
+    'Miso salmon',
+    'Mac and cheese',
+    'Lamb kofta',
+    'Pot roast',
+    'Shrimp tacos',
+  ];
+  await expect.poll(names).toEqual(before);
+
+  // With a day picked every row has Add. Add puts the dish on the day; its row
+  // stays where it was, dimmed, saying the day in place of its reason, and Added.
+  await pickDay(page, sun);
+  await expect(suggested.getByRole('button', { name: /^Add / })).toHaveCount(6);
+  await suggested.getByRole('button', { name: 'Add Lamb kofta', exact: true }).click();
+  await expect(card(page, sun, 'Lamb kofta')).toBeVisible();
+  const held = suggested.nth(3);
+  const added = held.getByRole('button', { name: 'Added Lamb kofta', exact: true });
+  await expect(added).toHaveText('Added');
+  await expect(added).toHaveAttribute('aria-disabled', 'true');
+  await expect(held).toHaveAttribute('data-dimmed', 'true');
+  await expect(held).toContainText(`On ${formatWeekday(sun)}, ${formatMonthDay(sun)}`);
+  await expect(held).not.toContainText('Uses onion');
+  // The others are worked out again around it, and it takes one of the six places.
+  expect(await names()).toEqual(before);
+  await expect(box.getByRole('button', { name: '1 more suggested' })).toBeVisible();
+  await expect(others.filter({ hasText: 'Lamb kofta' })).toHaveCount(0);
+  await expect(box).toContainText('On this day: Lamb kofta');
+  await page.screenshot({ path: testInfo.outputPath('worktop-suggested-added.png') });
+  // Added does nothing more.
+  await added.click({ force: true });
+  await expect(day(page, sun).getByRole('article')).toHaveCount(1);
+
+  // Done lets go of it: it is no longer a suggested dish, the next one moves
+  // up, and it is among the other dishes with its day, like any planned dish.
+  await box.getByRole('button', { name: 'Done' }).click();
+  await expect
+    .poll(names)
+    .toEqual([
+      'Lemon pasta',
+      'Miso salmon',
+      'Mac and cheese',
+      'Pot roast',
+      'Shrimp tacos',
+      'Red lentil dal',
+    ]);
+  await expect(box.getByRole('button', { name: /more suggested$/ })).toHaveCount(0);
+  await expect(others.filter({ hasText: 'Lamb kofta' })).toContainText(
+    `On ${formatWeekday(sun)}, ${formatMonthDay(sun)}`,
+  );
+
+  // Dragged onto a day while none is picked, a row holds its place the same
+  // way, until a day is picked.
+  await suggested.filter({ hasText: 'Miso salmon' }).dragTo(day(page, last));
+  await expect(card(page, last, 'Miso salmon')).toBeVisible();
+  await expect(suggested.nth(1)).toContainText('Miso salmon');
+  await expect(suggested.nth(1)).toContainText(
+    `On ${formatWeekday(last)}, ${formatMonthDay(last)}`,
+  );
+  await expect(suggested.nth(1)).toHaveAttribute('data-dimmed', 'true');
+  await expect(suggested).toHaveCount(6);
+  await pickDay(page, sun);
+  await expect(suggested.filter({ hasText: 'Miso salmon' })).toHaveCount(0);
+  await expect(suggested).toHaveCount(5);
+  // Another day picked lets go as Done does: add one, then move the pick.
+  await suggested.getByRole('button', { name: 'Add Pot roast', exact: true }).click();
+  await expect(
+    suggested.getByRole('button', { name: 'Added Pot roast', exact: true }),
+  ).toBeVisible();
+  await pickDay(page, last);
+  await expect(suggested.filter({ hasText: 'Pot roast' })).toHaveCount(0);
+  await expect(others.filter({ hasText: 'Pot roast' })).toHaveCount(1);
+  // So does Escape.
+  await suggested.getByRole('button', { name: 'Add Shrimp tacos', exact: true }).click();
+  await expect(
+    suggested.getByRole('button', { name: 'Added Shrimp tacos', exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-picked]')).toHaveCount(0);
+  await expect(suggested.filter({ hasText: 'Shrimp tacos' })).toHaveCount(0);
+
+  // Taken off its day again, a dish is suggested again.
+  await card(page, sun, 'Lamb kofta')
+    .getByRole('button', { name: 'Actions for Lamb kofta' })
+    .click();
+  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  await expect(card(page, sun, 'Lamb kofta')).toHaveCount(0);
+  await expect(suggested.filter({ hasText: 'Lamb kofta' })).toContainText('Uses onion');
+});
+
+test('the phone’s Plan and its add dialog have no suggested dishes', async ({ page }, testInfo) => {
+  test.skip(isDesktop(testInfo), 'The desktop has them in its recipe box.');
+  let asked = false;
+  page.on('request', (r) => {
+    if (r.url().includes('/api/suggestions')) asked = true;
+  });
+  const today = await openPlan(page);
+  const field = await openAdd(page, addDays(today, 5));
+  const dialog = addDialog(page);
+  await expect(dialog).toContainText('Nothing planned yet');
+  await expect(dialog).not.toContainText('Suggested');
+  await expect(page.getByRole('list', { name: 'Suggested' })).toHaveCount(0);
+  await expect(page.getByText('For the week ahead')).toHaveCount(0);
+  // It is still a search: nothing is listed until something is typed.
+  await expect(dialog.getByRole('option')).toHaveCount(0);
+  await field.fill('lemon');
+  await expect(dialog.getByRole('option', { name: /Lemon pasta/ })).toBeVisible();
+  await expect(dialog).not.toContainText('Added yesterday');
+  expect(asked).toBe(false);
+});
+
 test('drag a dish from the recipe box onto a day (desktop)', async ({ page }, testInfo) => {
   test.skip(!isDesktop(testInfo), 'Mouse dragging is desktop.');
   const today = await openPlan(page);
@@ -718,7 +954,9 @@ test('drag a dish from the recipe box onto a day (desktop)', async ({ page }, te
   await page.mouse.up();
   await expect.poll(() => dishNames(page, tomorrow)).toEqual(['Miso salmon', 'Hamburgers']);
 
-  // Dropped on the day but not between its dishes, it goes last.
+  // Dropped on the day but not between its dishes, it goes last. (The dal is
+  // the seventh suggested dish, so it is behind "more suggested" until asked for.)
+  await showAllSuggested(page);
   await boxDish(page, 'Red lentil dal').dragTo(day(page, tomorrow).locator('header'));
   await expect
     .poll(() => dishNames(page, tomorrow))
@@ -750,7 +988,8 @@ test('the recipe box is cards in a wide window and a list of rows in a narrower 
   const today = await openPlan(page);
   const sun = addDays(today, 5);
   const box = recipeBox(page);
-  const items = box.getByRole('listitem');
+  // The dishes after the suggested ones: those are rows at every width.
+  const items = otherDishes(page);
   await expect(items.first()).toBeVisible();
   const tops = () =>
     items.evaluateAll((els) =>
@@ -759,6 +998,7 @@ test('the recipe box is cards in a wide window and a list of rows in a narrower 
 
   // 1440px: the kit dish card, four across.
   await expect(items.first().locator('.cp-dish-card--stack')).toHaveCount(1);
+  await expect(suggestedRows(page).first().locator('.cp-dish-row')).toHaveCount(1);
   let t = await tops();
   expect(new Set(t.slice(0, 4)).size).toBe(1);
   expect(t[4]).toBeGreaterThan(t[0]!);
@@ -776,15 +1016,24 @@ test('the recipe box is cards in a wide window and a list of rows in a narrower 
   await page.evaluate(() => window.scrollTo(0, 0));
 
   // 1024px: one dish row to a line, the name in full, and more of them in view.
+  // The suggested dishes still come first under their heading, with the same control.
   await page.setViewportSize({ width: 1024, height: 768 });
   await expect(items.first().locator('.cp-dish-row')).toHaveCount(1);
   await expect(items.first().locator('.cp-dish-card')).toHaveCount(0);
   t = await tops();
   expect(new Set(t).size).toBe(5);
-  const visible = await items.evaluateAll(
-    (els) => els.filter((el) => el.getBoundingClientRect().bottom <= window.innerHeight).length,
-  );
-  expect(visible).toBeGreaterThanOrEqual(7);
+  await expect(suggestedRows(page)).toHaveCount(6);
+  await expect(box.getByRole('button', { name: '1 more suggested' })).toBeVisible();
+  await expect(box).toContainText('Other dishes');
+  const visible = await box
+    .getByRole('listitem')
+    .evaluateAll(
+      (els) => els.filter((el) => el.getBoundingClientRect().bottom <= window.innerHeight).length,
+    );
+  // The six suggested rows are in view. (Seven or more rows were, before the
+  // suggested dishes: their headings, the reasons that wrap to a second line and
+  // "more suggested" take the room of the rest.)
+  expect(visible).toBeGreaterThanOrEqual(6);
   // The days are narrower; their dishes stay two across.
   const row = await day(page, today)
     .getByRole('article')
@@ -798,7 +1047,7 @@ test('the recipe box is cards in a wide window and a list of rows in a narrower 
   // With a day picked, Add is at the end of each row.
   await pickDay(page, sun);
   await page.screenshot({ path: testInfo.outputPath('worktop-1024.png') });
-  const first = items.first();
+  const first = suggestedRows(page).first();
   const add = first.getByRole('button', { name: 'Add Lemon pasta', exact: true });
   const [rowBox, addBox] = [(await first.boundingBox())!, (await add.boundingBox())!];
   expect(addBox.x + addBox.width).toBeGreaterThan(rowBox.x + rowBox.width - 24);

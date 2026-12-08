@@ -7,6 +7,7 @@
  * bean soup, the galette and the cheesecake.
  */
 import { expect, test, type Page } from './fixtures';
+import { addDays } from '../../src/shared/dates';
 
 // The fake Api records nothing: there is no log to read.
 test.skip(process.env.E2E_API === 'fake', 'the usage log is the server’s');
@@ -203,6 +204,61 @@ test('schedule from Ideas, rate it, tick a grocery line: all three are in the lo
   const text = JSON.stringify(log.events);
   for (const word of ['onion', 'Pot roast', 'Penny', 'Theo']) expect(text).not.toContain(word);
   expect(log.events.filter((e) => e.name === 'change_refused')).toHaveLength(0);
+});
+
+test('a suggested dish put on a day says which part gave its reason (desktop)', async ({
+  page,
+}, testInfo) => {
+  test.skip(
+    testInfo.project.name !== 'desktop',
+    'Suggested dishes are in the desktop’s recipe box.',
+  );
+  await page.addInitScript(() => localStorage.setItem('crowd-pleasers.person', 'p-penny'));
+  await page.goto('/');
+  const { today } = (await (await page.request.get('/api/bootstrap')).json()) as { today: string };
+  const sun = addDays(today, 5);
+  const last = addDays(today, 7);
+  const day = (date: string) => page.locator(`[data-date="${date}"]`);
+  const box = page.getByRole('complementary', { name: /^(Recipe box|Adding to) / });
+  const suggested = box.getByRole('list', { name: 'Suggested' }).getByRole('listitem');
+  await expect(suggested).toHaveCount(6);
+
+  // Add on a suggested row, with a day picked: Lamb kofta is there for a shared food.
+  await day(sun)
+    .getByRole('button', { name: /^Add a dish to / })
+    .click();
+  await suggested.getByRole('button', { name: 'Add Lamb kofta', exact: true }).click();
+  await expect(box.getByRole('button', { name: 'Added Lamb kofta', exact: true })).toBeVisible();
+  // A card that is not a suggested one says nothing of it.
+  await box.getByRole('button', { name: 'Add Shakshuka', exact: true }).click();
+  await expect(box.getByRole('button', { name: 'Added Shakshuka', exact: true })).toBeVisible();
+  await box.getByRole('button', { name: 'Done' }).click();
+  // A suggested row dragged onto a day: Pot roast is liked and rested.
+  await suggested.filter({ hasText: 'Pot roast' }).dragTo(day(last));
+  await expect(day(last).getByRole('link', { name: 'Pot roast' })).toBeVisible();
+  // And one added lately and never had.
+  await suggested.filter({ hasText: 'Lemon pasta' }).dragTo(day(last));
+  await expect(day(last).getByRole('link', { name: 'Lemon pasta' })).toBeVisible();
+
+  // Moving on sends what the page had waiting.
+  await nav(page).getByRole('link', { name: 'Household' }).click();
+  const puts = (log: Log) => log.events.filter((e) => e.name === 'dish_put_on_day');
+  await expect.poll(async () => puts(await readLog(page)).length, { timeout: 20_000 }).toBe(4);
+  const log = await readLog(page);
+  expect(puts(log).map((e) => [e.dishId, e.planDtLocal, e.detail])).toEqual([
+    ['d-kofta', sun, { control: 'box_add', suggested: 'shares' }],
+    ['d-shakshuka', sun, { control: 'box_add' }],
+    ['d-pot-roast', last, { control: 'box_drag', suggested: 'rested' }],
+    ['d-lemon-pasta', last, { control: 'box_drag', suggested: 'never' }],
+  ]);
+  // Each shares its action id with the cook the server added.
+  for (const put of puts(log)) {
+    expect(put).toMatchObject({ source: 'device', screen: '/', layout: 'desktop' });
+    const added = log.events.filter((e) => e.name === 'cook_added' && e.actionId === put.actionId);
+    expect(added).toMatchObject([{ dishId: put.dishId, planDtLocal: put.planDtLocal }]);
+  }
+  // The log has the part, never the reason's words or the score.
+  expect(JSON.stringify(log.events)).not.toMatch(/onion|weeks ago|score/);
 });
 
 test('a refused change is in the log, and the page says what it always said', async ({ page }) => {
