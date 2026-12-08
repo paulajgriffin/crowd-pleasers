@@ -9,6 +9,7 @@ import { startFeedRuns } from './feeds';
 import { ensureHousehold } from './household';
 import { createPhotoStore } from './photos';
 import { backfillSiteIcons } from './site-icons';
+import { watchForHoldUps } from './timing';
 import { useCannedFetch } from './testing';
 
 const config = loadConfig();
@@ -32,6 +33,7 @@ const app = createApp({
   clientDir: production ? config.clientDir : null,
   testing,
   appVersion: config.appVersion,
+  timing: { slowMs: config.slowRequestMs },
 });
 
 const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
@@ -80,8 +82,12 @@ function dailySnapshot() {
 dailySnapshot();
 const snapshotTimer = setInterval(dailySnapshot, 60 * 60 * 1000);
 
+// Request timing (design section 9): say so when the server was held up.
+const stopWatchingHoldUps = watchForHoldUps();
+
 function shutdown() {
   clearInterval(snapshotTimer);
+  stopWatchingHoldUps();
   stopFeeds();
   server.close();
   db.$client.close();

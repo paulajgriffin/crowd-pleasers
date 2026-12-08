@@ -22,6 +22,8 @@ services:
       HOUSEHOLD_NAME: ${HOUSEHOLD_NAME:-Our household}
       HOUSEHOLD_TZ: ${HOUSEHOLD_TZ:?set HOUSEHOLD_TZ in deploy/.env}
       TZ: ${HOUSEHOLD_TZ}
+      # A request this slow, in milliseconds, gets a line in the log (design section 9).
+      SLOW_REQUEST_MS: ${SLOW_REQUEST_MS:-300}
     volumes:
       - ${DATA_ROOT:-/srv/crowd-pleasers}/data:/data
       - ${DATA_ROOT:-/srv/crowd-pleasers}/data-backups:/data-backups

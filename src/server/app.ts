@@ -29,6 +29,7 @@ import { ratingRoutes } from './routes/rating';
 import { suggestionsRoutes } from './routes/suggestions';
 import { usageRoutes } from './routes/usage';
 import { testingRoutes } from './testing';
+import { requestTiming, type RequestTimingOptions } from './timing';
 import { createUsageLog, usageFor } from './usage';
 
 export interface AppDeps {
@@ -44,6 +45,8 @@ export interface AppDeps {
   findSiteIcon?: (link: string) => Promise<Buffer | null>;
   /** The build, for the usage log: the git commit it was made from (config.ts). */
   appVersion?: string;
+  /** Request timing (timing.ts): the slow line's threshold; tests pass a timer and a log. */
+  timing?: RequestTimingOptions;
 }
 
 /** Photos (`<id>.jpg`, `<id>-thumb.jpg`) and site icons (`<id>.png`). */
@@ -57,9 +60,13 @@ export function createApp({
   testing = false,
   findSiteIcon,
   appVersion = 'dev',
+  timing,
 }: AppDeps) {
   const app = new Hono<AppEnv>();
   app.onError(handleError);
+  // Around everything, so the time is the whole of the server's share (design
+  // section 9, Request timing).
+  app.use('*', requestTiming(timing));
   // On every response, refusals included (design section 9, Response headers).
   app.use('*', responseHeaders);
   // Before anything else (design section 9, Requests the server refuses).

@@ -30,6 +30,7 @@ import { cook, dish, feedback, feedItem, person, photo } from '../../src/server/
 import { ensureHousehold } from '../../src/server/household';
 import { createPhotoStore, type PhotoStore } from '../../src/server/photos';
 import { seed as seedFixtures } from '../../src/server/seed';
+import type { RequestTimingOptions } from '../../src/server/timing';
 
 export interface TestServerOptions {
   /** Household time zone (default America/Los_Angeles). */
@@ -43,6 +44,8 @@ export interface TestServerOptions {
    * touching the network.
    */
   findSiteIcon?: (link: string) => Promise<Buffer | null>;
+  /** Request timing (src/server/timing.ts): a threshold, a timer and a log for the test to read. */
+  timing?: RequestTimingOptions;
 }
 
 export interface ApiResult<T = unknown> {
@@ -89,6 +92,7 @@ export async function createTestServer(opts: TestServerOptions = {}) {
     photos,
     clock: () => clock.now,
     findSiteIcon: opts.findSiteIcon ?? (async () => null),
+    timing: opts.timing,
   });
 
   let seq = 0;

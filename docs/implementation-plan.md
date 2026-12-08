@@ -567,3 +567,16 @@ Design section 8, rewritten first (with section 1's "What it is for", 6.1's word
 - **Manrope has no italic.** The one italic in the app, a person's comment on the dish page, is slanted by the browser. Setting comments upright is a one-line change if the slant looks wrong in use.
 - Manrope's weights stop at 800, which is the heaviest the kit asks for.
 - Every screen was looked at once in the result, at both sizes. The states listed above as not looked at still were not.
+
+## 21. After the MVP plan: request timing (2026-12-08)
+
+Paula asked for latency logging after the deployed app had a slow spell that probing by hand could not trace (design section 9, **Request timing**; decision log **Request timing**). **Built 2026-12-08** by the orchestrator on `agent/request-timing` (it touches the server core). What was built:
+
+- No change to the contract or schema, and nothing in the client.
+- Server: `src/server/timing.ts`. `requestTiming` is the first middleware in `app.ts`, around everything: a `Server-Timing` header on every response and a "Slow:" line for a request of 300 ms or more, with the query string left off and the calendar feed's path written as `/calendar/…`. `watchForHoldUps`, started in `index.ts`, writes "Held up for …ms" when the event loop went 250 ms or more without turning, looked at every 10 seconds. `SLOW_REQUEST_MS` in `config.ts`.
+- Deploy: `SLOW_REQUEST_MS` through `deploy/compose.yaml` and `.env.example`; "Is it slow?" in `deploy/README.md`.
+- Tests: `tests/server/request-timing.test.ts` (12), with a timer and a log handed to the app through `createTestServer`'s new `timing` option. `pnpm check` passes.
+
+Not checked by a test: the held-up line, tried by hand with a 700 ms block ("Held up for 709ms"). Not checked at all: that Cloudflare passes `Server-Timing` through to the browser, which needs the deployed app.
+
+What it does not see: time on the way to the server (the tunnel, Cloudflare Access, the network) and time in the page. Nothing printed during a slow spell points there.

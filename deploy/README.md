@@ -201,6 +201,24 @@ changes only when that line does. To move to a newer one, change the version
 there and run `restart.sh`: its last step starts the tunnel on the new version.
 The app is unreachable for a few seconds while it does.
 
+## Is it slow?
+
+The app says how long it takes (design section 9, **Request timing**). When it
+feels slow, look at what it wrote:
+
+```bash
+cd ~/crowd-pleasers/deploy && docker compose logs --since 1h crowd-pleasers | grep -E "Slow:|Held up"
+```
+
+- `Slow: GET /api/dishes 812ms (200)` is one request that took 300 ms or more.
+  `SLOW_REQUEST_MS` in `deploy/.env` changes the 300; run `restart.sh` after.
+- `Held up for 1840ms` is the server unable to turn to anything for that long,
+  which makes every request wait: a snapshot or a feed being read.
+- Nothing printed means the server answered quickly, and the wait is on the way
+  to it or in the browser. The browser's developer tools show which: in the
+  Network tab, a request's Timing has a **Server Timing** line (`app`), the
+  server's own share of that request's time.
+
 ## Snapshots and restore
 
 The server takes its daily snapshots into `/srv/crowd-pleasers/data-backups` as

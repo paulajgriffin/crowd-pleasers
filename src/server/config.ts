@@ -16,6 +16,7 @@
  *                   (deploy/README.md); `dev` when unset
  */
 import { resolve } from 'node:path';
+import { SLOW_REQUEST_MS } from './timing';
 import { appVersionFrom } from './usage';
 
 export interface Config {
@@ -32,6 +33,14 @@ export interface Config {
   feeds: boolean;
   /** The build, for the usage log. */
   appVersion: string;
+  /** A request this slow, in milliseconds, gets a line in the output (timing.ts). */
+  slowRequestMs: number;
+}
+
+/** `SLOW_REQUEST_MS`, when it is a number that is not negative; otherwise the usual 300. */
+export function slowRequestMsFrom(value: string | undefined): number {
+  const n = value === undefined || value.trim() === '' ? NaN : Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : SLOW_REQUEST_MS;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -48,5 +57,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     clientDir: resolve(env.CLIENT_DIR ?? 'dist/client'),
     feeds: env.FEEDS !== 'off',
     appVersion: appVersionFrom(env.APP_VERSION),
+    slowRequestMs: slowRequestMsFrom(env.SLOW_REQUEST_MS),
   };
 }

@@ -108,6 +108,10 @@ seems wrong, stop and say so; change it first, then the code.
   (design section 9, Response headers); its content policy is in force only on the
   built app (`pnpm build`, `pnpm start`), where pages may not use inline scripts,
   `eval`, or scripts and requests to other sites.
+  `timing.ts` times every request (design section 9, Request timing): a
+  `Server-Timing` header on each response, a "Slow:" line in the output for one that
+  takes 300 ms or more (never with a query string or the calendar token), and a
+  "Held up" line when the server could not turn to anything for a while.
   `testing.ts` is end-to-end test support (`E2E=1`, never in production).
 - `usage.ts` — the usage log (design section 5, Usage log). **After a change succeeds,
   call `c.var.usage.record(name, about, detail)`** with what design section 5's table
