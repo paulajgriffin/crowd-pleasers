@@ -32,7 +32,7 @@ import { CookMenu } from '../cooks/CookMenu';
 import { useRecipeCooks } from '../cooks/recipeCooks';
 import { openCookTabs, type CookTabsResult } from './cookTabs';
 import { AddDishButton, AddDishDialog } from './AddDish';
-import { dropCheck, dropIndex, mealDropIndex, type PlanDrag } from './drag';
+import { dropCheck, dropIndex, type PlanDrag } from './drag';
 import { NoteMenu } from './NoteMenu';
 import type { PhoneReorder } from './reorder';
 import { noteIcon } from './noteIcon';
@@ -111,7 +111,7 @@ export function PlanDayView({
         pointerX <= meal.right &&
         pointerY >= meal.top &&
         pointerY <= meal.bottom;
-      index = inMeal ? mealDropIndex(cards, meal, pointerX, pointerY) : cards.length;
+      index = inMeal ? dropIndex(cards, pointerY) : cards.length;
     } else {
       index = dropIndex(cards, pointerY);
     }

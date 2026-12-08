@@ -327,20 +327,24 @@ test('every dish is a row with its name in full, and nothing scrolls inside a da
   await expect(days.first()).toHaveAttribute('data-date', addDays(today, -1));
   await expect(days.last()).toHaveAttribute('data-date', addDays(today, 7));
 
-  // Tonight's three dishes are equal rows of one meal card, two across.
+  // Tonight's three dishes are equal rows of one meal card, one under
+  // another, each the card's full width.
   const tonight = day(page, today);
   const rows = tonight.getByRole('article');
   await expect(rows).toHaveCount(3);
   const boxes = await rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
-  expect(Math.round(boxes[0]!.top)).toBe(Math.round(boxes[1]!.top));
-  expect(boxes[1]!.left).toBeGreaterThan(boxes[0]!.right);
-  expect(boxes[2]!.top).toBeGreaterThanOrEqual(boxes[0]!.bottom);
+  expect(boxes[1]!.top).toBeGreaterThanOrEqual(boxes[0]!.bottom);
+  expect(boxes[2]!.top).toBeGreaterThanOrEqual(boxes[1]!.bottom);
+  expect(Math.round(boxes[1]!.left)).toBe(Math.round(boxes[0]!.left));
   expect(Math.round(boxes[2]!.left)).toBe(Math.round(boxes[0]!.left));
   expect(Math.round(boxes[0]!.width)).toBe(Math.round(boxes[1]!.width));
-  // Today's Rate button is at the end of the meal card.
-  const rate = await tonight.getByRole('link', { name: 'Rate', exact: true }).boundingBox();
-  expect(rate!.y).toBeGreaterThanOrEqual(boxes[0]!.bottom);
-  expect(rate!.x).toBeGreaterThan(boxes[2]!.right);
+  const card = (await tonight.locator('[data-meal]').boundingBox())!;
+  expect(boxes[0]!.width).toBeGreaterThan(card.width * 0.9);
+  // Today's Rate button is at the end of the last row.
+  const rate = (await tonight.getByRole('link', { name: 'Rate', exact: true }).boundingBox())!;
+  expect(rate.x).toBeGreaterThan(boxes[2]!.right);
+  expect(rate.y).toBeGreaterThanOrEqual(boxes[2]!.top);
+  expect(rate.y + rate.height).toBeLessThanOrEqual(boxes[2]!.bottom + 1);
 
   // Every name is whole: not clamped to a number of lines, not cut off.
   const cut = await page.locator('[data-date] h3').evaluateAll((names) =>
@@ -418,11 +422,11 @@ test('a dish’s menu is fully in view on a five-dish day (desktop)', async ({ p
   }
   await recipeBox(page).getByRole('button', { name: 'Done' }).click();
   expect(await dishNames(page, last)).toEqual(dishes);
-  // Three rows of two; the day grew, and nothing in it scrolls.
+  // Five rows, one under another; the day grew, and nothing in it scrolls.
   const rows = await day(page, last)
     .getByRole('article')
     .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
-  expect(new Set(rows).size).toBe(3);
+  expect(new Set(rows).size).toBe(5);
 
   const viewport = page.viewportSize()!;
   const inView = async (menu: Locator) => {
@@ -1094,11 +1098,11 @@ test('the recipe box is cards in a wide window and a list of rows in a narrower 
   // suggested dishes: their headings, the reasons that wrap to a second line and
   // "more suggested" take the room of the rest.)
   expect(visible).toBeGreaterThanOrEqual(6);
-  // The days are narrower; their dishes stay two across.
+  // The days are narrower; their dishes are one across, as at every width.
   const row = await day(page, today)
     .getByRole('article')
     .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
-  expect(row[0]).toBe(row[1]);
+  expect(row[1]).toBeGreaterThan(row[0]!);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
@@ -1303,7 +1307,7 @@ test('drag a dish to a new place in its day or between cards on another (desktop
   const GALETTE = 'Burst tomato galette with corn and zucchini';
   const CHEESECAKE = 'New York cheesecake';
 
-  // First added first: the soup and the galette side by side, the cheesecake under them.
+  // First added first: the soup, the galette under it, then the cheesecake.
   expect(await names(today)).toEqual([SOUP, GALETTE, CHEESECAKE]);
 
   // While dragging the cheesecake over the start of the soup, a line shows where it lands.
@@ -1314,7 +1318,7 @@ test('drag a dish to a new place in its day or between cards on another (desktop
   await soup.hover({ position: { x: 40, y: 4 } });
   await soup.hover({ position: { x: 40, y: 6 } });
   await expect(soup).toHaveAttribute('data-drop-mark', 'before');
-  // Over the start of the galette, beside the soup, it would land between the two.
+  // Over the top of the galette, under the soup, it would land between the two.
   const galette = draggable(today, 'Burst tomato galette');
   await galette.hover({ position: { x: 20, y: 10 } });
   await galette.hover({ position: { x: 22, y: 12 } });
@@ -1380,7 +1384,7 @@ test('in the narrowest desktop window a day’s dishes are one across, with no w
     });
   const boxesOf = () => rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect()));
 
-  // One under another: two across would leave each name about 50px.
+  // One under another, each name with the card's width.
   const boxes = await boxesOf();
   expect(boxes[1]!.top).toBeGreaterThanOrEqual(boxes[0]!.bottom);
   expect(boxes[2]!.top).toBeGreaterThanOrEqual(boxes[1]!.bottom);
@@ -1407,14 +1411,12 @@ test('in the narrowest desktop window a day’s dishes are one across, with no w
   await draggable(CHEESECAKE).dragTo(soup, { targetPosition: { x: far, y: 4 } });
   await expect.poll(() => dishNames(page, today)).toEqual([CHEESECAKE, SOUP, GALETTE]);
 
-  // From about 1020px the card has room for two names side by side.
+  // A wider window keeps them one across.
   await page.setViewportSize({ width: 1024, height: 768 });
-  await expect
-    .poll(async () => {
-      const b = await boxesOf();
-      return Math.round(b[0]!.top) === Math.round(b[1]!.top) && b[1]!.left > b[0]!.right;
-    })
-    .toBe(true);
+  await expect(recipeBox(page).getByRole('listitem').first()).toBeVisible();
+  const wider = await boxesOf();
+  expect(wider[1]!.top).toBeGreaterThanOrEqual(wider[0]!.bottom);
+  expect(Math.round(wider[1]!.left)).toBe(Math.round(wider[0]!.left));
   expect(await brokenWords()).toEqual([]);
 });
 

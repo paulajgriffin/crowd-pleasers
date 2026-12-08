@@ -56,40 +56,14 @@ export function dropCheck(item: Dragged, day: PlanDay, today: string): RuleCheck
 /**
  * Where a dragged card would land in a day: its index among the day's other
  * cards (`cards`, top to bottom, without the dragged one), from the pointer's
- * height against each card's middle.
+ * height against each card's middle. The phone's cards and the desktop meal
+ * card's rows are both one under another, so height is all it needs.
  */
 export function dropIndex(cards: Element[], pointerY: number): number {
   return cards.filter((el) => {
     const r = el.getBoundingClientRect();
     return r.top + r.height / 2 < pointerY;
   }).length;
-}
-
-/**
- * The same for a meal card, whose rows run two across (the desktop Plan):
- * the rows above the pointer come before it, and so does a row beside it whose
- * middle is to the pointer's left.
- */
-export function gridDropIndex(cards: Element[], pointerX: number, pointerY: number): number {
-  return cards.filter((el) => {
-    const r = el.getBoundingClientRect();
-    return pointerY > r.bottom || (pointerY >= r.top && pointerX > r.left + r.width / 2);
-  }).length;
-}
-
-/**
- * Where a dragged card would land in a meal card (`meal`, its box). The rows
- * run two across, or one across where the card is narrow (MealCard): a row
- * wider than half the card is one of the latter, and is placed by height.
- */
-export function mealDropIndex(
-  cards: Element[],
-  meal: DOMRect,
-  pointerX: number,
-  pointerY: number,
-): number {
-  const oneAcross = cards.some((el) => el.getBoundingClientRect().width > meal.width / 2);
-  return oneAcross ? dropIndex(cards, pointerY) : gridDropIndex(cards, pointerX, pointerY);
 }
 
 /** The cards in day order with the dragged one placed at `index`. */

@@ -78,7 +78,7 @@
   display: flex;
 }
 /*
- * In a narrow meal card (the kit's one-across form, MealCard.css) two buttons
+ * In a narrow meal card (under 445px, a window under about 1020px) two buttons
  * side by side would squeeze the last dish's name until its words broke, so
  * Cook goes above Rate.
  */
