@@ -183,73 +183,180 @@ function RecipeBoxKit({ dishes }: { dishes: DishListItem[] }) {
     ) : (
       'Never made'
     );
+  // A first list of rows ahead of the cards (the Plan's suggested dishes).
+  const [showAll, setShowAll] = useState(false);
+  const first = dishes.slice(0, 5);
+  const rest = dishes.slice(5, 13);
+  const reasons = [
+    'Added 3 days ago',
+    'Uses fresh basil, like tonight’s dinner',
+    'Added 4 weeks ago',
+    'On Thu, Nov 26',
+    'Last had 5 weeks ago',
+  ];
   return (
-    <Specimen title="RecipeBox: browsing as cards, and adding to a day as a list">
-      <div className="kit-boxes">
-        <div className="kit-box kit-box--cards">
-          <RecipeBox
-            title="What could go on the plan"
-            hint="Drag a dish onto a day, or pick a day with its + to add to it."
-            search={{
-              value: query,
-              onChange: setQuery,
-              label: 'Search your dishes',
-              placeholder: 'Search your dishes',
-            }}
-            heading="All dishes"
-            note="Newest first"
-            form="cards"
-          >
-            {shown.map((d, i) => (
-              <RecipeBoxDish
-                key={d.id}
-                form="cards"
-                dish={d}
-                to="#"
-                meta={meta(d, i)}
-                dimmed={i === 1}
-              />
-            ))}
-          </RecipeBox>
+    <>
+      <Specimen title="RecipeBox: browsing as cards, and adding to a day as a list">
+        <div className="kit-boxes">
+          <div className="kit-box kit-box--cards">
+            <RecipeBox
+              title="What could go on the plan"
+              hint="Drag a dish onto a day, or pick a day with its + to add to it."
+              search={{
+                value: query,
+                onChange: setQuery,
+                label: 'Search your dishes',
+                placeholder: 'Search your dishes',
+              }}
+              heading="All dishes"
+              note="Newest first"
+              form="cards"
+            >
+              {shown.map((d, i) => (
+                <RecipeBoxDish
+                  key={d.id}
+                  form="cards"
+                  dish={d}
+                  to="#"
+                  meta={meta(d, i)}
+                  dimmed={i === 1}
+                />
+              ))}
+            </RecipeBox>
+          </div>
+          <div className="kit-box kit-box--list">
+            <RecipeBox
+              title="What could go on the plan"
+              adding={{ day: 'Saturday, Nov 28', onDone: () => {} }}
+              hint="Add puts a dish on Saturday. Clicking a dish opens it."
+              search={{
+                value: query,
+                onChange: setQuery,
+                label: 'Search your dishes',
+                placeholder: 'Search your dishes',
+              }}
+              extra={<p className="cp-muted">On this day: {dishes[2]?.name}</p>}
+              heading="All dishes"
+              note="Newest first"
+              form="list"
+              after={
+                query.trim() ? <AddSlot>Add "{query.trim()}" as a new dish</AddSlot> : undefined
+              }
+            >
+              {shown.map((d, i) => (
+                <RecipeBoxDish
+                  key={d.id}
+                  form="list"
+                  dish={d}
+                  to="#"
+                  meta={meta(d, i)}
+                  dimmed={i === 1}
+                  action={
+                    <AddButton
+                      added={added.includes(d.id)}
+                      label={`${added.includes(d.id) ? 'Added' : 'Add'} ${d.name}`}
+                      onAdd={() => setAdded([...added, d.id])}
+                    />
+                  }
+                />
+              ))}
+            </RecipeBox>
+          </div>
         </div>
-        <div className="kit-box kit-box--list">
-          <RecipeBox
-            title="What could go on the plan"
-            adding={{ day: 'Saturday, Nov 28', onDone: () => {} }}
-            hint="Add puts a dish on Saturday. Clicking a dish opens it."
-            search={{
-              value: query,
-              onChange: setQuery,
-              label: 'Search your dishes',
-              placeholder: 'Search your dishes',
-            }}
-            extra={<p className="cp-muted">On this day: {dishes[2]?.name}</p>}
-            heading="All dishes"
-            note="Newest first"
-            form="list"
-            after={query.trim() ? <AddSlot>Add "{query.trim()}" as a new dish</AddSlot> : undefined}
-          >
-            {shown.map((d, i) => (
-              <RecipeBoxDish
-                key={d.id}
-                form="list"
-                dish={d}
-                to="#"
-                meta={meta(d, i)}
-                dimmed={i === 1}
-                action={
-                  <AddButton
-                    added={added.includes(d.id)}
-                    label={`${added.includes(d.id) ? 'Added' : 'Add'} ${d.name}`}
-                    onAdd={() => setAdded([...added, d.id])}
-                  />
-                }
-              />
-            ))}
-          </RecipeBox>
+      </Specimen>
+      <Specimen title="RecipeBox: a first list of rows ahead of its own dishes, with a control that shows the rest">
+        <div className="kit-boxes">
+          <div className="kit-box kit-box--cards">
+            <RecipeBox
+              title="What could go on the plan"
+              hint="Drag a dish onto a day, or pick a day with its + to add to it."
+              search={{
+                value: query,
+                onChange: setQuery,
+                label: 'Search your dishes',
+                placeholder: 'Search your dishes',
+              }}
+              first={{
+                heading: 'Suggested',
+                note: 'For the week ahead',
+                children: first
+                  .slice(0, showAll ? 5 : 3)
+                  .map((d, i) => (
+                    <RecipeBoxDish
+                      key={d.id}
+                      form="list"
+                      dish={d}
+                      to="#"
+                      meta={<span>{reasons[i]}</span>}
+                      dimmed={i === 3}
+                    />
+                  )),
+                more: showAll
+                  ? undefined
+                  : { label: '2 more suggested', onClick: () => setShowAll(true) },
+              }}
+              heading="Other dishes"
+              note="Newest first"
+              form="cards"
+            >
+              {rest.map((d, i) => (
+                <RecipeBoxDish key={d.id} form="cards" dish={d} to="#" meta={meta(d, i + 5)} />
+              ))}
+            </RecipeBox>
+          </div>
+          <div className="kit-box kit-box--list">
+            <RecipeBox
+              title="What could go on the plan"
+              adding={{ day: 'Saturday, Nov 28', onDone: () => {} }}
+              hint="Add puts a dish on Saturday. Clicking a dish opens it."
+              search={{
+                value: query,
+                onChange: setQuery,
+                label: 'Search your dishes',
+                placeholder: 'Search your dishes',
+              }}
+              first={{
+                heading: 'Suggested',
+                note: 'For the week ahead',
+                children: first
+                  .slice(0, 3)
+                  .map((d, i) => (
+                    <RecipeBoxDish
+                      key={d.id}
+                      form="list"
+                      dish={d}
+                      to="#"
+                      meta={<span>{i === 0 ? 'On Sat, Nov 28' : reasons[i]}</span>}
+                      dimmed={i === 0}
+                      action={
+                        <AddButton
+                          added={i === 0}
+                          label={`${i === 0 ? 'Added' : 'Add'} ${d.name}`}
+                          onAdd={() => {}}
+                        />
+                      }
+                    />
+                  )),
+              }}
+              heading="Other dishes"
+              note="Newest first"
+              form="list"
+            >
+              {rest.map((d, i) => (
+                <RecipeBoxDish
+                  key={d.id}
+                  form="list"
+                  dish={d}
+                  to="#"
+                  meta={meta(d, i + 5)}
+                  action={<AddButton added={false} label={`Add ${d.name}`} onAdd={() => {}} />}
+                />
+              ))}
+            </RecipeBox>
+          </div>
         </div>
-      </div>
-    </Specimen>
+      </Specimen>
+    </>
   );
 }
 

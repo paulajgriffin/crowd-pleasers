@@ -38,6 +38,12 @@ export function useRecipeBoxForm(): 'cards' | 'list' {
  * search field and `extra` (what the picked day already has).
  *
  * Its children are RecipeBoxDish items, in the `form` they were given.
+ *
+ * `first` is a list ahead of the box's own, with a heading and note of its
+ * own: the suggested dishes (design 6.1). Its dishes are always rows
+ * (RecipeBoxDish in its `list` form), one to a line, whatever form the box's
+ * own dishes take, and `more` is a quiet control under them that shows the
+ * rest ("6 more suggested"). Without `first` the box draws as it always has.
  */
 export function RecipeBox({
   title,
@@ -46,6 +52,7 @@ export function RecipeBox({
   search,
   searchRef,
   extra,
+  first,
   heading,
   note,
   form,
@@ -70,8 +77,19 @@ export function RecipeBox({
   /** The search field's input, e.g. to move focus to it when a day is picked. */
   searchRef?: Ref<HTMLInputElement>;
   extra?: ReactNode;
-  /** Over the dishes: "All dishes". */
-  heading: ReactNode;
+  /** A list of rows ahead of the box's own dishes. */
+  first?: {
+    /** "Suggested". */
+    heading: ReactNode;
+    /** Beside it, quieter: "For the week ahead". */
+    note?: ReactNode;
+    /** RecipeBoxDish items in their `list` form. */
+    children: ReactNode;
+    /** Under the rows, when some are held back: what it says, and what it does. */
+    more?: { label: string; onClick: () => void };
+  };
+  /** Over the dishes: "All dishes". Left out, the box's own list has no heading. */
+  heading?: ReactNode;
   /** Beside the heading, quieter: "Newest first". */
   note?: ReactNode;
   form: 'cards' | 'list';
@@ -129,11 +147,44 @@ export function RecipeBox({
         {extra}
       </div>
       <div className="cp-recipe-box__body">
-        <div className="cp-recipe-box__listhead">
-          <h3 className="cp-recipe-box__heading">{heading}</h3>
-          {note && <span className="cp-recipe-box__note">{note}</span>}
-        </div>
-        <ul className={`cp-recipe-box__list cp-recipe-box__list--${form}`}>{children}</ul>
+        {first && (
+          <div className="cp-recipe-box__first">
+            <div className="cp-recipe-box__listhead">
+              <h3 className="cp-recipe-box__heading" id={`${id}-first`}>
+                {first.heading}
+              </h3>
+              {first.note && <span className="cp-recipe-box__note">{first.note}</span>}
+            </div>
+            <ul
+              className="cp-recipe-box__list cp-recipe-box__list--list"
+              aria-labelledby={`${id}-first`}
+            >
+              {first.children}
+            </ul>
+            {first.more && (
+              <div className="cp-recipe-box__more">
+                <Button variant="quiet" onClick={first.more.onClick}>
+                  {first.more.label}
+                  <Icon name="chevron-right" size={20} />
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+        {heading != null && (
+          <div className="cp-recipe-box__listhead">
+            <h3 className="cp-recipe-box__heading" id={`${id}-list`}>
+              {heading}
+            </h3>
+            {note && <span className="cp-recipe-box__note">{note}</span>}
+          </div>
+        )}
+        <ul
+          className={`cp-recipe-box__list cp-recipe-box__list--${form}`}
+          aria-labelledby={heading != null ? `${id}-list` : undefined}
+        >
+          {children}
+        </ul>
         {after}
       </div>
     </aside>

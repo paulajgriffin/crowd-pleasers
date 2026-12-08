@@ -73,6 +73,22 @@
   color: var(--ink-faint);
 }
 
+/* A first list ahead of the box's own (the suggested dishes): room after it. */
+.cp-recipe-box__first {
+  margin-bottom: 18px;
+}
+.cp-recipe-box__first:last-child {
+  margin-bottom: 0;
+}
+/* "6 more suggested", under a list that holds some back. */
+.cp-recipe-box__more {
+  display: flex;
+  justify-content: center;
+}
+.cp-recipe-box__list + .cp-recipe-box__more {
+  margin-top: 2px;
+}
+
 .cp-recipe-box__list {
   display: grid;
   margin: 0;
@@ -101,6 +117,11 @@
 .cp-recipe-box__item > * {
   flex: 1;
   min-width: 0;
+}
+/* A line may be a sentence (a suggested dish's reason): it wraps, and its lines sit close. */
+.cp-recipe-box__item .cp-dish-row__meta,
+.cp-recipe-box__item .cp-dish-card__meta {
+  line-height: 1.3;
 }
 /* In a narrow card the name is the size of a dish row's. */
 .cp-recipe-box__item .cp-dish-card__meta {
