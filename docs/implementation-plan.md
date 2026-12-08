@@ -426,7 +426,7 @@ Done means a week of the household's use is in the log, and a query over it answ
 
 ## 19. After the MVP plan: suggested dishes (2026-12-07)
 
-Paula added suggested dishes to the desktop Plan's recipe box: the dishes most likely to be cooked next, as one ranked list of rows, each with its reason (design section 5, **Suggestions**; 6.1; decision log **Suggested dishes**). How they are ranked was tried as a script on a copy of the household's data, and how they look was chosen from mockups on the same copy: `docs/design-iterations/2026-12-07-suggested-dishes/` (`b-rows-six-day-words.jpg` is the chosen form, `b-rows-added.jpg` a dish just added; `suggest.mts` is the rules as a script). **Not built.** This is the plan.
+Paula added suggested dishes to the desktop Plan's recipe box: the dishes most likely to be cooked next, as one ranked list of rows, each with its reason (design section 5, **Suggestions**; 6.1; decision log **Suggested dishes**). How they are ranked was tried as a script on a copy of the household's data, and how they look was chosen from mockups on the same copy: `docs/design-iterations/2026-12-07-suggested-dishes/` (`b-rows-six-day-words.jpg` is the chosen form, `b-rows-added.jpg` a dish just added; `suggest.mts` is the rules as a script). **Built 2026-12-07** on `agent/suggested-dishes`, not yet merged: what follows is the plan as it was written, and **As built**, at the end of this section, says what was done and where it differs.
 
 To be built by the orchestrator on `agent/suggested-dishes`, in its own worktree, because it touches the frozen contract, `src/shared`, the kit and the server's `app.ts`. One agent, the steps in order: each needs the one before. The phone does not change, and there is no schema change.
 
@@ -478,3 +478,48 @@ Risks:
 - The weights are a first pass (design section 5, **How it was tried**). The build does not tune them.
 
 Done means Paula has planned a week with them on the home machine's data, where liked and rested has not yet been seen on the household's own dishes, and the usage log says which reasons she took.
+
+### As built (2026-12-07)
+
+On `agent/suggested-dishes`, one agent, the seven steps in order, each its own commits. The contract and the usage detail are as step 1 has them, `GET /api/suggestions` and `Api.suggestions.get()` as step 4, and the screen as step 6. No schema change and no new package. `pnpm check` passes. The branch is not merged.
+
+**The rules** (`src/shared/suggestions.ts`), where they are more exact than the plan or differ from the script in the mock folder:
+
+- `suggestDishes` takes what it needs of each dish, not the rows: its id, name, when and on which day it was added, whether it is archived, its ingredient lines and its dish average. `views.suggestions(today)` makes these. `scoreDishes` beside it gives every dish that may be suggested with its points, for the tests and for trying another rule.
+- `suggestionLine(reason, today, average)` takes the dish average as well, since the reason carries only the day last had. It returns the average, to be drawn as a score, and the words with each shared food apart.
+- **The day a dish was added is the household's**, like "today": a dish added at 7pm is added that day, not on the next day as UTC has it. The script used the UTC date, which made dishes added in the evening a day younger. On the household's data that moves one row of the mocked week: the Orange Chocolate Chunk Cake, sixth, reads "Uses heavy cream, like tonight's dinner" where the mockup has "Added 4 weeks ago" (never had 0.79 against the cream's 0.80).
+- **Weeks are counted as the rest of the app counts them** (`formatAgo`): whole weeks, so 25 days is "3 weeks ago", and from 60 days in months. The script rounded to the nearest week, so the mockup's "Added 4 weeks ago" is "Added 3 weeks ago" as built. Chosen so that a row's "last had 5 weeks ago" and the Dishes list's "Last cooked 5 weeks ago" never disagree about the same day.
+- A dish on the Plan on any day from today on is left out, as design section 5 has it. The script looked only 13 days ahead. A shared food still counts only against the plan of today and the next 13 days.
+- When a shared food and the dish's own part (never had, or liked and rested) give exactly the same points, the reason is the dish's own part.
+- A shared food is written as the dish's recipe writes it, without the capital of a line that begins with it ("Lettuce leaves" is "lettuce leaves"; "1 ounce Parmesan" stays "Parmesan").
+- An archived dish that is on today still shares its foods with the others, but is not counted among the dishes that use a food.
+
+**Fixtures.** No dish was added. The three never-made dishes are dated in the last few days (Lemon pasta yesterday, Miso salmon 4 days ago, Red lentil dal 9), and Mac and cheese, Lamb kofta and Shrimp tacos gained ingredient lists that share cheddar and butter, onion, and sour cream with dishes planned this week. Pot roast was already well rated and last had five weeks ago. Seven dishes are suggested, so "1 more suggested" shows, and the order of the Dishes list did not change. Four end-to-end specs counted on the old box and follow: two that add or drag Red lentil dal, now the seventh suggested dish, press "1 more suggested" first.
+
+**Kit**, two `kit:` commits, both on `/kit`:
+
+- `RecipeBox` takes `first`: a heading, a note, its dishes always as rows, and `more` for the control under them. Its own `heading` may now be left out (when every dish is a suggested one, there is nothing for "Other dishes" to head). Each list is named by its heading for screen readers.
+- `Picked`: a word picked out in a dish row's or card's line, heavier and in ink.
+
+**The screen** (`features/plan/RecipeBox.tsx`):
+
+- Both lists wait for each other, so the dishes do not jump when the suggested ones arrive. If the suggested dishes cannot be read, the box is as it was, under "All dishes".
+- **The held row.** The screen keeps, for one picked day, each suggested dish put on a day from the box, with the place it had. While the server still suggests the dish (before its answer catches up, or once the dish has come off its day again) the row shows its reason as before; otherwise it is dimmed and says its day. Rows are let go of whenever the picked day changes: Done, Escape, another day, and for a drag with none picked, the next day picked. Known and left: a held dish taken off its day and no longer suggested (its shared food has gone from the plan too) stays dimmed with that day until the picked day is done with.
+- **A suggested dish held back behind "N more suggested" is not among the other dishes either**, since the two lists repeat nothing. It is reached by the control or by search. With twelve suggested that is six dishes a click away: for Paula to see in use.
+- The usage log is told `suggested` only for a row that was showing its reason. A held row added again to another day says nothing.
+- **Under 1200px six dishes are in view, not about eight.** Design 6.1 says about eight rows show at once in a 1024×768 window. With the suggested dishes first, their heading, the reasons that wrap to a second line in the narrower box and "N more suggested" take the room of two rows: the six suggested rows are in view and the other dishes start at the fold. This is the form design 6.1 lists as not drawn; the spec that counted seven rows now counts six.
+
+**Tests** as listed above, with these beside them: the 1.0 line is tested at exactly 1.0 (scores that close are taken as equal, since sums of fractions are not exact); `tests/server/perf.test.ts` now gives a third of its 1,000 dishes a twelve-line ingredient list.
+
+**How long it takes.** Reading the lists and scoring took about 50 ms for 1,000 dishes with 334 lists on a laptop, and nothing worth measuring for the household's 65. Each request reads every list again; nothing is kept between requests. `todayIn` now keeps its date formatter, which had cost as much again when called once per dish.
+
+**Main-word matching, tried and not adopted.** Run on a scratch copy of the household's data of 2026-12-07 (65 dishes, 29 with an ingredient list), with the main word of design section 5, **Cooking amounts**: a food's last word, or the word before it when the last is one that steps drop ("parmesan cheese" is "parmesan", "chicken thighs" is "chicken").
+
+- It makes 53 fresh foods of the grocery rule's 76, joining 39 of them into 16 groups.
+- Joined rightly: onion (onion, yellow onion, red onion: 8 dishes); butter (unsalted butter, butter: 13); parmesan and parmesan cheese (6); whole and unsweetened milk; mozzarella; parsley; thyme and thyme leaves; celery and celery leaves; the three plain yogurts; an orange and its zest.
+- Joined wrongly: lemon, lime and orange juice as "juice"; heavy cream, whipped cream and "plain yogurt or sour cream" as "cream", which is the join design section 5 expected; red and green bell pepper as "pepper"; breakfast sausage and Italian sausage. A line that offers a choice is read as its last food only ("milk or buttermilk" is buttermilk, "oil or melted butter" is butter).
+- **What it does to the list is mostly to take reasons away.** Onion (8 dishes), cream (7) and parmesan (6) each pass the staple line of 5.8 dishes and stop counting, beside garlic, butter and eggs. On the mocked week the dishes scoring 1.0 or more fall from 15 to 11 and those with any shared food from 7 to 4: the Tomato and Sausage Risotto (second, for parmesan and onion), the Orange Chocolate Chunk Cake and the Cheesy Potato Gratin (for heavy cream) and Gnocchi Parisienne drop out. It does end "onion" as a reason, which section 5 lists as going wrong. One dish comes in, wrongly placed: Maple Pumpkin Overnight Oats, fourth, for the yogurt it shares with the pide.
+- With nothing planned it changes nothing, since no food is shared.
+- So it is not a plain gain: it fixes onion by making it a staple, and loses parmesan and cream with it. The rule is a parameter of `suggestDishes` (`foodKey`), so another can be tried without changing what the app does.
+
+**Not done:** anything in "Not in this build", above. The window under 1200px was built as the plan says and has no mockup to be held against: a screenshot at 1024×768 is in the final report for Paula. Liked and rested is still unseen on the household's own rated dinners; on the scratch copy four of its dishes are suggested for it.

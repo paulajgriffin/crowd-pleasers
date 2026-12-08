@@ -47,6 +47,14 @@ seems wrong, stop and say so; change it first, then the code.
   rules for cooking from the dish page (design section 5, Cooking amounts): a recipe's
   lines at a multiple, built on the grocery reader. (It also finds the ingredients each
   step names, which no screen shows since the cooking view went: design 6.12.)
+- `src/shared/suggestions.ts` — suggested dishes (design section 5, Suggestions), built on
+  the grocery reader: `suggestDishes(dishes, cooks, today)` scores every dish by three parts
+  (never had, shares a fresh food with the plan, liked and rested; the numbers are named
+  constants at the top) and keeps those scoring 1.0 or more, at most 12, each with the part
+  that gave it the most points as its reason; `suggestionLine(reason, today, average)` writes
+  that reason's words as parts a page can draw. `views.suggestions(today)` gives each as the
+  Dishes list does, with its reason and never its score. A dish is "had" there on any past
+  day it was on the Plan, rated or not: for suggestions only.
 - `src/shared/usage.ts` — the usage log's contract (design section 5, Usage log),
   exported through `types.ts`: `USAGE_EVENTS` (every event, who records it, and a strict
   shape of what its detail may hold: never typed text), the input of `POST /api/usage`,
@@ -73,7 +81,11 @@ seems wrong, stop and say so; change it first, then the code.
   nothing there throws, holds up a screen or shows an error. `Layout.tsx` reports each
   screen opened (`useScreenDetail` adds what Ideas and Groceries showed), and
   `useSearchReport` a search.
-- `src/web/features/<area>` — the screens.
+- `src/web/features/<area>` — the screens. The desktop Plan's recipe box
+  (`features/plan/RecipeBox.tsx`) draws the suggested dishes first from
+  `api.suggestions.get()` (`queryKeys.suggestions`), and keeps the one piece of state that
+  is not the server's answer: a suggested row just put on a day holds its place until the
+  picked day is done with (design section 5, Following the plan).
 - `src/web/api/http/` — the http Api, one file per area, using `request`/`upload`
   from `client.ts`. Every request carries the usage log's headers (the picked person,
   the layout, the screen, from `api/usage-context.ts`), and an action id when a call is
@@ -85,6 +97,7 @@ seems wrong, stop and say so; change it first, then the code.
   A middleware puts `db`, `photos`, `household`, `today`, `now()`, `newId()`,
   `views()` and `usage` on `c.var` for every API route (see `context.ts`).
 - `routes/<area>.ts` — `people.ts`, `dishes.ts`, `plan.ts`, `rating.ts`, `bootstrap.ts`.
+  `suggestions.ts` is `GET /api/suggestions`, the shared view and nothing else.
   `fetch-guard.ts` is the only way the server fetches the internet (link previews,
   photos from recipe pages); `link-preview.ts` reads a page's title and image.
   Read what was fetched (a page, a feed, a robots rule) inside `timeLimited()` from
