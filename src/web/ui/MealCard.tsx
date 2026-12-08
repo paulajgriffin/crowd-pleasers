@@ -45,6 +45,16 @@ export function MealCard({
 }
 
 /**
+ * A word or two picked out in a dish row's or a dish card's line: heavier and
+ * in ink, like a score. For the food a suggested dish shares with the plan
+ * ("Uses **fresh basil**, like tonight's dinner"). The line is a row of
+ * pieces, so put the whole sentence in one `<span>`, with this inside it.
+ */
+export function Picked({ children }: { children: ReactNode }) {
+  return <b className="cp-picked">{children}</b>;
+}
+
+/**
  * A dish as a compact row: a small photo (56×42) or its placeholder tile, with
  * the site badge on its corner; the name in full, wrapping as it needs; a meta
  * line under the name; and `end`, a control that is always shown (the dish's

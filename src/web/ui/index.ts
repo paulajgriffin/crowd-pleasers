@@ -46,7 +46,7 @@ export { ToggleChip } from './ToggleChip';
 export { DayPanel } from './DayPanel';
 export { AddSlot } from './AddSlot';
 export { DayNoteLine } from './DayNoteLine';
-export { DishRow, MealCard } from './MealCard';
+export { DishRow, MealCard, Picked } from './MealCard';
 export { RecipeBox, RecipeBoxDish, useRecipeBoxForm } from './RecipeBox';
 export { DayMarks } from './DayMarks';
 export { ResultLine } from './ResultLine';

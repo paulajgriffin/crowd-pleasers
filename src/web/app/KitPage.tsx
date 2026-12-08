@@ -29,6 +29,7 @@ import {
   PhotoGallery,
   RaterList,
   RaterRow,
+  Picked,
   RecipeBox,
   RecipeBoxDish,
   Callout,
@@ -189,7 +190,9 @@ function RecipeBoxKit({ dishes }: { dishes: DishListItem[] }) {
   const rest = dishes.slice(5, 13);
   const reasons = [
     'Added 3 days ago',
-    'Uses fresh basil, like tonight’s dinner',
+    <>
+      Uses <Picked>fresh basil</Picked> and <Picked>onion</Picked>, like tonight’s dinner
+    </>,
     'Added 4 weeks ago',
     'On Thu, Nov 26',
     'Last had 5 weeks ago',
@@ -264,7 +267,7 @@ function RecipeBoxKit({ dishes }: { dishes: DishListItem[] }) {
           </div>
         </div>
       </Specimen>
-      <Specimen title="RecipeBox: a first list of rows ahead of its own dishes, with a control that shows the rest">
+      <Specimen title="RecipeBox: a first list of rows ahead of its own dishes, with a control that shows the rest; Picked: a food picked out in a row's line">
         <div className="kit-boxes">
           <div className="kit-box kit-box--cards">
             <RecipeBox

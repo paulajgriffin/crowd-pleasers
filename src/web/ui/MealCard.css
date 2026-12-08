@@ -166,6 +166,11 @@
   font-size: var(--text-xs);
   color: var(--ink-soft);
 }
+/* A word picked out in a line (Picked): heavier, in ink. */
+.cp-picked {
+  font-weight: 600;
+  color: var(--ink);
+}
 .cp-dish-row__end {
   position: relative;
   z-index: 1;
