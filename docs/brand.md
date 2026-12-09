@@ -137,7 +137,6 @@ How type is used on screens, and the sizes, are in design section 8 and the toke
 
 What this book says and what is so today, as of 2026-12-09. Each is its own piece of work.
 
-- **The mark's colours.** It is cream on terracotta, from the look before 2026-12-08, and is to be recoloured from the tokens. Its ground, tomato or aubergine, is to be drawn both ways and chosen by eye. (Also design section 13.) The pictures in section 5 are then drawn again.
 - **The README's opening.** It opens with a description of the app, and the tagline is to go above it.
 - **The project's one-line summary where it is hosted.** It reads "Crowd Pleasers - log and rate the meals you cook".
 - **Pointers to this book.** `CLAUDE.md` and design sections 1 and 8 are to name it, so that it is read.
