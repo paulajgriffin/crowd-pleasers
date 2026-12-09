@@ -532,6 +532,8 @@ On `agent/suggested-dishes`, one agent, the seven steps in order, each its own c
 
 **Not done:** anything in "Not in this build", above. The window under 1200px was built as the plan says, then changed as above, and still has no mockup to be held against. Liked and rested is still unseen on the household's own rated dinners; on the scratch copy four of its dishes are suggested for it.
 
+**A shared food is up to 5 points (2026-12-09).** Paula raised it from 2; design section 5 first, then `SHARES_POINTS` in `src/shared/suggestions.ts`, and nothing else in the code. The sample data suggests the same seven dishes in a new order: Mac and cheese, Shrimp tacos and Lamb kofta (shared foods) are now ahead of Lemon pasta and Miso salmon, then Pot roast, with Red lentil dal still the seventh. The tests that named the old points or the old order follow (`tests/rules/suggestions.test.ts`, `fake-api.test.ts`, `views.test.ts`, `tests/server/suggestions.test.ts`, `tests/e2e/plan.spec.ts`); the test of the 1.0 line now needs ten dishes sharing a food among fifty-one, so that the food is no staple.
+
 ## 20. After the MVP plan: the look of 2026-12-08
 
 Design section 8, rewritten first (with section 1's "What it is for", 6.1's wording for today and for a day note, and the decision log). Appearance only: no screen gained or lost an element, and the contract, the schema and the rules are untouched.

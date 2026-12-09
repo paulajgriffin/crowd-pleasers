@@ -140,14 +140,14 @@ describe('shared foods', () => {
     ]);
   });
 
-  it('gives a dish that shares a fresh food with a planned dish up to 2 points', () => {
+  it('gives a dish that shares a fresh food with a planned dish up to 5 points', () => {
     const planned = dish('Planned', { ingredients: ['2 leeks', '1 cup arborio rice'] });
     const shares = dish('Shares', { ingredients: ['3 leeks, sliced', '1 cup arborio rice'] });
     const other = dish('Other', { ingredients: ['1 fennel bulb'] });
     const none = dish('No list');
     const scored = scoreDishes([planned, shares, other, none], [on(planned, 2)], today);
-    // Only these two use leeks: 2 / 2 = 1, the whole 2 points. Rice is not fresh.
-    expect(scored.find((s) => s.dish === shares)!.points.shares).toBe(2);
+    // Only these two use leeks: 2 / 2 = 1, the whole 5 points. Rice is not fresh.
+    expect(scored.find((s) => s.dish === shares)!.points.shares).toBe(5);
     expect(scored.find((s) => s.dish === other)!.points.shares).toBe(0);
     expect(scored.find((s) => s.dish === none)!.points.shares).toBe(0);
   });
@@ -157,7 +157,7 @@ describe('shared foods', () => {
     const same = dish('Same', { ingredients: ['2 large onions'] });
     const red = dish('Red', { ingredients: ['1 red onion'] });
     const scored = scoreDishes([planned, same, red], [on(planned, 0)], today);
-    expect(scored.find((s) => s.dish === same)!.points.shares).toBe(2);
+    expect(scored.find((s) => s.dish === same)!.points.shares).toBe(5);
     expect(scored.find((s) => s.dish === red)!.points.shares).toBe(0);
   });
 
@@ -173,7 +173,7 @@ describe('shared foods', () => {
       [on(near, 13), on(far, 14), on(past, -1)],
       today,
     );
-    expect(scored.find((s) => s.dish === a)!.points.shares).toBe(2);
+    expect(scored.find((s) => s.dish === a)!.points.shares).toBe(5);
     expect(scored.find((s) => s.dish === b)!.points.shares).toBe(0);
     expect(scored.find((s) => s.dish === c)!.points.shares).toBe(0);
   });
@@ -192,11 +192,11 @@ describe('shared foods', () => {
       today,
     );
     const shares = (d: SuggestionCandidate) => scored.find((s) => s.dish === d)!.points.shares;
-    expect(shares(leek)).toBeCloseTo(2 * (2 / 4), 10);
-    expect(shares(fennel)).toBeCloseTo(2 * (2 / 3), 10);
-    expect(shares(beets)).toBe(2);
-    // 2/4 + 2/3 is over 1: capped, so two shared foods never give more than 2 points.
-    expect(shares(both)).toBe(2);
+    expect(shares(leek)).toBeCloseTo(5 * (2 / 4), 10);
+    expect(shares(fennel)).toBeCloseTo(5 * (2 / 3), 10);
+    expect(shares(beets)).toBe(5);
+    // 2/4 + 2/3 is over 1: capped, so two shared foods never give more than 5 points.
+    expect(shares(both)).toBe(5);
   });
 
   it('leaves out a food most dishes use, but only in a collection large enough', () => {
@@ -224,7 +224,7 @@ describe('shared foods', () => {
       ...Array.from({ length: 6 }, (_, i) => dish(`More ${i}`, { ingredients: ['1 turnip'] })),
     ];
     const edge = scoreDishes(fifth, [on(planned, 0)], today);
-    expect(edge.find((s) => s.dish.name === 'G1')!.points.shares).toBeCloseTo(2 * (2 / 5), 10);
+    expect(edge.find((s) => s.dish.name === 'G1')!.points.shares).toBeCloseTo(5 * (2 / 5), 10);
   });
 
   it('does not count an archived dish among the dishes that use a food', () => {
@@ -233,7 +233,7 @@ describe('shared foods', () => {
     const gone = [1, 2].map((i) => dish(`Gone ${i}`, { ingredients: ['1 leek'], archived: true }));
     const scored = scoreDishes([planned, shares, ...gone], [on(planned, 0)], today);
     expect(names(scored)).toEqual(['Shares']);
-    expect(scored[0]!.points.shares).toBe(2);
+    expect(scored[0]!.points.shares).toBe(5);
   });
 });
 
@@ -257,20 +257,29 @@ describe('which dishes are suggested', () => {
 
   it('suggests from a score of 1.0, highest first', () => {
     const planned = dish('Planned', { ingredients: ['1 leek', '2 beets'] });
-    // Four dishes use leeks: 2 × 2/4 is exactly 1.0.
+    // Ten dishes use leeks: 5 × 2/10 is exactly 1.0.
     const onTheLine = dish('On the line', { ingredients: ['1 leek'] });
-    const leek2 = dish('Leek 2', { ingredients: ['1 leek'], archived: false });
-    const leek3 = dish('Leek 3', { ingredients: ['1 leek'] });
+    const leeks = Array.from({ length: 8 }, (_, i) =>
+      dish(`Leek ${i + 2}`, { ingredients: ['1 leek'] }),
+    );
+    // Fifty-one dishes have a list, so ten is not more than a fifth: leeks are no staple.
+    const plain = Array.from({ length: 40 }, (_, i) =>
+      dish(`Plain ${i}`, { ingredients: ['1 turnip'] }),
+    );
     const high = dish('High', { ingredients: ['1 beet'] });
     // Never had, 23 days: 3 × 0.5^(23/14) is 0.96.
     const under = dish('Just under', { added: 23 });
     const over = dish('Just over', { added: 22 });
     const suggested = suggestDishes(
-      [planned, onTheLine, leek2, leek3, high, under, over],
+      [planned, onTheLine, ...leeks, ...plain, high, under, over],
       [on(planned, 0)],
       today,
     );
-    expect(names(suggested)).toEqual(['High', 'Just over', 'Leek 3', 'Leek 2', 'On the line']);
+    expect(names(suggested).slice(0, 2)).toEqual(['High', 'Just over']);
+    // The ten on the line after them, and nothing under it.
+    expect(names(suggested).slice(2).sort()).toEqual(
+      ['On the line', ...leeks.map((d) => d.name)].sort(),
+    );
     expect(suggested.every((s) => s.score >= 1 - 1e-9)).toBe(true);
   });
 
@@ -303,23 +312,25 @@ describe('which dishes are suggested', () => {
     const planned = dish('Planned', { ingredients: ['1 leek'] });
     const d = dish('New, with leeks', { added: 14, ingredients: ['2 leeks'] });
     const [scored] = scoreDishes([planned, d], [on(planned, 3)], today);
-    expect(scored!.points).toEqual({ never: 1.5, shares: 2, rested: 0 });
-    expect(scored!.score).toBe(3.5);
+    expect(scored!.points).toEqual({ never: 1.5, shares: 5, rested: 0 });
+    expect(scored!.score).toBe(6.5);
   });
 });
 
 describe('the reason', () => {
   it('is the part that gave the most points', () => {
     const planned = dish('Planned', { ingredients: ['1 leek', '1 fennel bulb'] });
-    // Three dishes use leeks, so a shared leek gives 2 × 2/3. Never had 2.7 against it.
+    // Four dishes use leeks, and four fennel, so either shared gives 5 × 2/4, 2.5.
+    const also = dish('Also', { ingredients: ['1 leek', '1 fennel bulb'] });
+    // Never had 2.7 against it.
     const fresh = dish('Fresh', { added: 2, ingredients: ['1 leek'] });
     // Never had 0.4 against it.
     const older = dish('Older', { added: 40, ingredients: ['1 leek'] });
-    // Rested 3 against fennel's 2; then rested 0.75 against 2.
+    // Rested 3 against fennel's 2.5; then rested 0.75 against 2.5.
     const loved = dish('Loved', { average: 5, ingredients: ['1 fennel bulb'] });
     const soSo = dish('So-so', { average: 3.5, ingredients: ['1 fennel bulb'] });
     const scored = scoreDishes(
-      [planned, fresh, older, loved, soSo],
+      [planned, also, fresh, older, loved, soSo],
       [on(planned, 2), on(loved, -60), on(soSo, -60)],
       today,
     );
@@ -435,12 +446,12 @@ describe('the dev dataset (design section 10)', () => {
   it('suggests seven dishes, with every kind of reason among the six that show', () => {
     // A change to the rules or to the fixtures shows here.
     expect(lines).toEqual([
+      'Mac and cheese: Uses cheddar and butter, like Wednesday’s dinner',
+      'Shrimp tacos: Uses sour cream, like tonight’s dinner',
+      'Lamb kofta: Uses onion, like tonight’s dinner',
       'Lemon pasta: Added yesterday',
       'Miso salmon: Added 4 days ago',
-      'Mac and cheese: Uses cheddar and butter, like Wednesday’s dinner',
-      'Lamb kofta: Uses onion, like tonight’s dinner',
       'Pot roast: ★ 4.6 · last had 5 weeks ago',
-      'Shrimp tacos: Uses sour cream, like tonight’s dinner',
       'Red lentil dal: Added 9 days ago',
     ]);
     expect(new Set(view.dishes.slice(0, 6).map((d) => d.reason.part))).toEqual(

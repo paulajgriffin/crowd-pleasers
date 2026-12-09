@@ -188,8 +188,7 @@ describe('the suggestions view on the fixtures (design section 5, Suggestions)',
     const late = { ...rows.dishes[0]!, id: 'd-late', name: 'Late addition' };
     const stamped = { ...late, createdAt: `${addDays(today, 1)}T03:00:00.000Z`, recipe: null };
     const view = createViews({ ...rows, dishes: [...rows.dishes, stamped] }, serverPhotoUrls);
-    const dish = view.suggestions(today).dishes[0]!;
-    expect(dish.name).toBe('Late addition');
+    const dish = view.suggestions(today).dishes.find((d) => d.name === 'Late addition')!;
     expect(dish.reason).toEqual({ part: 'never', addedOn: today });
   });
 });

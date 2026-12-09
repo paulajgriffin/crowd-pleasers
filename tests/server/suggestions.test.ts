@@ -31,12 +31,12 @@ describe('GET /api/suggestions', () => {
     expect(res.body).toEqual(view);
     expect(view.today).toBe(t.today);
     expect(names(view)).toEqual([
+      'Mac and cheese',
+      'Shrimp tacos',
+      'Lamb kofta',
       'Lemon pasta',
       'Miso salmon',
-      'Mac and cheese',
-      'Lamb kofta',
       'Pot roast',
-      'Shrimp tacos',
       'Red lentil dal',
     ]);
     expect(JSON.stringify(res.body)).not.toMatch(/score|points/);

@@ -34,7 +34,7 @@ export const NEVER_POINTS = 3;
 export const NEVER_HALF_LIFE_DAYS = 14;
 
 /** Shares a food with the plan: the most points. */
-export const SHARES_POINTS = 2;
+export const SHARES_POINTS = 5;
 /** The plan a food is shared with: today and the days after it that Groceries can shop for. */
 export const SHARES_PLAN_DAYS = GROCERY_DAYS;
 /** Only fresh food counts: it is bought in amounts a recipe often does not use up. */
