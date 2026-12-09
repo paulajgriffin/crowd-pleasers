@@ -42,12 +42,19 @@
   gap: var(--space-1) var(--space-3);
 }
 .cp-feedback__name {
-  font-weight: 600;
+  font-weight: 700;
+  font-size: var(--text-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 .cp-feedback__comment {
   font-family: var(--font-display);
   font-style: italic;
-  color: var(--ink-soft);
+  color: var(--ink);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+  letter-spacing: -0.01em;
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.3;
 }

@@ -38,7 +38,8 @@ export function Card({ children, padded = true }: { children: ReactNode; padded?
 /**
  * Page title block: optional back link and eyebrow, title, actions on the right.
  * `compact` is a shorter block with a smaller title, for a page that needs its
- * height for what is under it (the desktop Plan's days).
+ * height for what is under it (the desktop Plan's days). `quiet` keeps the title
+ * smaller, for a page whose title is not what it shows off (a form).
  */
 export function PageHeader({
   title,
@@ -46,15 +47,19 @@ export function PageHeader({
   back,
   actions,
   compact,
+  quiet,
 }: {
   title: ReactNode;
   eyebrow?: ReactNode;
   back?: { to: string; label: string };
   actions?: ReactNode;
   compact?: boolean;
+  quiet?: boolean;
 }) {
   return (
-    <header className={`cp-page-header${compact ? ' cp-page-header--compact' : ''}`}>
+    <header
+      className={`cp-page-header${compact ? ' cp-page-header--compact' : ''}${quiet ? ' cp-page-header--quiet' : ''}`}
+    >
       <div className="cp-page-header__titles">
         {back && (
           <Link to={back.to} className="cp-page-header__back">

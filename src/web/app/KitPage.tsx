@@ -825,11 +825,12 @@ export function KitPage() {
       </Specimen>
       <Specimen title="Type">
         <Stack gap={2}>
-          <h1 style={{ fontSize: 'var(--text-2xl)' }}>Page titles, 34px</h1>
-          <h2 style={{ fontSize: 'var(--text-xl)' }}>Section heading, 26px</h2>
-          <h3 style={{ fontSize: 'var(--text-lg)' }}>Dish name, 20px</h3>
+          <span className="cp-page-header__eyebrow">A label, in small capitals</span>
+          <h1 style={{ fontSize: 'var(--text-2xl)' }}>The largest step, 34px</h1>
+          <h2 style={{ fontSize: 'var(--text-xl)' }}>A step down, 26px</h2>
+          <h3 style={{ fontSize: 'var(--text-lg)' }}>And another, 20px</h3>
           <p>
-            Figtree throughout; body text at 17px. Came out a little dry; next time pull it from the
+            Manrope throughout; body text at 17px. Came out a little dry; next time pull it from the
             oven five minutes sooner and rest it under foil.
           </p>
           <p className="cp-muted" style={{ fontSize: 'var(--text-sm)' }}>

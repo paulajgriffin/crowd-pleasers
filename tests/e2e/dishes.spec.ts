@@ -116,9 +116,10 @@ test('the Shrimp tacos page shows the split verdict and the comments', async ({
   await expect(people).toContainText('Penny');
   const rows = await people.getByRole('listitem').allInnerTexts();
   expect(rows.map((r) => r.replace(/\s+/g, ' ').trim())).toEqual([
-    expect.stringMatching(/Penny.*5\.0/),
-    expect.stringMatching(/Theo.*5\.0/),
-    expect.stringMatching(/Hana.*2\.0/),
+    // The text as drawn: a name here is in capitals (design section 8), so any case.
+    expect.stringMatching(/Penny.*5\.0/i),
+    expect.stringMatching(/Theo.*5\.0/i),
+    expect.stringMatching(/Hana.*2\.0/i),
   ]);
 
   await expect(page.getByText('Salt, Fat, Acid, Heat')).toBeVisible();

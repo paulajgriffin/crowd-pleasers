@@ -138,7 +138,10 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  font-weight: 600;
+  font-weight: 700;
+  font-size: var(--text-label);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 .dish__person-avg {
   font-weight: 600;
@@ -208,10 +211,12 @@
   gap: var(--space-1) var(--space-3);
 }
 .dish__cook-date {
-  font-size: var(--text-md);
+  font-size: 1.0625rem;
+  font-weight: 700;
 }
 .dish__cook-date--focused {
-  font-size: var(--text-lg);
+  font-size: 1.3125rem;
+  letter-spacing: -0.03em;
 }
 .dish__cook-actions {
   display: flex;
@@ -225,8 +230,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   color: var(--ink-soft);
+  font-family: var(--font-display);
+  font-style: normal;
 }
 /* This cook with nothing to read yet: one line, the day and the way to rate it. */
 .dish__cook-line {
@@ -403,4 +410,20 @@
 }
 .schedule__other .cp-field {
   flex: 1 1 180px;
+}
+
+/* On a phone the list is rows, with a hairline between them. */
+.dishes__list:not(.dishes__list--grid) > li {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+/* On a phone the dish's photo runs from edge to edge of the screen. */
+@media (max-width: 899.98px) {
+  .dish__photo {
+    margin-inline: calc(-1 * var(--space-4));
+  }
+  .dish__photo .cp-photo--hero {
+    border-radius: 0;
+  }
 }

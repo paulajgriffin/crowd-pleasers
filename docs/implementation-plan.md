@@ -531,3 +531,39 @@ On `agent/suggested-dishes`, one agent, the seven steps in order, each its own c
 - Browsing at that width (six in view, reasons wrapping) and everything from 1200px are as they were; the pictures show both.
 
 **Not done:** anything in "Not in this build", above. The window under 1200px was built as the plan says, then changed as above, and still has no mockup to be held against. Liked and rested is still unseen on the household's own rated dinners; on the scratch copy four of its dishes are suggested for it.
+
+## 20. After the MVP plan: the look of 2026-12-08
+
+Design section 8, rewritten first (with section 1's "What it is for", 6.1's wording for today and for a day note, and the decision log). Appearance only: no screen gained or lost an element, and the contract, the schema and the rules are untouched.
+
+**How it was chosen.** Not from hand-drawn mockups. Each option was one stylesheet laid over the running sample app (`pnpm dev:mock`), drawn at 390×844 and 1440×900 by a script, so what Paula chose between was the real pages. Five rounds, all kept in `docs/design-iterations/2026-12-07-look-and-feel/` with a README of what was said after each.
+
+**How it was built.** By one session with Paula, standing in for the orchestrator: it changed `src/web/ui` and `src/web/app`, which section 3 keeps to the orchestrator.
+
+- The chosen stylesheet was moved into the kit's own files by a script (`port.mts` in that folder), rule by rule into the file that owns each selector, then put in order by hand. The palette, type and shape are in `tokens.css`.
+- `kit:` commit: the tokens (aubergine ink, tomato accent, Libre Franklin, square corners, no shadow under a surface, and `--text-label` with `--label-tracking` for small capitals); every component's look; a rating section's card as a white sheet (`.cp-card:has(> .cp-dish-head)`); and `PageHeader`'s new `quiet`, a smaller title, used by the dish form.
+- One package changed, with Paula's agreement: `@fontsource-variable/libre-franklin` in place of `@fontsource-variable/figtree`.
+- App shell (`app.css`): the bar's links as small capitals, the current one marked on the bar's rule. Feature CSS, layout only: the Plan's days ruled with no gap, a hairline between the Dishes rows on a phone, the dish page's photo from edge to edge on a phone.
+
+**Checks.**
+
+- The built app was drawn on the same 18 screens as the chosen stylesheet (Plan, dish page, rating sheet, Dishes, Ideas, Groceries, Household and the dish form at both sizes, and `/kit`) and the two sets compared pixel by pixel (`compare.py`). 14 are identical. The dish page differs in under 0.1% of its pixels (the count beside the large score sits a fraction differently). `/kit` differs where it should: its rating-sheet sample is now the white sheet, and its stacked dish cards have the larger name.
+- `pnpm check` passes. `pnpm e2e` passes after one change to a test: `dishes.spec.ts` read a person's name as drawn, and beside the per-person stars it is now in capitals, so it matches in any case.
+- The README's four pictures were retaken from the built app.
+
+**Not done, and deviations.**
+
+- **The logo and favicon** were redrawn on `main` the same day for their shape, and are still in the terracotta and cream of the old look; recolouring them is open (design section 13).
+- **Sizes are not all tokens.** The type scale's steps are, and the label size; many of the kit's rules set a size of their own between the steps (a dish row's name at 18px, a page title at 52px). The tokens file says so. Before this the kit used only the steps.
+- **A day note on a phone is still a white card** while the dishes under it no longer are, as in the pictures Paula chose from. Design 6.1 now says only that it has a dish's text and name size.
+- **Not looked at:** the "who are you?" screen, menus and dialogs open, the add dialog on a phone, the Schedule list, drag states, error and empty states, and any width between 900 and 1440. They take the tokens and the kit's rules like everything else; `/kit` shows most of them at rest, and none was drawn with the options.
+- **Contrast, measured after the build and then put right** (2026-12-08, with Paula's yes). As chosen, three text colours were just under the usual guideline of 4.5 to 1 for small text: tomato on the page for small labels (4.1), white on a tomato button (4.4), and the faint ink for secondary text (4.1 on the page, 3.7 on the sunk ground); the old look's were about 4.6. The tomato went from `#d8432b` to `#cc3f29` and the faint ink from `#85718a` to `#76647a`, the nearest shades that pass: tomato is now 4.5 on the page and 4.9 on white, white on tomato 4.9, and the faint ink 5.0 on the page and 4.5 on the sunk ground. So the built app is a shade deeper than the pictures Paula chose from. Tomato text on the sunk ground would be 4.1; no label is drawn there.
+- The iteration folder is git-ignored and, since this was built in a worktree, has to be copied to the main checkout to be kept.
+
+**After the first build, the same day: rounded corners and Manrope.** Paula asked to see softer type and rounded corners over the built app, kept the rounded corners, and chose Manrope from eleven faces drawn in four goes (design section 8, **How it got here**; the pictures and `measure.mts`, which sets one dish name in each face to compare widths, are in the same folder).
+
+- Design section 8 first. Then one `kit:` commit: `@fontsource-variable/manrope` in place of `@fontsource-variable/libre-franklin` (the second package change, Paula's choice of typeface being the agreement), the radius tokens (6, 10 and 14px), and the five places the first build had fixed a square corner (icon buttons, a toggle's box, a stepper's buttons, pills, the recipe box) plus the rating section's card.
+- Checked the same way: the chosen overlay and the built app drawn on the same 18 screens and compared. The 17 app screens are identical; `/kit` differs only in the words of its type sample. `pnpm check` and `pnpm e2e` pass (200 passed, 28 skipped, as before), and the README's pictures were retaken.
+- **Manrope has no italic.** The one italic in the app, a person's comment on the dish page, is slanted by the browser. Setting comments upright is a one-line change if the slant looks wrong in use.
+- Manrope's weights stop at 800, which is the heaviest the kit asks for.
+- Every screen was looked at once in the result, at both sizes. The states listed above as not looked at still were not.

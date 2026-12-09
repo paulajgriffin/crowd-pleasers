@@ -444,7 +444,11 @@ function DishForm({
 
   return (
     <div className="dish-form-page">
-      <PageHeader eyebrow={dish ? 'Edit dish' : undefined} title={dish ? dish.name : 'New dish'} />
+      <PageHeader
+        quiet
+        eyebrow={dish ? 'Edit dish' : undefined}
+        title={dish ? dish.name : 'New dish'}
+      />
       {added && (
         <p className="dish__scheduled" role="status">
           <Icon name="check" size={18} />

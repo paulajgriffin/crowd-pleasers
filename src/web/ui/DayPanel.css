@@ -89,14 +89,15 @@
   grid-template-columns: 96px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  padding: var(--space-1) 10px var(--space-1) var(--space-3);
-  border: 2px solid transparent;
-  border-radius: 16px;
+  padding: 5px 0 5px 4px;
+  border: 0;
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
   transition:
     border-color var(--dur) var(--ease),
     background var(--dur) var(--ease);
+  border-top: 1px solid var(--line);
 }
 .cp-day--row .cp-day__head {
   min-height: 0;
@@ -108,14 +109,31 @@
   gap: 2px var(--space-1);
 }
 .cp-day--row .cp-day__title {
-  font-size: var(--text-md);
+  font-size: 0.6875rem;
+  font-family: var(--font-body);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  font-weight: 700;
 }
 .cp-day--row .cp-day__subtitle,
 .cp-day--row .cp-day__note {
   font-size: var(--text-xs);
 }
+.cp-day--row .cp-day__subtitle {
+  font-family: var(--font-display);
+  line-height: 1.15;
+  color: var(--ink);
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
 .cp-day--row .cp-day__note {
   overflow-wrap: anywhere;
+  font-family: var(--font-display);
+  font-style: normal;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 .cp-day--row .cp-day__body {
   --day-gap: 6px;
@@ -129,13 +147,17 @@
 }
 .cp-day--row.cp-day--today {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent-soft) 45%, var(--paper));
+  background: var(--paper-raised);
   box-shadow: none;
+  padding-block: 10px;
+  border: 0;
+  border-top: 3px solid var(--ink);
+  border-bottom: 3px solid var(--ink);
 }
 /* The day the recipe box is adding to; over today's accent when it is today. */
 .cp-day--row[data-picked] {
   border-color: var(--ink);
-  background: var(--paper-raised);
+  background: var(--paper-sunk);
 }
 
 /*
@@ -180,4 +202,13 @@
 }
 .cp-day__body > [data-drop-mark='after']::before {
   bottom: calc(var(--day-gap) / -2 - 1.5px);
+}
+.cp-day--row.cp-day--past .cp-day__subtitle {
+  color: var(--ink-faint);
+}
+.cp-day--row.cp-day--today + .cp-day--row {
+  border-top: 0;
+}
+.cp-day--row.cp-day--today .cp-day__title {
+  color: var(--accent);
 }

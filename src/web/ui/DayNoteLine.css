@@ -37,10 +37,13 @@
 /* A row of the desktop worktop: a line on a sunk background, not a card. */
 .cp-daynote--line {
   padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
-  background: var(--paper-sunk);
+  background: none;
   box-shadow: none;
-  font-size: var(--text-sm);
+  font-size: 0.9375rem;
   font-weight: 600;
   letter-spacing: 0;
   color: var(--ink-soft);
+  padding-left: 0;
+  font-family: var(--font-display);
+  font-style: normal;
 }
