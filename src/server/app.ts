@@ -23,6 +23,7 @@ import { discoverRoutes } from './routes/discover';
 import { dishesRoutes } from './routes/dishes';
 import { groceriesRoutes } from './routes/groceries';
 import { ideasRoutes } from './routes/ideas';
+import { internalRoutes } from './routes/internal';
 import { peopleRoutes } from './routes/people';
 import { planRoutes } from './routes/plan';
 import { ratingRoutes } from './routes/rating';
@@ -110,6 +111,7 @@ export function createApp({
   api.route('/', groceriesRoutes()); // Groceries (design 6.11)
   api.route('/', calendarRoutes()); // Calendar feed (design section 5)
   api.route('/', usageRoutes()); // Usage log (design section 5)
+  api.route('/', internalRoutes()); // Internal pages: the usage dashboards (design 6.13)
   if (testing) api.route('/', testingRoutes());
   api.all('*', (c) => errorResponse(c, 'not_found', 'No such API route.'));
   app.route('/api', api);
