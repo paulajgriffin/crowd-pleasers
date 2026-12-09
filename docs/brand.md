@@ -141,5 +141,4 @@ What this book says and what is so today, as of 2026-12-09. Each is its own piec
 - **The README's opening.** It opens with a description of the app, and the tagline is to go above it.
 - **The project's one-line summary where it is hosted.** It reads "Crowd Pleasers - log and rate the meals you cook".
 - **Pointers to this book.** `CLAUDE.md` and design sections 1 and 8 are to name it, so that it is read.
-- **The purpose's wording in the design doc.** Design section 1 says "beloved and cherished", and section 8 "loved". This book says "appreciated" (Paula, 2026-12-09).
 - **A picture for sharing a link.** Whether there is one is still to be decided.

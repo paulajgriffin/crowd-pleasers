@@ -9,7 +9,7 @@ Next: a separate implementation plan, then the build.
 
 Crowd Pleasers is a web app for one household to plan meals and record what everyone thought of them, so that the next plan is built on what people liked.
 
-**What it is for** (Paula, 2026-12-07): the app makes the household's cook feel beloved and cherished for the work they do. In this household the cook is usually the first to say how a dinner went, and wants the others to add their stars and words to hers. This is why the app is called what it is, and it sets the look (section 8). It adds no feature: nothing in sections 3 to 7 changed when it was written down.
+**What it is for** (Paula, 2026-12-07; "appreciated" is her wording of 2026-12-09): the app makes the household's cook feel appreciated for the work they do. In this household the cook is usually the first to say how a dinner went, and wants the others to add their stars and words to hers. This is why the app is called what it is, and it sets the look (section 8). It adds no feature: nothing in sections 3 to 7 changed when it was written down.
 
 The whole product is one loop:
 
@@ -935,7 +935,7 @@ Added and removed on 2026-11-15. It was a read-only page in the app (`/ideas/new
 
 ## 8. Visual design
 
-Direction, since 2026-12-08: **a food magazine's pages, in aubergine and tomato**. What the look has to do: someone seeing one screen for the first time, on a phone at the table or as a picture of the app, should take away that the household's cook is loved here (section 1). Its register is proud, with a little celebration. It is never silly and never cluttered. The change of 2026-12-08 is to appearance only: every screen has the same elements, doing the same things, as before it.
+Direction, since 2026-12-08: **a food magazine's pages, in aubergine and tomato**. What the look has to do: someone seeing one screen for the first time, on a phone at the table or as a picture of the app, should take away that the household's cook is appreciated here (section 1). Its register is proud, with a little celebration. It is never silly and never cluttered. The change of 2026-12-08 is to appearance only: every screen has the same elements, doing the same things, as before it.
 
 - **Ruled, not carded.** Sections and lists are set off by ruled lines: a heavy rule in the ink colour above a section, hairlines between rows. There are no shadows. A surface has a white ground only where it has to stand apart from the page: today on the desktop Plan, a dish's section on the rating sheet, the recipe box, fields, menus and dialogs.
 - **Rounded corners on whatever has an edge of its own** (Paula, 2026-12-08, after the first build, which had square ones): photos, buttons, fields, pills, the recipe box, a rating section, a day's panel on a phone, menus and dialogs, by 6 to 14px. The ruled lines stay straight, and so does today's band on the desktop Plan, which is made of two of them.
