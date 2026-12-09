@@ -1,4 +1,4 @@
-# Crowd Pleasers
+# <img src="public/favicon.svg" width="36" height="36" alt="" align="top" /> Crowd Pleasers
 
 A web app for one household to plan meals and record what everyone thought of
 them: plan dishes on days, rate them together after dinner (1–5 stars, a
