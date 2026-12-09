@@ -1,0 +1,187 @@
+/*
+ * /internal/dash (design 6.13). Internal pages are free of the brand book and
+ * the kit rule: a plain, dense look of their own, scoped to `.dash`.
+ */
+.dash {
+  --dash-ink: #1d1d1f;
+  --dash-dim: #6e6e73;
+  --dash-line: #e3e3e8;
+  --dash-ground: #f5f5f7;
+  --dash-bar: #4a6fa5;
+  --dash-warn: #b3261e;
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 24px clamp(16px, 4vw, 48px) 64px;
+  background: var(--dash-ground);
+  color: var(--dash-ink);
+  font:
+    14px/1.45 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+}
+.dash *,
+.dash *::before,
+.dash *::after {
+  box-sizing: inherit;
+}
+.dash h1,
+.dash h2,
+.dash h3,
+.dash p {
+  margin: 0;
+}
+
+.dash-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.dash-kicker {
+  color: var(--dash-dim);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dash h1 {
+  font-size: 24px;
+  font-weight: 650;
+}
+.dash-periods {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--dash-line);
+  border-radius: 8px;
+  background: #fff;
+}
+.dash-periods button {
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dash-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.dash-periods button[aria-pressed='true'] {
+  background: var(--dash-ink);
+  color: #fff;
+}
+.dash-meta {
+  margin-top: 8px !important;
+  color: var(--dash-dim);
+}
+
+.dash-section {
+  margin-top: 32px;
+}
+.dash h2 {
+  margin-bottom: 12px;
+  font-size: 18px;
+  font-weight: 650;
+}
+.dash-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.dash-figure,
+.dash-panel {
+  padding: 14px 16px;
+  border: 1px solid var(--dash-line);
+  border-radius: 10px;
+  background: #fff;
+}
+.dash-figure-value {
+  font-size: 24px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.dash-figure-caption {
+  color: var(--dash-dim);
+  font-size: 12px;
+}
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 12px;
+}
+.dash h3 {
+  font-size: 14px;
+  font-weight: 650;
+}
+.dash-note {
+  margin-top: 2px !important;
+  color: var(--dash-dim);
+  font-size: 12px;
+}
+.dash-panel > table,
+.dash-panel > ul,
+.dash-panel > .dash-none {
+  margin-top: 10px;
+}
+
+.dash table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.dash th,
+.dash td {
+  padding: 4px 6px;
+  text-align: left;
+  vertical-align: middle;
+  font-weight: 400;
+}
+.dash-table thead th {
+  border-bottom: 1px solid var(--dash-line);
+  color: var(--dash-dim);
+  font-size: 12px;
+}
+.dash-table tbody tr + tr td {
+  border-top: 1px solid var(--dash-ground);
+}
+.dash-num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dash-dim {
+  color: var(--dash-dim);
+}
+.dash-warn {
+  color: var(--dash-warn);
+  font-weight: 600 !important;
+}
+.dash-bars th {
+  width: 38%;
+}
+.dash-bar-cell {
+  width: 45%;
+}
+.dash-bar {
+  display: block;
+  min-width: 2px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--dash-bar);
+}
+.dash-list {
+  padding-left: 18px;
+}
+.dash-none {
+  color: var(--dash-dim);
+}
+.dash-error {
+  margin-top: 24px !important;
+  color: var(--dash-warn);
+}
+.dash code {
+  font-size: 12px;
+}
+.dash-table td:first-child {
+  white-space: nowrap;
+}

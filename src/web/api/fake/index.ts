@@ -2,6 +2,7 @@
  * The fake Api: the whole app on in-memory rows, enforcing the same rules
  * (design section 7) the server will, through the shared rule functions.
  */
+import { buildDash } from '../../../shared/dash';
 import type { z } from 'zod';
 import { calendarFeedPath } from '../../../shared/calendar';
 import { isIsoDate } from '../../../shared/dates';
@@ -416,6 +417,13 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
     suggestions: {
       async get() {
         return respond(store.views().suggestions(store.today()));
+      },
+    },
+
+    // The fake keeps no usage log: only the parts built from rows are filled.
+    internal: {
+      async dash(days) {
+        return respond(buildDash([], store.rows, store.today(), days));
       },
     },
 

@@ -8,6 +8,7 @@ import { GroceriesPage } from '../features/groceries/GroceriesPage';
 import { HouseholdPage } from '../features/household/HouseholdPage';
 import { IdeasPage } from '../features/ideas/IdeasPage';
 import { PlanPage } from '../features/plan/PlanPage';
+import { DashPage } from '../internal/DashPage';
 import { KitPage } from './KitPage';
 import { Layout, type RouteHandle } from './Layout';
 import { NotFoundPage } from './NotFoundPage';
@@ -46,6 +47,8 @@ const pages: RouteObject[] = [
 ];
 
 export const router = createBrowserRouter([
+  // Internal pages (design 6.13): outside the app's chrome and "who are you?".
+  { path: 'internal/dash', element: <DashPage /> },
   {
     element: <Root />,
     children: [

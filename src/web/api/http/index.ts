@@ -12,6 +12,7 @@ import { dishes } from './dishes';
 import { feedback } from './feedback';
 import { groceries } from './groceries';
 import { ideas } from './ideas';
+import { internal } from './internal';
 import { linkPreview } from './linkPreview';
 import { newRecipes } from './newRecipes';
 import { people } from './people';
@@ -33,6 +34,7 @@ export function createHttpApi(): Api {
     photos,
     ideas,
     suggestions,
+    internal,
     groceries,
     newRecipes,
     calendar,

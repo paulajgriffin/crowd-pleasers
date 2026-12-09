@@ -36,6 +36,7 @@ import type {
   SuggestionsView,
   UsageReport,
 } from '../../shared/types';
+import type { DashDays, DashView } from '../../shared/dash';
 
 export type StoredFeedback = DaySheetCook['feedback'][number];
 
@@ -126,6 +127,11 @@ export interface Api {
   ideas: {
     /** GET /api/ideas — every shelf in order, empty ones included. */
     get(): Promise<IdeasView>;
+  };
+  // --- Internal pages (design 6.13): not for the household as users -----------
+  internal: {
+    /** GET /api/internal/dash?days= — the usage dashboards. */
+    dash(days: DashDays): Promise<DashView>;
   };
   // --- Suggested dishes (design section 5, Suggestions) ------------------------
   suggestions: {

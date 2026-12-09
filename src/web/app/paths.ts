@@ -27,6 +27,8 @@ export const paths = {
   dishEdit: (id: string) => `/dishes/${encodeURIComponent(id)}/edit`,
   household: () => '/household',
   kit: () => '/kit',
+  /** Internal: the usage dashboards (design 6.13). Linked from nowhere in the app. */
+  internalDash: () => '/internal/dash',
 };
 
 /** The query parameter `paths.plan(day)` puts the picked day in. */

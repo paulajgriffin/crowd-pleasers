@@ -54,6 +54,7 @@ export const queryKeys = {
   dish: (id: string) => ['dish', id] as const,
   ideas: ['ideas'] as const,
   suggestions: ['suggestions'] as const,
+  dash: (days: string) => ['internal-dash', days] as const,
   groceries: ['groceries'] as const,
   calendar: ['calendar'] as const,
   linkPreview: (url: string) => ['link-preview', url] as const,
