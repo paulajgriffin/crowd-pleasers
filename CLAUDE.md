@@ -81,6 +81,8 @@ seems wrong, stop and say so; change it first, then the code.
   nothing there throws, holds up a screen or shows an error. `Layout.tsx` reports each
   screen opened (`useScreenDetail` adds what Ideas and Groceries showed), and
   `useSearchReport` a search.
+- `src/web/internal` — internal pages under `/internal` (design 6.13), outside the app's
+  chrome and free of the brand book and the kit rule: not for end users.
 - `src/web/features/<area>` — the screens. The desktop Plan's recipe box
   (`features/plan/RecipeBox.tsx`) draws the suggested dishes first from
   `api.suggestions.get()` (`queryKeys.suggestions`), and keeps the one piece of state that
@@ -119,7 +121,8 @@ seems wrong, stop and say so; change it first, then the code.
   detail against the contract and never throws; a refused change is recorded from
   `errorResponse`. `routes/bootstrap.ts` gives a browser its device cookie, only when
   the request carries the app's layout header (the container's health check does not);
-  `routes/usage.ts` takes what the page reports. Nothing reads the log: no route, no view.
+  `routes/usage.ts` takes what the page reports. Only `routes/internal.ts` reads the log, for
+  the internal dashboards (`GET /api/internal/dash`, built by `src/shared/dash.ts`; design 6.13).
 - **Build responses with `c.var.views()`** (the shared view builders over the
   household's rows), never with hand-written SQL aggregates. Enforce rules with
   `enforce(check…)` and validate input with `jsonBody(c, Schema)` / `parse()` from
