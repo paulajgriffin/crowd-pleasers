@@ -553,7 +553,7 @@ Design section 8, rewritten first (with section 1's "What it is for", 6.1's word
 
 **Not done, and deviations.**
 
-- **The logo and favicon** are as they were, drawn for terracotta (design section 13).
+- **The logo and favicon** were redrawn on `main` the same day for their shape, and are still in the terracotta and cream of the old look; recolouring them is open (design section 13).
 - **Sizes are not all tokens.** The type scale's steps are, and the label size; many of the kit's rules set a size of their own between the steps (a dish row's name at 18px, a page title at 52px). The tokens file says so. Before this the kit used only the steps.
 - **A day note on a phone is still a white card** while the dishes under it no longer are, as in the pictures Paula chose from. Design 6.1 now says only that it has a dish's text and name size.
 - **Not looked at:** the "who are you?" screen, menus and dialogs open, the add dialog on a phone, the Schedule list, drag states, error and empty states, and any width between 900 and 1440. They take the tokens and the kit's rules like everything else; `/kit` shows most of them at rest, and none was drawn with the options.
