@@ -587,14 +587,16 @@ function CookingRecipeKit() {
         </div>
       </div>
       <p className="cp-muted">
-        On the dish page (design 6.5): the yield line with the multiple after it, then each part
-        under its heading, the list in the reading size with columns where there is room for two.
+        On the dish page (design 6.5): the yield line with the multiple and the times after it, then
+        each part under its heading, the list in the reading size with columns where there is room
+        for two.
       </p>
       <RecipeYield
         asWritten={recipe.recipeYield?.asWritten}
         control={
           <Stepper label="Sample amount" value="×2" onDecrement={() => {}} onIncrement={() => {}} />
         }
+        aside="1 hr 30 min · 20 min hands-on"
       >
         {recipe.recipeYield?.text}
       </RecipeYield>

@@ -139,11 +139,14 @@ export function RecipeYield({
   children,
   asWritten,
   control,
+  aside,
 }: {
   children: ReactNode;
   /** The multiple did not reach the yield: it is shown as the recipe gives it. */
   asWritten?: boolean;
   control?: ReactNode;
+  /** What else is read with the yield and does not follow the multiple: how long it takes. */
+  aside?: ReactNode;
 }) {
   return (
     <div className="cp-recipe-yield">
@@ -152,6 +155,7 @@ export function RecipeYield({
         {asWritten && <span className="cp-as-written"> as written</span>}
       </span>
       {control}
+      {aside && <span className="cp-recipe-yield__aside">{aside}</span>}
     </div>
   );
 }
