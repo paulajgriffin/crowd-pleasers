@@ -1,7 +1,8 @@
 /**
  * The dish form's details (design 6.6, Details; section 5, Dish details):
  * course, cuisine, method, diets, total time, hands-on time, author and
- * description, tucked under one line so the form keeps its everyday length.
+ * description, tucked under one line so the form keeps its everyday length,
+ * in the order the dish page shows them.
  *
  * The form keeps only what the person changed (`DetailEdits`). What they left
  * alone stays as the dish stores it, or as the app works it out.
@@ -153,6 +154,12 @@ export function DishDetailFields({
             ))}
           </div>
         </div>
+        <TextArea
+          label="Description"
+          rows={2}
+          value={edits.description ?? shown.description ?? ''}
+          onChange={(e) => onEdit({ description: e.target.value })}
+        />
         <div className="dish-form__halves">
           <TextField
             id={TOTAL_TIME_FIELD}
@@ -178,12 +185,6 @@ export function DishDetailFields({
           autoComplete="off"
           value={edits.author ?? shown.author ?? ''}
           onChange={(e) => onEdit({ author: e.target.value })}
-        />
-        <TextArea
-          label="Description"
-          rows={2}
-          value={edits.description ?? shown.description ?? ''}
-          onChange={(e) => onEdit({ description: e.target.value })}
         />
       </div>
     </Disclosure>

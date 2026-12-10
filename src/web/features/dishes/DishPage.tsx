@@ -118,7 +118,7 @@ function DishView({
   const thisFirst = cook != null && cook.stats.hasActivity;
 
   const [scheduled, setScheduled] = useState<string | null>(null);
-  const hasSource = dish.linkUrl || dish.cookbookTitle || dish.cookbookPage;
+  const hasSource = dish.linkUrl || dish.cookbookTitle || dish.cookbookPage || dish.details.author;
   // A stored recipe can hold details alone: that is not a recipe to read (section 5, Dish details).
   const recipe = hasRecipeText(dish.recipe) ? dish.recipe : null;
   const hasText = dish.notes || recipe;
@@ -256,31 +256,18 @@ function DishView({
       )}
     </div>
   );
-  // Details (design 6.5): only those with a value, stored or worked out.
+  // Details (design 6.5), each where it is used. What the dish is goes above
+  // its name; the description under it; the times on the yield line; the author in Source.
   const d = dish.details;
-  const detailRows: [string, string][] = [
-    ['Course', d.course ?? ''],
-    ['Cuisine', d.cuisine.join(', ')],
-    ['Method', d.method.join(', ')],
-    ['Diets', d.diets.join(', ')],
-    ['Total time', d.totalMinutes !== null ? formatMinutes(d.totalMinutes) : ''],
-    ['Hands-on time', d.handsOnMinutes !== null ? formatMinutes(d.handsOnMinutes) : ''],
-    ['Author', d.author ?? ''],
-  ].filter((row): row is [string, string] => row[1] !== '');
-  const details = (detailRows.length > 0 || d.description) && (
-    <Section title="Details">
-      {d.description && <p className="cp-prose">{d.description}</p>}
-      {detailRows.length > 0 && (
-        <dl className="dish__details">
-          {detailRows.map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </Section>
+  const whatItIs = [d.course, ...d.cuisine, ...d.method, ...d.diets].filter(Boolean).join(' · ');
+  const times = [
+    d.totalMinutes !== null ? formatMinutes(d.totalMinutes) : null,
+    d.handsOnMinutes !== null ? `${formatMinutes(d.handsOnMinutes)} hands-on` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const description = d.description && (
+    <p className="cp-prose dish__description">{d.description}</p>
   );
   const source = hasSource && (
     <Section title="Source">
@@ -311,6 +298,12 @@ function DishView({
             </span>
           </li>
         )}
+        {dish.details.author && (
+          <li>
+            <Icon name="chef" size={18} />
+            <span>By {dish.details.author}</span>
+          </li>
+        )}
       </ul>
     </Section>
   );
@@ -338,6 +331,7 @@ function DishView({
     <article className="dish">
       <PageHeader
         title={dish.name}
+        eyebrow={whatItIs || undefined}
         back={back}
         actions={
           <>
@@ -393,10 +387,12 @@ function DishView({
               {cooks}
             </div>
             <div className="dish__main">
+              {description}
               {notes}
               <DishRecipe
                 dish={dish}
                 recipe={recipe}
+                times={times}
                 multiplier={multiplier}
                 onStep={onStep}
                 canStep={!cookPending}
@@ -405,7 +401,6 @@ function DishView({
           </div>
           <div className="dish__below">
             {facts}
-            {details}
             {source}
             {earlierCooks}
           </div>
@@ -415,11 +410,12 @@ function DishView({
         <div className="dish__layout">
           <div className="dish__lead">{photo}</div>
           <div className="dish__rest">
+            {description}
             {cooks}
+            {times && <p className="cp-muted">{times}</p>}
             {notes}
             {nothingYet}
             {facts}
-            {details}
             {source}
             {earlierCooks}
           </div>
@@ -446,12 +442,15 @@ const SAID: Record<number, string> = {
 function DishRecipe({
   dish,
   recipe: stored,
+  times,
   multiplier,
   onStep,
   canStep,
 }: {
   dish: DishDetail;
   recipe: Recipe;
+  /** How long it takes ("40 min · 10 min hands-on"), or empty: read with the yield (design 6.5). */
+  times: string;
   multiplier: number;
   onStep: (by: 1 | -1) => void;
   /** False while the cook whose multiple this is has not loaded. */
@@ -468,9 +467,10 @@ function DishRecipe({
   return (
     <Section title="Recipe">
       <div className="dish__recipe">
-        {(recipe.scalable || recipe.recipeYield) && (
+        {(recipe.scalable || recipe.recipeYield || times) && (
           <RecipeYield
             asWritten={recipe.recipeYield?.asWritten}
+            aside={recipe.scalable || recipe.recipeYield ? times : undefined}
             control={
               recipe.scalable && (
                 <Stepper
@@ -484,7 +484,7 @@ function DishRecipe({
               )
             }
           >
-            {recipe.recipeYield?.text ?? 'Amounts'}
+            {recipe.recipeYield?.text ?? (recipe.scalable ? 'Amounts' : times)}
           </RecipeYield>
         )}
         {scaled && (

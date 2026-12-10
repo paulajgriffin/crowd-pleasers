@@ -524,8 +524,8 @@ test("an imported recipe keeps its page's other properties, and only its details
   expect(saved).not.toHaveProperty('review');
   expect(JSON.stringify(saved)).toContain('Rest for 2 minutes.');
   // Its details are shown (design section 5, Dish details); nothing else of them is.
-  await expect(detailValue(page, 'Author')).toHaveText('A. Cook');
-  await expect(detailValue(page, 'Total time')).toHaveText('40 min');
+  await expect(page.getByText('By A. Cook')).toBeVisible();
+  await expect(page.locator('.cp-recipe-yield')).toContainText('40 min · 10 min hands-on');
   await expect(page.getByText('520 kcal')).toHaveCount(0);
 
   // A recipe emptied and typed again is a new one: the details stay with the
@@ -548,7 +548,7 @@ test("an imported recipe keeps its page's other properties, and only its details
   for (const gone of ['name', 'nutrition', 'aggregateRating', 'recipeIngredient']) {
     expect(retyped).not.toHaveProperty(gone);
   }
-  await expect(detailValue(page, 'Author')).toHaveText('A. Cook');
+  await expect(page.getByText('By A. Cook')).toBeVisible();
 });
 
 test('a link never replaces recipe text the dish already has', async ({ page }) => {
@@ -718,8 +718,8 @@ test('schedule a dish from its page', async ({ page }, testInfo) => {
 
 // --- Dish details (design section 5, Dish details; 6.5 and 6.6) ---
 
-const detailValue = (page: Page, label: string) =>
-  page.locator('.dish__details div').filter({ hasText: label }).locator('dd');
+/** What the dish is, above its name: "Main · Italian" (design 6.5). */
+const whatItIs = (page: Page) => page.locator('.cp-page-header__eyebrow');
 
 test('details are worked out from the name, shown on the dish page and changed on the form', async ({
   page,
@@ -737,7 +737,7 @@ test('details are worked out from the name, shown on the dish page and changed o
 
   // Nothing was changed, so nothing is stored: the page shows the worked-out course.
   await expect(page.getByRole('heading', { level: 1, name: 'Mashed potatoes' })).toBeVisible();
-  await expect(detailValue(page, 'Course')).toHaveText('Side');
+  await expect(whatItIs(page)).toHaveText('Side');
 
   // Set some by hand. A time that cannot be read is said at its field.
   await page.getByRole('link', { name: 'Edit' }).click();
@@ -753,11 +753,10 @@ test('details are worked out from the name, shown on the dish page and changed o
   await page.getByLabel('Total time').fill('1h30');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
-  await expect(detailValue(page, 'Cuisine')).toHaveText('American, French');
-  await expect(detailValue(page, 'Diets')).toHaveText('Vegetarian');
-  await expect(detailValue(page, 'Total time')).toHaveText('1 hr 30 min');
-  await expect(detailValue(page, 'Hands-on time')).toHaveText('10 min');
-  await expect(detailValue(page, 'Author')).toHaveText('Grandma');
+  // Each where it is used: what it is above the name, the times in a line, the author in Source.
+  await expect(whatItIs(page)).toHaveText('Side · American · French · Vegetarian');
+  await expect(page.getByText('1 hr 30 min · 10 min hands-on')).toBeVisible();
+  await expect(page.getByText('By Grandma')).toBeVisible();
   // Details alone are not a recipe: nothing to keep the screen on for.
   await expect(page.getByRole('button', { name: 'Keep screen on' })).toHaveCount(0);
   await look(page, testInfo.outputPath('dish-page-details.png'));
@@ -768,8 +767,8 @@ test('details are worked out from the name, shown on the dish page and changed o
   await expect(page.getByLabel('Total time')).toHaveValue('1 hr 30 min');
   await page.getByLabel('Course').selectOption('None');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(detailValue(page, 'Total time')).toHaveText('1 hr 30 min');
-  await expect(detailValue(page, 'Course')).toHaveCount(0);
+  await expect(page.getByText('1 hr 30 min · 10 min hands-on')).toBeVisible();
+  await expect(whatItIs(page)).toHaveText('American · French · Vegetarian');
 });
 
 test('a pasted link fills in the details its page gives', async ({ page }, testInfo) => {
@@ -798,7 +797,9 @@ test('a pasted link fills in the details its page gives', async ({ page }, testI
   await page.getByLabel('Name').fill('Weeknight risotto');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Weeknight risotto' })).toBeVisible();
-  await expect(detailValue(page, 'Total time')).toHaveText('40 min');
-  await expect(detailValue(page, 'Author')).toHaveText('Us');
+  // The times are read with the servings, after the multiple.
+  await expect(page.locator('.cp-recipe-yield')).toContainText('40 min · 10 min hands-on');
+  await expect(whatItIs(page)).toHaveText('Main · Italian');
+  await expect(page.getByText('By Us')).toBeVisible();
   await look(page, testInfo.outputPath('dish-page-recipe-details.png'));
 });

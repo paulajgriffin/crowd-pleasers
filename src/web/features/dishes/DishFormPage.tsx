@@ -524,6 +524,18 @@ function DishForm({
           />
         </div>
 
+        <DishDetailFields
+          open={detailsOpen}
+          onToggle={setDetailsOpen}
+          shown={shownDetails}
+          edits={detailEdits}
+          errors={timeErrors}
+          onEdit={(changed) => {
+            setDetailEdits((edits) => ({ ...edits, ...changed }));
+            if ('total' in changed || 'handsOn' in changed) setTimeErrors({});
+          }}
+        />
+
         <div className="cp-field" role="group" aria-labelledby="dish-form-photo">
           <span id="dish-form-photo" className="cp-field__label">
             Photo
@@ -572,17 +584,6 @@ function DishForm({
           hint="Changes for next time, sizes, timings."
           value={fields.notes}
           onChange={(e) => set('notes')(e.target.value)}
-        />
-        <DishDetailFields
-          open={detailsOpen}
-          onToggle={setDetailsOpen}
-          shown={shownDetails}
-          edits={detailEdits}
-          errors={timeErrors}
-          onEdit={(changed) => {
-            setDetailEdits((edits) => ({ ...edits, ...changed }));
-            if ('total' in changed || 'handsOn' in changed) setTimeErrors({});
-          }}
         />
 
         {formError && <ErrorState message={formError} />}

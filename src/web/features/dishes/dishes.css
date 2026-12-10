@@ -171,24 +171,10 @@
   margin-top: 3px;
   color: var(--ink-faint);
 }
-/* Details: a label and its value on each line (design 6.5). */
-.dish__details {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-}
-.dish__details > div {
-  display: grid;
-  grid-template-columns: 8rem minmax(0, 1fr);
-  gap: var(--space-3);
-}
-.dish__details dt {
+/* The description introduces the dish: no wider than a line reads well (design 6.5). */
+.dish__description {
+  max-width: 40rem;
   color: var(--ink-soft);
-}
-.dish__details dd {
-  margin: 0;
-  overflow-wrap: anywhere;
 }
 .dish__history {
   display: flex;
