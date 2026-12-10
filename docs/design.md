@@ -266,13 +266,14 @@ Servings is not a ninth: it is the yield line a recipe already has (`recipeYield
 - **Going gently.** Paula asked that it trip no site's limits and be no burden. So:
   - It reads each site's `robots.txt` first and leaves alone any page the site asks robots not to read (section 9, **Recipe feeds**).
   - One request at a time, never two at once.
-  - At least 20 seconds between two requests to the same site, and up to 10 more at random, so the requests do not arrive on a beat. The sites take turns, which is what keeps the whole run short: about 6 minutes for the household's 39 links, of which no site has more than 14.
+  - At least 20 seconds between two requests to the same site, and up to 10 more at random, so the requests do not arrive on a beat. The sites take turns, which is what keeps the whole run short: about 8 minutes for the 37 dishes it applies to on the household's data of 2026-12-07, 16 of them on one site.
   - Nothing is tried twice in a run. A site that says to slow down or go away (a 429 or 503 answer, or a 401 or 403), or that fails twice running, gets no more requests in that run.
   - Each page is read once, ever. The command keeps a note of what it has tried beside the database (`reread-links.json` in the data directory), so a second run reads only what is left: the pages a site turned away, and the ones never reached. A page that was read and had nothing to give is not read again. `--retry` tries again those that failed for other reasons.
   - It is the same request as pasting the link on the dish form (section 9, **Link preview**): the same guarded fetch, the same limits on size and time, the same name for itself.
 - **Looking first.** Without `--write` it reads nothing and changes nothing: it lists the dishes it would read, by site, and how long that would take. `--limit 5` and `--site smittenkitchen.com` read a few first.
 - **Safe to run.** It takes a snapshot before the first change (section 9, **Backups**), and can run while the app is in use: each dish is read from the database again just before it is written, in one step.
 - **What it says.** A line for each dish (what it gained, or why not), then how many were filled, had nothing to give, were kept out by `robots.txt`, or are left for another run.
+- **How it was tried.** On 2026-12-09, on a copy of the household's data of 2026-12-07. The listing named 37 dishes on 8 sites. Then three pages were read for real, one each from NYT Cooking, Smitten Kitchen and Food Network: 27 seconds, no site asked twice within 20, all three filled. NYT gave every detail; Smitten Kitchen's page has none, only other properties. Food Network's description is an advertisement for the recipe ("Get the full recipe now."), and the dish page shows a description under the name (6.5): one like that is cleared on the form.
 
 **Contract and schema.** No change to the schema: the `recipe` column already holds them. To the contract frozen on 2026-11-10 it adds `details` to the dish's views (the eight values, and which of course, cuisine and method were worked out), and lets a `Recipe` hold details with no ingredients or steps. The dish form's input and the link preview's result need nothing new: they carry the details inside `recipe`, in the page's own words. The rules that read and work them out are in the shared code (`src/shared/details.ts`), so the fake Api and the server cannot disagree.
 
@@ -1318,7 +1319,7 @@ The other options stay recorded: 2 was not chosen; 3, 4 and 5 can still be added
   - The weights. Liked and rested above all: it was only ever tried on sample dishes, and should be tried on the home machine's data.
 - **Dish details** (section 5, **Dish details**; 2026-12-07). The design is agreed (section 14). Still open:
   - Whether the places chosen for the details on the dish page and the form (6.5, 6.6; 2026-12-09) are right, which use will show. They were chosen without mockups, at Paula's word.
-  - Running `pnpm db:reread-links --write` on the home machine (section 5, **Reading old links again**). Built and tried on 2026-12-09; not yet run on the household's data.
+  - Running `pnpm db:reread-links --write` on the home machine (section 5, **Reading old links again**). Built and tried on 2026-12-09 (three pages, on a copy); not yet run on the household's data.
   - How suggestions use the course (**Suggestions**, "Dinner or not"): which courses count as a dinner, and by how much the rest are held back.
 
 ## 14. Decision log

@@ -30,7 +30,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SNAPSHOT_FILE = 'snapshot.json';
 const LOCK_FILE = 'server.pid';
 
-export type SnapshotReason = 'before-reset' | 'before-restore' | 'daily';
+export type SnapshotReason = 'before-reset' | 'before-restore' | 'before-reread' | 'daily';
 
 export interface DataCounts {
   people: number;

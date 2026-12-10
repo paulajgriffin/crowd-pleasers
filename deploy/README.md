@@ -219,6 +219,30 @@ cd ~/crowd-pleasers/deploy && docker compose logs --since 1h crowd-pleasers | gr
   Network tab, a request's Timing has a **Server Timing** line (`app`), the
   server's own share of that request's time.
 
+## Reading old links again
+
+Dishes saved before the app kept a recipe page's details (times, author,
+description, category) can have their page read once more (design section 5,
+Dish details). The app stays running. First see what it would read, which reads
+nothing:
+
+```bash
+cd ~/crowd-pleasers/deploy && docker compose exec crowd-pleasers pnpm db:reread-links
+```
+
+Then read them. It is slow on purpose, about 8 minutes for 37 dishes: one
+request at a time, and at least 20 seconds between two requests to one site.
+
+```bash
+docker compose exec crowd-pleasers pnpm db:reread-links --write
+```
+
+It takes a snapshot before its first change, and says for each dish what it
+gained. If a site turned it away, the same command another day reads only what
+is left: what it has tried is kept in `reread-links.json` beside the database.
+`--limit 5` reads only the first five, and `--site smittenkitchen.com` only one
+site's.
+
 ## Snapshots and restore
 
 The server takes its daily snapshots into `/srv/crowd-pleasers/data-backups` as

@@ -146,6 +146,9 @@ server), never from the device clock.
 - `pnpm dev` — server (port 8787) plus client on the real server
 - `pnpm db:seed` — fill an empty `DATA_DIR` (default `./data`) with the dev dataset;
   `--reset` wipes it first
+- `pnpm db:reread-links` — list the dishes whose recipe page would be read again for its
+  details; `--write` reads them, slowly (`src/server/reread-links.ts`; design section 5,
+  Reading old links again). It makes real requests to recipe sites: try it on a copy.
 - `pnpm build` then `pnpm start` — production: one server on `PORT` serving everything
 - `pnpm check` — typecheck, lint, format check, unit tests
 - `pnpm e2e` — Playwright at phone and desktop sizes against the real server (reset before
