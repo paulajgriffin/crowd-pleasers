@@ -10,14 +10,14 @@ import { dishDetails } from './details';
 import { GROCERY_DAYS } from './groceries';
 import { recipeSource } from './sources';
 import { suggestDishes } from './suggestions';
-import { IdeaShelfKey } from './types';
+import { byTagOrder, dishLabels, foundBy, isAutoTag, isFiltering, passesFilter } from './tags';
+import { IdeaShelfKey, TAG_GROUPS } from './types';
 import {
   byDayOrder,
   compareDishes,
   cookStats,
   dishStats,
   householdOrder,
-  matchesQuery,
   perPersonAverages,
   pickCover,
   checkDeleteDish,
@@ -43,6 +43,8 @@ import type {
   DishRef,
   DishRow,
   DishStats,
+  DishTag,
+  DishTagRow,
   FeedbackRow,
   FeedItemRow,
   GroceriesView,
@@ -57,12 +59,17 @@ import type {
   PlanView,
   SiteRow,
   SuggestionsView,
+  TagList,
+  TagRow,
 } from './types';
 
 export interface Rows {
   household: HouseholdRow;
   people: PersonRow[];
   dishes: DishRow[];
+  /** The household's list of tags, and which dish has which (design section 5, Tags). */
+  tags: TagRow[];
+  dishTags: DishTagRow[];
   cooks: CookRow[];
   feedback: FeedbackRow[];
   photos: PhotoRow[];
@@ -120,6 +127,16 @@ export function createViews(
   const dishPhotoByDish = new Map(
     rows.photos.filter((p) => p.dishId != null).map((p) => [p.dishId!, p]),
   );
+
+  const tagsById = new Map(rows.tags.map((t) => [t.id, t]));
+  const tagIdsByDish = groupBy(rows.dishTags, (dt) => dt.dishId);
+  /** A dish's tags, in the groups' order and then the list's. */
+  function tagsOf(dishId: string): DishTag[] {
+    return (tagIdsByDish.get(dishId) ?? [])
+      .flatMap((dt) => tagsById.get(dt.tagId) ?? [])
+      .sort(byTagOrder)
+      .map((t) => ({ id: t.id, group: t.group, name: t.name }));
+  }
 
   const siteIconByHost = new Map(
     rows.sites.flatMap((s) =>
@@ -225,6 +242,7 @@ export function createViews(
       cookbookPage: row.cookbookPage,
       recipe: row.recipe,
       details: dishDetails(row),
+      tags: tagsOf(row.id),
       notes: row.notes,
       photo: photo ? photoUrls(photo) : null,
       siteIcon: siteIconOf(row),
@@ -314,8 +332,14 @@ export function createViews(
       // `last`: archived dishes after all the others, each group in the sort's order.
       const archivedLast = (a: { archived: boolean }, b: { archived: boolean }) =>
         Number(a.archived) - Number(b.archived);
+      // By relevance, a dish found by its name comes before one found by a tag or detail.
+      const byNameFirst = (a: { found: string }, b: { found: string }) =>
+        sort === 'relevance' ? Number(a.found !== 'name') - Number(b.found !== 'name') : 0;
+      // Tags and details are read only when the search or the filter needs them
+      // (design section 5, Tags, Finding dishes).
+      const searching = q.trim() !== '';
+      const filtering = isFiltering(query);
       return rows.dishes
-        .filter((d) => matchesQuery(d.name, q))
         .filter((d) =>
           archived === 'hide'
             ? d.archivedAt === null
@@ -323,17 +347,65 @@ export function createViews(
               ? d.archivedAt !== null
               : true,
         )
-        .map((d) => ({
-          id: d.id,
-          name: d.name,
-          cover: cover(d.id),
-          siteIcon: siteIconOf(d),
-          stats: statsOfDish(d.id),
-          archived: d.archivedAt !== null,
-          createdAt: d.createdAt,
-        }))
-        .sort((a, b) => archivedLast(a, b) || compare(a, b))
-        .map(({ createdAt: _added, ...item }) => item);
+        .flatMap((d) => {
+          let found: 'name' | 'label' = 'name';
+          if (searching || filtering) {
+            const details = dishDetails(d);
+            const tags = tagsOf(d.id);
+            if (
+              filtering &&
+              !passesFilter(
+                { tagIds: new Set(tags.map((t) => t.id)), ...details },
+                query,
+                (id) => tagsById.get(id)?.group,
+              )
+            ) {
+              return [];
+            }
+            const by = foundBy(d.name, dishLabels({ tags, ...details }), q);
+            if (by === null) return [];
+            found = by;
+          }
+          return [
+            {
+              id: d.id,
+              name: d.name,
+              cover: cover(d.id),
+              siteIcon: siteIconOf(d),
+              stats: statsOfDish(d.id),
+              archived: d.archivedAt !== null,
+              createdAt: d.createdAt,
+              found,
+            },
+          ];
+        })
+        .sort((a, b) => archivedLast(a, b) || byNameFirst(a, b) || compare(a, b))
+        .map(({ createdAt: _added, found: _found, ...item }) => item);
+    },
+
+    /**
+     * The household's list of tags (design section 5, Tags): every group in
+     * order, each tag with how many unarchived dishes have it.
+     */
+    tagList(): TagList {
+      const live = new Set(rows.dishes.filter((d) => d.archivedAt === null).map((d) => d.id));
+      const counts = new Map<string, number>();
+      for (const dt of rows.dishTags) {
+        if (live.has(dt.dishId)) counts.set(dt.tagId, (counts.get(dt.tagId) ?? 0) + 1);
+      }
+      const ordered = [...rows.tags].sort(byTagOrder);
+      return TAG_GROUPS.map((group) => ({
+        group,
+        tags: ordered
+          .filter((t) => t.group === group)
+          .map((t) => ({
+            id: t.id,
+            group,
+            name: t.name,
+            auto: isAutoTag(t.key),
+            dishCount: counts.get(t.id) ?? 0,
+          })),
+      }));
     },
 
     /** The Ideas shelves (design 6.9), every shelf in order, empty ones included. */

@@ -83,6 +83,9 @@ const Shelf = z.enum(['most-loved', 'try-something-new', 'bring-it-back', 'heavy
  */
 const Suggested = z.enum(['never', 'shares', 'rested']);
 
+/** A tag's group (the contract's TagGroup; design section 5, Tags). */
+const TagGroupName = z.enum(['main', 'kind', 'effort', 'free', 'occasion', 'ours']);
+
 const nothing = z.strictObject({});
 
 const server = <S extends z.ZodType>(detail: S) => ({ source: 'server' as const, detail });
@@ -100,6 +103,8 @@ export const USAGE_EVENTS = {
       hasRecipe: z.boolean(),
       /** Its link is a new recipe's (Discover), whichever screen saved it. */
       fromDiscover: z.boolean(),
+      /** How many tags it was saved with (design section 5, Tags; since 2026-12-10). */
+      tags: Count.optional(),
     }),
   ),
   dish_edited: server(nothing),
@@ -137,6 +142,14 @@ export const USAGE_EVENTS = {
   person_added: server(nothing),
   person_edited: server(nothing),
   person_removed: server(nothing),
+  /**
+   * A tag on the household's list (design section 5, Tags): its group, and
+   * whether it began as a starter tag. Removed: how many dishes it came off.
+   * Never its name. Added 2026-12-10 with Paula's OK.
+   */
+  tag_added: server(z.strictObject({ group: TagGroupName, starter: z.boolean() })),
+  tag_renamed: server(z.strictObject({ group: TagGroupName, starter: z.boolean() })),
+  tag_removed: server(z.strictObject({ group: TagGroupName, starter: z.boolean(), dishes: Count })),
   /** "Not for us" and its Undo. */
   new_recipe_hidden: server(z.strictObject({ itemId: UsageId })),
   new_recipe_shown: server(z.strictObject({ itemId: UsageId })),
@@ -189,6 +202,13 @@ export const USAGE_EVENTS = {
   person_picked: device(nothing),
   /** On the Plan or the Dishes list (the screen says which). Never the words. */
   dishes_searched: device(z.strictObject({ found: Count })),
+  /**
+   * The Dishes list filtered (design 6.4): how many courses, tags and diets are
+   * switched on, and how many dishes were found. Never which. Added 2026-12-10.
+   */
+  dishes_filtered: device(
+    z.strictObject({ courses: Count, tags: Count, diets: Count, found: Count }),
+  ),
   /** Cook pressed on the Plan: how many recipes the day has, and how many tabs opened. */
   cook_pressed: device(z.strictObject({ recipes: Count, opened: Count })),
   /**

@@ -13,7 +13,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
-import type { Recipe, StoredPreview } from '../../shared/types';
+import type { Recipe, StoredPreview, TagGroup } from '../../shared/types';
 
 export const household = sqliteTable('household', {
   id: text('id').primaryKey(),
@@ -59,8 +59,56 @@ export const dish = sqliteTable(
     updatedAt: text('updated_at').notNull(),
     /** Set while the dish is archived (design section 5, Archived dishes); null otherwise. */
     archivedAt: text('archived_at'),
+    /** When the app gave the dish its tags (design section 5, Tags); null until then. */
+    tagsAssignedAt: text('tags_assigned_at'),
   },
   (t) => [uniqueIndex('dish_name_unique').on(t.householdId, t.nameKey)],
+);
+
+/**
+ * A tag on the household's list (design section 5, Tags). The list starts as
+ * the starter list (shared/tags.ts): the migration that made this table gave
+ * it to the households there were, and `ensureHousehold` gives it to a new one.
+ */
+export const tag = sqliteTable(
+  'tag',
+  {
+    id: text('id').primaryKey(),
+    householdId: text('household_id')
+      .notNull()
+      .references(() => household.id),
+    /** One of TAG_GROUPS (shared/types.ts). */
+    group: text('tag_group').$type<TagGroup>().notNull(),
+    name: text('name').notNull(),
+    /** normalizeTagName(name). Always set with `name`. */
+    nameKey: text('name_key').notNull(),
+    /** The starter tag it began as, and so the rule that gives it; null for the household's own. */
+    key: text('key'),
+    /** Its place within its group. */
+    position: integer('position').notNull().default(0),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('tag_name_unique').on(t.householdId, t.nameKey),
+    check(
+      'tag_group_known',
+      sql`${t.group} IN ('main', 'kind', 'effort', 'free', 'occasion', 'ours')`,
+    ),
+  ],
+);
+
+/** A dish has a tag. Rows go with their dish, and with their tag. */
+export const dishTag = sqliteTable(
+  'dish_tag',
+  {
+    dishId: text('dish_id')
+      .notNull()
+      .references(() => dish.id, { onDelete: 'cascade' }),
+    tagId: text('tag_id')
+      .notNull()
+      .references(() => tag.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.dishId, t.tagId] }), index('dish_tag_tag_idx').on(t.tagId)],
 );
 
 /** One time a dish is on a day. Planned and cooked are the same record. */

@@ -40,6 +40,7 @@
  */
 import { addDays } from './dates';
 import { recipeFromText } from './recipe';
+import { assignTags, starterTagRows } from './tags';
 import type { Rows } from './views';
 import type {
   CookRow,
@@ -227,7 +228,10 @@ const dishLinkPreviews: Record<string, CannedPreview> = {
   },
 };
 
-type DishSeed = Omit<DishRow, 'householdId' | 'createdAt' | 'updatedAt' | 'archivedAt'> & {
+type DishSeed = Omit<
+  DishRow,
+  'householdId' | 'createdAt' | 'updatedAt' | 'archivedAt' | 'tagsAssignedAt'
+> & {
   photo?: keyof typeof fixturePhotoUrls;
   /**
    * Days relative to today that the dish was added: -1 is yesterday. Left
@@ -765,6 +769,18 @@ export const fixtureLinkPreviews: Record<string, CannedPreview> = {
 };
 
 /** An evening timestamp on a date, plus a few minutes so ordering is stable. */
+/** The id of a starter tag in the fixtures, by its key (shared/tags.ts). */
+export const fixtureTagId = (tag: string | { key: string }) =>
+  `tag-${typeof tag === 'string' ? tag : tag.key}`;
+
+/** Tags given by hand, by dish: the starter tags the app never gives. */
+const handTagSeeds: Record<string, string[]> = {
+  'd-mac': ['kids-pick'],
+  'd-soup': ['freezes-well', 'make-ahead'],
+  'd-salmon': ['dairy-free'],
+  'd-cheesecake': ['company-worthy'],
+};
+
 function stamp(date: IsoDate, minutes = 0): string {
   return new Date(Date.parse(`${date}T18:00:00.000Z`) + minutes * 60_000).toISOString();
 }
@@ -785,8 +801,25 @@ export function buildFixtures(
   const dishes: DishRow[] = dishSeeds.map(({ photo: _photo, added, ...d }, i) => {
     // In the list's order whatever the day: a later seed is the newer dish.
     const created = stamp(added === undefined ? origin : addDays(today, added), 10 + i);
-    return { ...d, householdId, createdAt: created, updatedAt: created, archivedAt: null };
+    return {
+      ...d,
+      householdId,
+      createdAt: created,
+      updatedAt: created,
+      archivedAt: null,
+      tagsAssignedAt: created,
+    };
   });
+
+  // Tags (design section 5, Tags; section 10): the starter list, every dish
+  // given its tags by the app's rules, and a few given by hand.
+  const tags = starterTagRows(householdId, fixtureTagId, stamp(origin, 5));
+  const dishTags = dishes.flatMap((d) =>
+    [...assignTags(d, tags), ...(handTagSeeds[d.id] ?? []).map(fixtureTagId)].map((tagId) => ({
+      dishId: d.id,
+      tagId,
+    })),
+  );
 
   const photos: PhotoRow[] = dishSeeds.flatMap((d) =>
     d.photo
@@ -835,6 +868,8 @@ export function buildFixtures(
     },
     people,
     dishes,
+    tags,
+    dishTags,
     cooks,
     feedback,
     photos,

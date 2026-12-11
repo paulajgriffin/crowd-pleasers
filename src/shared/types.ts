@@ -143,8 +143,43 @@ export const DishRow = z.object({
   updatedAt: Timestamp,
   /** Set while archived (design section 5, Archived dishes). Added 2026-11-15 with Paula's OK. */
   archivedAt: Timestamp.nullable(),
+  /**
+   * When the app gave the dish its tags (design section 5, Tags); null for a
+   * dish added before there were tags and not yet given them. Added 2026-12-10
+   * with Paula's OK.
+   */
+  tagsAssignedAt: Timestamp.nullable(),
 });
 export type DishRow = z.infer<typeof DishRow>;
+
+/** The six groups a tag can be in (design section 5, Tags), in the order they are shown. */
+export const TAG_GROUPS = ['main', 'kind', 'effort', 'free', 'occasion', 'ours'] as const;
+export const TagGroup = z.enum(TAG_GROUPS);
+export type TagGroup = z.infer<typeof TagGroup>;
+
+/** The longest a tag's name can be. */
+export const TAG_NAME_MAX = 30;
+
+/**
+ * A tag on the household's list (design section 5, Tags). `key` names the
+ * starter tag it began as, and so the rule that gives it to a dish; null for a
+ * tag the household made. Added 2026-12-10 with Paula's OK.
+ */
+export const TagRow = z.object({
+  id: Id,
+  householdId: Id,
+  group: TagGroup,
+  name: z.string(),
+  key: z.string().nullable(),
+  /** Its place within its group; only the order matters. */
+  position: z.number().int(),
+  createdAt: Timestamp,
+});
+export type TagRow = z.infer<typeof TagRow>;
+
+/** A dish has a tag. */
+export const DishTagRow = z.object({ dishId: Id, tagId: Id });
+export type DishTagRow = z.infer<typeof DishTagRow>;
 
 /** One time a dish is on a day. Planned and cooked are the same record. */
 export const CookRow = z.object({
@@ -392,6 +427,28 @@ export const DaySheet = z.object({
 });
 export type DaySheet = z.infer<typeof DaySheet>;
 
+/** The courses a dish can be (design section 5, Dish details). */
+export const COURSES = [
+  'Main',
+  'Side',
+  'Breakfast',
+  'Bread',
+  'Dessert',
+  'Snack or starter',
+  'Sauce or condiment',
+  'Drink',
+] as const;
+export const Course = z.enum(COURSES);
+export type Course = z.infer<typeof Course>;
+
+/** The diets a dish can be marked as suiting; never worked out by the app. */
+export const DIETS = ['Vegetarian', 'Vegan', 'Gluten-free'] as const;
+export const Diet = z.enum(DIETS);
+export type Diet = z.infer<typeof Diet>;
+
+/** The most tags, courses or diets one list can be filtered by. */
+export const DISH_FILTER_MAX = 100;
+
 /** One row of GET /api/dishes. */
 export const DishListItem = z.object({
   id: Id,
@@ -425,6 +482,15 @@ export const DishQuery = z.object({
   q: z.string().optional(),
   sort: DishSort.optional(),
   archived: DishArchivedFilter.optional(),
+  /**
+   * The filter (design section 5, Tags, Finding dishes): tag ids, courses and
+   * diets. Within the courses and within a group of tags a dish needs any one;
+   * across them it needs all; of free-of tags and diets it needs every one.
+   * An id that is not on the household's list is ignored. Added 2026-12-10.
+   */
+  tags: z.array(Id).max(DISH_FILTER_MAX).optional(),
+  courses: z.array(Course).max(DISH_FILTER_MAX).optional(),
+  diets: z.array(Diet).max(DISH_FILTER_MAX).optional(),
 });
 export type DishQuery = z.infer<typeof DishQuery>;
 
@@ -569,25 +635,6 @@ export const CalendarLink = z.object({
 });
 export type CalendarLink = z.infer<typeof CalendarLink>;
 
-/** The courses a dish can be (design section 5, Dish details). */
-export const COURSES = [
-  'Main',
-  'Side',
-  'Breakfast',
-  'Bread',
-  'Dessert',
-  'Snack or starter',
-  'Sauce or condiment',
-  'Drink',
-] as const;
-export const Course = z.enum(COURSES);
-export type Course = z.infer<typeof Course>;
-
-/** The diets a dish can be marked as suiting; never worked out by the app. */
-export const DIETS = ['Vegetarian', 'Vegan', 'Gluten-free'] as const;
-export const Diet = z.enum(DIETS);
-export type Diet = z.infer<typeof Diet>;
-
 /** The details the app works out when a dish has none stored. */
 export const WorkedOutDetail = z.enum(['course', 'cuisine', 'method']);
 export type WorkedOutDetail = z.infer<typeof WorkedOutDetail>;
@@ -612,6 +659,23 @@ export const DishDetails = z.object({
 });
 export type DishDetails = z.infer<typeof DishDetails>;
 
+/** A tag as a dish shows it (design section 5, Tags). */
+export const DishTag = z.object({ id: Id, group: TagGroup, name: z.string() });
+export type DishTag = z.infer<typeof DishTag>;
+
+/** A tag on the household's list, as GET /api/tags gives it. */
+export const Tag = DishTag.extend({
+  /** The app gives it to a dish by itself when the dish is added. */
+  auto: z.boolean(),
+  /** How many unarchived dishes have it. */
+  dishCount: z.number().int(),
+});
+export type Tag = z.infer<typeof Tag>;
+
+/** GET /api/tags: the household's list, every group in order, empty ones included. */
+export const TagList = z.array(z.object({ group: TagGroup, tags: z.array(Tag) }));
+export type TagList = z.infer<typeof TagList>;
+
 export const Dish = z.object({
   id: Id,
   name: z.string(),
@@ -622,6 +686,8 @@ export const Dish = z.object({
   recipe: Recipe.nullable(),
   /** Added 2026-12-07 with Paula's OK (design section 5, Dish details). */
   details: DishDetails,
+  /** In the groups' order, then the list's (design section 5, Tags). Added 2026-12-10 with Paula's OK. */
+  tags: z.array(DishTag),
   notes: z.string().nullable(),
   /** The dish's own photo, not the derived cover. */
   photo: Photo.nullable(),
@@ -679,6 +745,13 @@ export const DishCreate = z.object({
   notes: optionalText,
   /** A link-preview image to download and store as the dish photo. */
   photoFromUrl: z.string().url().nullable().optional(),
+  /**
+   * The dish's tags (design section 5, Tags). Left out when a dish is added,
+   * the app gives it its tags; sent, they are stored as they are. On an edit
+   * they replace the dish's tags. An id not on the household's list is ignored.
+   * Added 2026-12-10 with Paula's OK.
+   */
+  tagIds: z.array(Id).max(200).optional(),
 });
 export type DishCreate = z.input<typeof DishCreate>;
 
@@ -737,6 +810,20 @@ export type PersonCreate = z.input<typeof PersonCreate>;
 /** PATCH /api/people/:id */
 export const PersonUpdate = PersonCreate.partial();
 export type PersonUpdate = z.input<typeof PersonUpdate>;
+
+const TagName = z
+  .string()
+  .trim()
+  .min(1, 'Give the tag a name.')
+  .max(TAG_NAME_MAX, `Keep a tag's name to ${TAG_NAME_MAX} characters or fewer.`);
+
+/** POST /api/tags */
+export const TagCreate = z.object({ group: TagGroup, name: TagName });
+export type TagCreate = z.input<typeof TagCreate>;
+
+/** PATCH /api/tags/:id — rename. */
+export const TagUpdate = z.object({ name: TagName });
+export type TagUpdate = z.input<typeof TagUpdate>;
 
 /** POST /api/link-preview */
 export const LinkPreviewRequest = z.object({ url: z.string().url() });

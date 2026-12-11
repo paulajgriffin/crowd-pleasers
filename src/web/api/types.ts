@@ -34,6 +34,10 @@ import type {
   Photo,
   PlanView,
   SuggestionsView,
+  Tag,
+  TagCreate,
+  TagList,
+  TagUpdate,
   UsageReport,
 } from '../../shared/types';
 import type { DashDays, DashView } from '../../shared/dash';
@@ -56,7 +60,7 @@ export interface Api {
     remove(id: string): Promise<void>;
   };
   dishes: {
-    /** GET /api/dishes?q=&sort=&archived= */
+    /** GET /api/dishes?q=&sort=&archived=, and the filter: &tag=&course=&diet= (each may repeat). */
     list(query?: DishQuery): Promise<DishListItem[]>;
     /** GET /api/dishes/:id */
     get(id: string): Promise<DishDetail>;
@@ -74,6 +78,17 @@ export interface Api {
     setPhoto(id: string, file: Blob): Promise<Photo>;
     /** DELETE /api/dishes/:id/photo */
     removePhoto(id: string): Promise<void>;
+  };
+  // --- Tags (design section 5, Tags) ---------------------------------------
+  tags: {
+    /** GET /api/tags — the household's list, every group in order. */
+    list(): Promise<TagList>;
+    /** POST /api/tags — `conflict` if the name is on the list, in any group. */
+    create(input: TagCreate): Promise<Tag>;
+    /** PATCH /api/tags/:id — rename; the same refusal. */
+    rename(id: string, input: TagUpdate): Promise<Tag>;
+    /** DELETE /api/tags/:id — it comes off every dish. */
+    remove(id: string): Promise<void>;
   };
   /** POST /api/link-preview — never throws for an unreadable page; returns nulls. */
   linkPreview(url: string): Promise<LinkPreview>;

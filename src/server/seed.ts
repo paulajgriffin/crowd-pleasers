@@ -8,7 +8,9 @@
  * New recipes (Discover) are stored with their previews; the seed never reads
  * the real feeds (design section 10).
  */
+import { eq } from 'drizzle-orm';
 import { normalizeDishName } from '../shared/rules';
+import { normalizeTagName } from '../shared/tags';
 import { buildFixtures, fixtureSiteIconUrls } from '../shared/fixtures';
 import type { HouseholdRow } from '../shared/types';
 import type { Db } from './db/client';
@@ -17,11 +19,13 @@ import {
   dayNote,
   dish,
   feedback,
+  dishTag,
   feedItem,
   household,
   person,
   photo,
   site,
+  tag,
 } from './db/schema';
 import { householdToday } from './household';
 import type { PhotoStore } from './photos';
@@ -102,6 +106,15 @@ export async function seed(db: Db, store: PhotoStore, opts: SeedOptions) {
         .values({ ...d, householdId: hid, nameKey: normalizeDishName(d.name) })
         .run();
     }
+    // The fixtures' list of tags takes the place of the household's own (the
+    // starter list a new household is given), so the dishes' tags point at it.
+    tx.delete(tag).where(eq(tag.householdId, hid)).run();
+    for (const t of rows.tags) {
+      tx.insert(tag)
+        .values({ ...t, householdId: hid, nameKey: normalizeTagName(t.name) })
+        .run();
+    }
+    for (const dt of rows.dishTags) tx.insert(dishTag).values(dt).run();
     for (const c of rows.cooks) {
       tx.insert(cook)
         .values({ ...c, householdId: hid })

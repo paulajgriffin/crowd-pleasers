@@ -19,6 +19,7 @@ import { people } from './people';
 import { photos } from './photos';
 import { plan } from './plan';
 import { suggestions } from './suggestions';
+import { tags } from './tags';
 import { usage } from './usage';
 
 export function createHttpApi(): Api {
@@ -26,6 +27,7 @@ export function createHttpApi(): Api {
     bootstrap: () => request<Bootstrap>('GET', '/bootstrap'),
     people,
     dishes,
+    tags,
     linkPreview,
     plan,
     cooks,

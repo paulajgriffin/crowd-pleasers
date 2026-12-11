@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
 import { recipeToText } from '../../src/shared/recipe';
+import { normalizeTagName, starterTagRows } from '../../src/shared/tags';
 import { Recipe } from '../../src/shared/types';
 
 const migration = (name: string) =>
@@ -67,7 +68,7 @@ describe('the usage log (0010)', () => {
     const db = new Database(':memory:');
     db.pragma('foreign_keys = ON');
     const before = all.filter((name) => name < '0010');
-    expect(all.filter((name) => name >= '0010')).toEqual(['0010_usage_log']);
+    expect(all.filter((name) => name.startsWith('0010'))).toEqual(['0010_usage_log']);
     for (const name of before) run(db, name);
     db.prepare("INSERT INTO household (id, name, timezone) VALUES ('h', 'Home', 'UTC')").run();
     db.prepare(
@@ -139,5 +140,53 @@ describe('the usage log (0010)', () => {
     ).toEqual({ event_time: 1796700600000000, kind: 'integer', detail: '{}' });
     // Only the server or a device records an event.
     expect(() => insert.run('e2', 1796700600000001, 'elsewhere')).toThrow(/CHECK/);
+  });
+});
+
+describe('tags (0011)', () => {
+  const all = readdirSync(new URL('../../src/server/db/migrations/', import.meta.url))
+    .filter((f) => f.endsWith('.sql'))
+    .sort()
+    .map((f) => f.replace(/\.sql$/, ''));
+
+  it('gives each household there already is the starter list, and leaves its dishes without tags', () => {
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    expect(all.filter((name) => name >= '0011')).toEqual(['0011_tags']);
+    for (const name of all.filter((n) => n < '0011')) run(db, name);
+    db.prepare("INSERT INTO household (id, name, timezone) VALUES ('h', 'Home', 'UTC')").run();
+    db.prepare("INSERT INTO household (id, name, timezone) VALUES ('h2', 'Other', 'UTC')").run();
+    db.prepare(
+      `INSERT INTO dish (id, household_id, name, name_key, created_at, updated_at)
+       VALUES ('d', 'h', 'Chicken soup', 'chicken soup', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')`,
+    ).run();
+
+    run(db, '0011_tags');
+
+    // The migration's list is the shared code's starter list, to the letter.
+    const expected = starterTagRows('h', (t) => t.key, '').map((t) => ({
+      tag_group: t.group,
+      name: t.name,
+      name_key: normalizeTagName(t.name),
+      key: t.key,
+      position: t.position,
+    }));
+    for (const household of ['h', 'h2']) {
+      const rows = db
+        .prepare(
+          `SELECT tag_group, name, name_key, key, position FROM tag WHERE household_id = ? ORDER BY rowid`,
+        )
+        .all(household);
+      expect(rows).toEqual(expected);
+    }
+    const ids = db.prepare('SELECT id FROM tag').pluck().all();
+    expect(new Set(ids).size).toBe(expected.length * 2);
+    expect(db.prepare('SELECT created_at FROM tag LIMIT 1').pluck().get()).toMatch(
+      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/,
+    );
+
+    // A dish from before has no tags and is marked as never given them (pnpm db:assign-tags).
+    expect(db.prepare('SELECT tags_assigned_at FROM dish').pluck().all()).toEqual([null]);
+    expect(db.prepare('SELECT count(*) FROM dish_tag').pluck().get()).toBe(0);
   });
 });

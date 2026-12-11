@@ -72,7 +72,8 @@ export function AddDishButton({
 /**
  * The search of "Add from the day": the field's text, and the dishes whose
  * name contains it, names starting with it first, then most recently cooked,
- * archived dishes last (design 6.1). `scope` is what the search is for (a
+ * then those found by a tag or detail (design section 5, Tags), archived
+ * dishes last (design 6.1). `scope` is what the search is for (a
  * day): the field starts empty again when it changes.
  */
 export function useDishSearch(scope = '') {
@@ -97,7 +98,14 @@ export function useDishSearch(scope = '') {
   // Results fetched for an earlier, shorter text are still right once filtered
   // by the current text; the "new dish" row waits until the search has caught up.
   const settled = q !== '' && query === q && !search.isPlaceholderData && search.isSuccess;
-  const dishes = q === '' ? [] : (search.data ?? []).filter((d) => matchesQuery(d.name, q));
+  // (Only by name: a dish found by a tag or detail shows once the search has caught up,
+  // since the page cannot tell which those are. Design section 5, Tags, Finding dishes.)
+  const dishes =
+    q === ''
+      ? []
+      : settled
+        ? search.data
+        : (search.data ?? []).filter((d) => matchesQuery(d.name, q));
   /** A dish with exactly this name exists, so the text is not offered as a new dish. */
   const exists = (search.data ?? []).some(
     (d) => normalizeDishName(d.name) === normalizeDishName(q),

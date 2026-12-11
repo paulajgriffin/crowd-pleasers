@@ -28,6 +28,7 @@ import { peopleRoutes } from './routes/people';
 import { planRoutes } from './routes/plan';
 import { ratingRoutes } from './routes/rating';
 import { suggestionsRoutes } from './routes/suggestions';
+import { tagsRoutes } from './routes/tags';
 import { usageRoutes } from './routes/usage';
 import { testingRoutes } from './testing';
 import { requestTiming, type RequestTimingOptions } from './timing';
@@ -103,6 +104,7 @@ export function createApp({
   api.route('/', bootstrapRoutes()); // core
   api.route('/', peopleRoutes()); // A1
   api.route('/', dishesRoutes()); // A1
+  api.route('/', tagsRoutes()); // Tags (design section 5)
   api.route('/', planRoutes()); // A2
   api.route('/', ratingRoutes()); // A3
   api.route('/', ideasRoutes()); // Ideas (design 6.9)

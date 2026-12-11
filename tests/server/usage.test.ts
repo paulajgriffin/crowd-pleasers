@@ -297,12 +297,13 @@ describe('a change writes its event', () => {
       [
         'dish_created',
         { dish: fromFeed.id },
-        { hasLink: true, hasRecipe: true, fromDiscover: true },
+        // One tag, by the app's rules: Chicken (design section 5, Tags).
+        { hasLink: true, hasRecipe: true, fromDiscover: true, tags: 1 },
       ],
       [
         'dish_created',
         { dish: typed.id },
-        { hasLink: false, hasRecipe: false, fromDiscover: false },
+        { hasLink: false, hasRecipe: false, fromDiscover: false, tags: 0 },
       ],
       ['dish_edited', { dish: typed.id }, {}],
       ['dish_photo_set', { dish: typed.id }, {}],

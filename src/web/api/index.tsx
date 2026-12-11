@@ -52,6 +52,7 @@ export const queryKeys = {
   dishes: (q: string, sort: string, archived: DishArchivedFilter = 'hide') =>
     ['dishes', q, sort, archived] as const,
   dish: (id: string) => ['dish', id] as const,
+  tags: ['tags'] as const,
   ideas: ['ideas'] as const,
   suggestions: ['suggestions'] as const,
   dash: (days: string) => ['internal-dash', days] as const,

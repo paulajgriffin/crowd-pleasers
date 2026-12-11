@@ -241,11 +241,14 @@ describe('POST /api/dishes', () => {
         description: null,
         workedOut: ['course'],
       },
+      // Given by the app when the dish was added (design section 5, Tags).
+      tags: [{ id: d.tags[0]?.id, group: 'kind', name: 'Pasta and noodles' }],
       notes: null,
       photo: null,
       siteIcon: null,
     });
     const row = t.db.select().from(dish).where(eq(dish.id, d.id)).get()!;
+    expect(row.tagsAssignedAt).toBe(t.clock.now.toISOString());
     expect(row.nameKey).toBe('pad thai');
     expect(row.householdId).toBe(t.household.id);
     expect(row.createdAt).toBe(t.clock.now.toISOString());

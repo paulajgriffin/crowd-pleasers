@@ -10,7 +10,18 @@ import { eq } from 'drizzle-orm';
 import type { HouseholdRow } from '../../shared/types';
 import { createViews, serverPhotoUrls, type Rows } from '../../shared/views';
 import type { Db } from './client';
-import { cook, dayNote, dish, feedback, feedItem, person, photo, site } from './schema';
+import {
+  cook,
+  dayNote,
+  dish,
+  dishTag,
+  feedback,
+  feedItem,
+  person,
+  photo,
+  site,
+  tag,
+} from './schema';
 
 /** Every row belonging to the household. */
 export function loadRows(db: Db, household: HouseholdRow): Rows {
@@ -25,6 +36,20 @@ export function loadRows(db: Db, household: HouseholdRow): Rows {
       .where(eq(dish.householdId, hid))
       .all()
       .map(({ nameKey: _key, ...d }) => d),
+    tags: db
+      .select()
+      .from(tag)
+      .where(eq(tag.householdId, hid))
+      .all()
+      .map(({ nameKey: _key, ...t }) => t),
+    // dish_tag has no household column; scope it through its tag.
+    dishTags: db
+      .select({ dt: dishTag })
+      .from(dishTag)
+      .innerJoin(tag, eq(dishTag.tagId, tag.id))
+      .where(eq(tag.householdId, hid))
+      .all()
+      .map((r) => r.dt),
     cooks,
     // feedback has no household column; scope it through its cook.
     feedback: db

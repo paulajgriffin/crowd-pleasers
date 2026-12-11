@@ -34,6 +34,7 @@ import { fetchImage } from '../fetch-guard';
 import { fetchLinkPreview } from '../link-preview';
 import { readUpload } from '../photos';
 import { ensureSiteIcon } from '../site-icons';
+import { assignDishTags, setDishTags } from '../tags';
 
 type C = Context<AppEnv>;
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
@@ -207,12 +208,20 @@ function isNewRecipeLink(c: C, link: string | null | undefined): boolean {
 export function dishesRoutes() {
   const r = new Hono<AppEnv>();
 
-  // List or search: DishQuery (q, sort, archived) → DishListItem[].
+  // List or search: DishQuery (q, sort, archived, and the filter) → DishListItem[].
   r.get('/dishes', (c) => {
+    // The filter's three lists are repeated parameters: ?tag=a&tag=b&course=Side.
+    const many = (name: string) => {
+      const values = c.req.queries(name) ?? [];
+      return values.length > 0 ? values : undefined;
+    };
     const query = parse(DishQuery, {
       q: c.req.query('q'),
       sort: c.req.query('sort'),
       archived: c.req.query('archived'),
+      tags: many('tag'),
+      courses: many('course'),
+      diets: many('diet'),
     });
     return c.json(c.var.views().dishList(query));
   });
@@ -224,11 +233,13 @@ export function dishesRoutes() {
     enforce(checkDishLink(data.linkUrl));
     assertUniqueName(c, data.name);
     const photoId = await beforeSave(c, data);
+    let tagCount = 0;
     const id = await writeDish(
       c,
       (tx) => {
         const now = c.var.now();
         const id = c.var.newId();
+        const hid = c.var.household.id;
         tx.insert(dish)
           .values({
             id,
@@ -243,8 +254,21 @@ export function dishesRoutes() {
             ...dishFields(data),
             createdAt: now,
             updatedAt: now,
+            tagsAssignedAt: now,
           })
           .run();
+        // Its tags, once (design section 5, Tags): the ones the form showed, or
+        // for a dish added without the form, the ones the app's rules give.
+        tagCount =
+          data.tagIds !== undefined
+            ? setDishTags(tx, hid, id, data.tagIds)
+            : assignDishTags(
+                tx,
+                hid,
+                id,
+                { name: data.name.trim(), recipe: data.recipe ?? null },
+                now,
+              ).length;
         return id;
       },
       data.name,
@@ -257,6 +281,7 @@ export function dishesRoutes() {
         hasLink: data.linkUrl != null,
         hasRecipe: hasRecipeText(data.recipe),
         fromDiscover: isNewRecipeLink(c, data.linkUrl),
+        tags: tagCount,
       },
     );
     return c.json(dishView(c, id), 201);
@@ -281,6 +306,8 @@ export function dishesRoutes() {
           .set({ ...dishFields(data), updatedAt: c.var.now() })
           .where(eq(dish.id, row.id))
           .run();
+        // Only the household changes a dish's tags once it is added (design section 5, Tags).
+        if (data.tagIds !== undefined) setDishTags(tx, c.var.household.id, row.id, data.tagIds);
         return row.id;
       },
       data.name,

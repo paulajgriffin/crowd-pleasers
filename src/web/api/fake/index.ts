@@ -9,6 +9,13 @@ import { isIsoDate } from '../../../shared/dates';
 import { fixtureLinkPreviews } from '../../../shared/fixtures';
 import { recipeFromJsonLd } from '../../../shared/recipe';
 import {
+  assignTags,
+  duplicateTagNameMessage,
+  nextTagPosition,
+  normalizeTagName,
+  starterKeyFor,
+} from '../../../shared/tags';
+import {
   byDayOrder,
   checkAddCook,
   checkDeleteDish,
@@ -34,6 +41,8 @@ import {
   FeedbackPatch,
   PersonCreate,
   PersonUpdate,
+  TagCreate,
+  TagUpdate,
   type DishRow,
   type FeedbackRow,
   type PhotoRow,
@@ -117,6 +126,29 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
     rows.cooks = rows.cooks.filter((c) => c.id !== cookId);
   }
 
+  /** Replace a dish's tags; ids not on the household's list are ignored. */
+  function setDishTags(dishId: string, tagIds: readonly string[]) {
+    const known = new Set(rows.tags.map((t) => t.id));
+    rows.dishTags = [
+      ...rows.dishTags.filter((dt) => dt.dishId !== dishId),
+      ...[...new Set(tagIds)].filter((id) => known.has(id)).map((tagId) => ({ dishId, tagId })),
+    ];
+  }
+
+  const findTag = (id: string) => rows.tags.find((t) => t.id === id) ?? notFound('tag');
+  const tagView = (id: string) =>
+    store
+      .views()
+      .tagList()
+      .flatMap((g) => g.tags)
+      .find((t) => t.id === id)!;
+  function assertUniqueTagName(name: string, exceptId?: string) {
+    const key = normalizeTagName(name);
+    if (rows.tags.some((t) => t.id !== exceptId && normalizeTagName(t.name) === key)) {
+      throw new ApiError('conflict', duplicateTagNameMessage(name));
+    }
+  }
+
   function applyDishFields(dish: DishRow, input: z.output<typeof DishUpdate>) {
     if (input.name !== undefined) dish.name = input.name.trim();
     if (input.linkUrl !== undefined) dish.linkUrl = input.linkUrl;
@@ -187,9 +219,12 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
           createdAt: now,
           updatedAt: now,
           archivedAt: null,
+          tagsAssignedAt: now,
         };
         applyDishFields(dish, data);
         rows.dishes.push(dish);
+        // Its tags, once (design section 5, Tags): the form's, or the app's rules'.
+        setDishTags(dish.id, data.tagIds ?? assignTags(dish, rows.tags));
         if (data.photoFromUrl) setDishPhotoFrom(dish.id, data.photoFromUrl);
         return respond(store.views().dish(dish.id)!);
       },
@@ -199,6 +234,7 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
         enforce(checkDishLink(data.linkUrl));
         if (data.name !== undefined) assertUniqueName(data.name, id);
         applyDishFields(dish, data);
+        if (data.tagIds !== undefined) setDishTags(id, data.tagIds);
         if (data.photoFromUrl) setDishPhotoFrom(id, data.photoFromUrl);
         return respond(store.views().dish(id)!);
       },
@@ -209,6 +245,7 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
         const photo = dishPhoto(id);
         if (photo) removePhotoRow(photo.id);
         rows.dishes = rows.dishes.filter((d) => d.id !== id);
+        rows.dishTags = rows.dishTags.filter((dt) => dt.dishId !== id);
         return respond(undefined);
       },
       async archive(id) {
@@ -236,6 +273,40 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
         findDish(id);
         const photo = dishPhoto(id);
         if (photo) removePhotoRow(photo.id);
+        return respond(undefined);
+      },
+    },
+
+    tags: {
+      async list() {
+        return respond(store.views().tagList());
+      },
+      async create(input) {
+        const data = parse(TagCreate, input);
+        assertUniqueTagName(data.name);
+        const tag = {
+          id: store.newId('tag'),
+          householdId: rows.household.id,
+          group: data.group,
+          name: data.name,
+          key: starterKeyFor(data.group, data.name),
+          position: nextTagPosition(rows.tags, data.group),
+          createdAt: store.now(),
+        };
+        rows.tags.push(tag);
+        return respond(tagView(tag.id));
+      },
+      async rename(id, input) {
+        const data = parse(TagUpdate, input);
+        const tag = findTag(id);
+        assertUniqueTagName(data.name, id);
+        tag.name = data.name;
+        return respond(tagView(id));
+      },
+      async remove(id) {
+        findTag(id);
+        rows.tags = rows.tags.filter((t) => t.id !== id);
+        rows.dishTags = rows.dishTags.filter((dt) => dt.tagId !== id);
         return respond(undefined);
       },
     },

@@ -9,7 +9,14 @@ export const dishes: Api['dishes'] = {
   list: (q = {}) =>
     request<DishListItem[]>(
       'GET',
-      `/dishes${query({ q: q.q, sort: q.sort, archived: q.archived })}`,
+      `/dishes${query({
+        q: q.q,
+        sort: q.sort,
+        archived: q.archived,
+        tag: q.tags,
+        course: q.courses,
+        diet: q.diets,
+      })}`,
     ),
   get: (id) => request<DishDetail>('GET', one(id)),
   create: (input) => request<Dish>('POST', '/dishes', input),

@@ -67,10 +67,16 @@ export function upload<T>(method: 'POST' | 'PUT', path: string, file: Blob): Pro
   return send<T>(`/api${path}`, { method, headers: usageHeaders(), body: form });
 }
 
-/** `?a=1&b=2`, skipping undefined values. */
-export function query(params: Record<string, string | undefined>): string {
+/** `?a=1&b=2`, skipping undefined values; a list repeats its name (`?tag=a&tag=b`). */
+export function query(params: Record<string, string | readonly string[] | undefined>): string {
   const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') q.set(k, v);
+  for (const [k, v] of Object.entries(params)) {
+    if (typeof v === 'string') {
+      if (v !== '') q.set(k, v);
+    } else {
+      for (const item of v ?? []) q.append(k, item);
+    }
+  }
   const s = q.toString();
   return s ? `?${s}` : '';
 }
