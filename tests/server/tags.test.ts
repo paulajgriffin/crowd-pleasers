@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { STARTER_TAGS } from '../../src/shared/tags';
 import { Dish, DishListItem, Tag, TagList, type ErrorBody } from '../../src/shared/types';
 import { dish, dishTag, tag, usageEvent } from '../../src/server/db/schema';
+import { assignIfUnassigned, unassignedDishes } from '../../src/server/tags';
 import { createTestServer } from '../helpers/server';
 
 let t: Awaited<ReturnType<typeof createTestServer>>;
@@ -362,5 +363,54 @@ describe('finding dishes', () => {
     await addDish({ name: 'Peanut noodles', tagIds: [dairy.id] });
     expect(await found(`tag=${dairy.id}`)).toEqual(['Peanut noodles', 'Rice bowls']);
     expect(await found(`tag=${dairy.id}&tag=${nuts.id}`)).toEqual(['Rice bowls']);
+  });
+});
+
+describe('dishes added before tags (pnpm db:assign-tags)', () => {
+  it('lists the dishes never given tags and gives each its tags once', async () => {
+    t = await createTestServer();
+    const old = t.make.dish({ name: 'Chicken noodle soup' });
+    const plain = t.make.dish({ name: 'Toast' });
+    const archived = t.make.dish({ name: 'Beef tacos', archivedAt: '2026-11-01T00:00:00.000Z' });
+    const added = await addDish({ name: 'Lamb kofta' });
+
+    const listed = unassignedDishes(t.db);
+    expect(listed.map((d) => [d.name, d.archived, d.tags.map((x) => x.name)])).toEqual([
+      ['Beef tacos', true, ['Beef', 'Tacos']],
+      ['Chicken noodle soup', false, ['Chicken', 'Soup or stew']],
+      ['Toast', false, []],
+    ]);
+    // Listing changed nothing.
+    expect(t.db.select().from(dishTag).all()).toHaveLength(1);
+
+    for (const d of listed) expect(assignIfUnassigned(t.db, d.id, 'now')).toBe(true);
+    const tagsOf = async (id: string) =>
+      names(Dish.parse((await t.api('GET', `/dishes/${id}`)).body));
+    expect(await tagsOf(old.id)).toEqual(['Chicken', 'Soup or stew']);
+    expect(await tagsOf(archived.id)).toEqual(['Beef', 'Tacos']);
+    expect(await tagsOf(plain.id)).toEqual([]);
+    expect(await tagsOf(added.id)).toEqual(['Lamb']);
+
+    // Done once: a dish with no tag to give is not listed again either.
+    expect(unassignedDishes(t.db)).toEqual([]);
+    expect(assignIfUnassigned(t.db, old.id, 'later')).toBe(false);
+    expect(t.db.select().from(dish).where(eq(dish.id, old.id)).get()!.tagsAssignedAt).toBe('now');
+  });
+
+  it('keeps a tag given by hand in the meantime, and leaves a dish saved with tags alone', async () => {
+    t = await createTestServer();
+    const old = t.make.dish({ name: 'Chicken noodle soup' });
+    const kids = await tagNamed("Kids' pick");
+    // Edited in the app without touching its tags: still never given any.
+    await t.api('PATCH', `/dishes/${old.id}`, { notes: 'Double it.' });
+    expect(unassignedDishes(t.db).map((d) => d.name)).toEqual(['Chicken noodle soup']);
+    // Given one by hand on the form: the app's are added to it.
+    await t.api('PATCH', `/dishes/${old.id}`, { tagIds: [kids.id] });
+    expect(assignIfUnassigned(t.db, old.id, 'now')).toBe(true);
+    expect(names(Dish.parse((await t.api('GET', `/dishes/${old.id}`)).body))).toEqual([
+      'Chicken',
+      'Soup or stew',
+      "Kids' pick",
+    ]);
   });
 });

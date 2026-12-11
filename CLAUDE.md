@@ -65,6 +65,12 @@ seems wrong, stop and say so; change it first, then the code.
   ingredients when nothing is stored (`workedOutDetails`); `dishDetails` is what the views
   show. A stored recipe may hold details alone, so ask `hasRecipeText` (`recipe.ts`), not
   `recipe != null`, whether a dish has a recipe to read.
+- `src/shared/tags.ts` — tags (design section 5, Tags): the six groups, the starter list a
+  household's list begins as, `assignedTagKeys` (the tags the app gives a dish, by word
+  lists over its name, ingredients and times), and how dishes are found by tag and detail
+  (`foundBy` for search, `passesFilter` for the Dishes list's filter). A dish gets its
+  tags **once, when it is added**, and they are stored; after that only the household
+  changes them. So nothing may recompute a dish's tags when it is shown or edited.
 - `src/shared/fixtures.ts` — the dev dataset (design section 10), relative to today.
 - `src/web/api` — the `Api` interface. Screens get it with `useApi()` and never call
   `fetch`. `VITE_API=http` (default) uses the real server; `VITE_API=fake` runs entirely
@@ -130,6 +136,10 @@ seems wrong, stop and say so; change it first, then the code.
 - `db/schema.ts` (Drizzle, SQLite), `db/client.ts` (opens and migrates),
   `db/rows.ts` (`loadRows`, `viewsFor`). Dish rows also store `name_key`
   (`normalizeDishName(name)`); set it whenever `name` is written.
+- `tags.ts` — tags in the database: `insertStarterTags` (a new household's list),
+  `assignDishTags` (the app's tags for a dish, once), `setDishTags` (the ones the form
+  sent). `routes/tags.ts` is the household's list: `GET/POST /api/tags`,
+  `PATCH/DELETE /api/tags/:id`.
 - `photos.ts` — `PhotoStore.save/remove` (rotate, strip, 1600px + 400px thumb) and
   `readUpload(c)` for multipart field `file`.
 - Schema changes: edit `db/schema.ts`, then `pnpm db:generate` (needs orchestrator OK).
@@ -149,6 +159,8 @@ server), never from the device clock.
 - `pnpm db:reread-links` — list the dishes whose recipe page would be read again for its
   details; `--write` reads them, slowly (`src/server/reread-links.ts`; design section 5,
   Reading old links again). It makes real requests to recipe sites: try it on a copy.
+- `pnpm db:assign-tags` — list the dishes never given tags (added before there were
+  any) with the tags each would get; `--write` gives them (design section 5, Tags).
 - `pnpm build` then `pnpm start` — production: one server on `PORT` serving everything
 - `pnpm check` — typecheck, lint, format check, unit tests
 - `pnpm e2e` — Playwright at phone and desktop sizes against the real server (reset before

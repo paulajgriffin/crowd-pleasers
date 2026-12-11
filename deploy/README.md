@@ -243,6 +243,26 @@ is left: what it has tried is kept in `reread-links.json` beside the database.
 `--limit 5` reads only the first five, and `--site smittenkitchen.com` only one
 site's.
 
+## Giving old dishes their tags
+
+A dish gets its tags when it is added (design section 5, Tags). Dishes added
+before there were tags have none until this is run, once. Run it after reading
+old links again (above), so that the Effort tags have times to read. The app
+stays running. First see what each dish would get, which changes nothing:
+
+```bash
+cd ~/crowd-pleasers/deploy && docker compose exec crowd-pleasers pnpm db:assign-tags
+```
+
+Then give them:
+
+```bash
+docker compose exec crowd-pleasers pnpm db:assign-tags --write
+```
+
+It takes a snapshot first. A dish it has done is not done again, so a second
+run does nothing; a tag it got wrong is changed on the dish's Edit page.
+
 ## Snapshots and restore
 
 The server takes its daily snapshots into `/srv/crowd-pleasers/data-backups` as

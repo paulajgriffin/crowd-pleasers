@@ -3,7 +3,7 @@
  * and giving a dish its tags. The rules themselves are in shared/tags.ts.
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { assignTags, normalizeTagName, starterTagRows } from '../shared/tags';
 import type { Recipe } from '../shared/types';
 import type { Db } from './db/client';
@@ -76,4 +76,56 @@ export function assignDishTags(
   );
   db.update(dish).set({ tagsAssignedAt: now }).where(eq(dish.id, dishId)).run();
   return given;
+}
+
+/** A dish that has never been given tags, with the tags the app's rules would give it. */
+export interface Unassigned {
+  id: string;
+  householdId: string;
+  name: string;
+  archived: boolean;
+  tags: { id: string; name: string }[];
+}
+
+/**
+ * The dishes added before there were tags (design section 5, Tags, Dishes
+ * added before tags): those never given any, by name, each with what the
+ * rules would give it now. Changes nothing.
+ */
+export function unassignedDishes(db: DbOrTx): Unassigned[] {
+  return db
+    .select()
+    .from(dish)
+    .where(isNull(dish.tagsAssignedAt))
+    .all()
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((d) => ({
+      id: d.id,
+      householdId: d.householdId,
+      name: d.name,
+      archived: d.archivedAt !== null,
+      tags: tagsFor(db, d.householdId, d),
+    }));
+}
+
+/**
+ * Give one such dish its tags, in one step. Returns false, and changes
+ * nothing, when it has been given tags meanwhile (someone saved it in the app).
+ */
+export function assignIfUnassigned(db: Db, dishId: string, now: string): boolean {
+  return db.transaction((tx) => {
+    const row = tx.select().from(dish).where(eq(dish.id, dishId)).get();
+    if (!row || row.tagsAssignedAt !== null) return false;
+    // Tags it was given by hand since are kept, with the app's added to them.
+    const had = tx
+      .select({ tagId: dishTag.tagId })
+      .from(dishTag)
+      .where(eq(dishTag.dishId, dishId))
+      .all()
+      .map((r) => r.tagId);
+    const given = tagsFor(tx, row.householdId, row).map((t) => t.id);
+    setDishTags(tx, row.householdId, dishId, [...had, ...given]);
+    tx.update(dish).set({ tagsAssignedAt: now }).where(eq(dish.id, dishId)).run();
+    return true;
+  });
 }
