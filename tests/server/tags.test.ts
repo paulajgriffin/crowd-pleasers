@@ -59,6 +59,7 @@ describe('the household’s list', () => {
       id: chicken.id,
       group: 'main',
       name: 'Chicken',
+      key: 'chicken',
       auto: true,
       dishCount: 0,
     });
@@ -74,6 +75,7 @@ describe('the household’s list', () => {
       id: made.id,
       group: 'ours',
       name: 'Lunchbox',
+      key: null,
       auto: false,
       dishCount: 0,
     });

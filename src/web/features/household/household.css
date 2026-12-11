@@ -57,6 +57,28 @@
   max-width: var(--reading-max);
   margin-top: var(--space-6);
 }
+/* Tags (design 6.7): each group's name and note, then its tags in a row that wraps. */
+.household__tags-section {
+  margin-top: var(--space-6);
+}
+.household__tag-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.household__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+@media (min-width: 900px) {
+  .household__tag-group {
+    display: grid;
+    grid-template-columns: 16rem minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
+  }
+}
 .household__remove {
   margin-right: auto;
 }

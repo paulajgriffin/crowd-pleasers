@@ -176,6 +176,19 @@
   max-width: 40rem;
   color: var(--ink-soft);
 }
+/* The Dishes list's filter line (design 6.4), between the tools and the list. */
+.dishes__filter {
+  margin-bottom: var(--space-4);
+}
+/* The dish's tags (design 6.5): a row of small labels that wraps. */
+.dish__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .dish__history {
   display: flex;
   flex-direction: column;

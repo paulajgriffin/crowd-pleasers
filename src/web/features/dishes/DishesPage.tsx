@@ -1,7 +1,9 @@
 /**
- * Design 6.4: a searchable, sortable list of every dish. Archived dishes
- * (design section 5) are in a view of their own, `/dishes?archived=1`.
+ * Design 6.4: a searchable, sortable list of every dish, filtered by course,
+ * tag and diet (design section 5, Tags). Archived dishes (design section 5)
+ * are in a view of their own, `/dishes?archived=1`, which has no filter.
  */
+import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { formatAgo } from '../../../shared/dates';
@@ -9,8 +11,9 @@ import type { DishListItem, DishSort } from '../../../shared/types';
 import { errorMessage, queryKeys, useApi } from '../../api';
 import { paths } from '../../app/paths';
 import { useSession } from '../../app/session';
-import { useSearchReport } from '../../app/usage';
+import { useSearchReport, useUsage } from '../../app/usage';
 import {
+  Button,
   ButtonLink,
   DishCard,
   EmptyState,
@@ -22,6 +25,15 @@ import {
   TextField,
   useIsWide,
 } from '../../ui';
+import {
+  DishFilter,
+  filterCount,
+  filterKey,
+  NO_FILTER,
+  readFilter,
+  writeFilter,
+  type FilterChoice,
+} from './DishFilter';
 import './dishes.css';
 
 type ListSort = Extract<DishSort, 'name' | 'average' | 'recent' | 'added'>;
@@ -49,12 +61,47 @@ export function DishesPage() {
   const archivedView = params.get('archived') === '1';
   const filter = archivedView ? 'only' : 'hide';
   const needle = q.trim();
+  // The filter (design 6.4) is kept in the address, like the search and the sort.
+  const chosen = archivedView ? NO_FILTER : readFilter(params);
+  const filtering = filterCount(chosen) > 0;
+  const chosenKey = filterKey(chosen);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const tags = useQuery({
+    queryKey: queryKeys.tags,
+    queryFn: () => api.tags.list(),
+    enabled: !archivedView,
+  });
 
   const dishes = useQuery({
-    queryKey: queryKeys.dishes(needle, sort, filter),
-    queryFn: () => api.dishes.list({ q: needle || undefined, sort, archived: filter }),
+    queryKey: queryKeys.dishes(needle, sort, filter, chosenKey),
+    queryFn: () =>
+      api.dishes.list({
+        q: needle || undefined,
+        sort,
+        archived: filter,
+        ...(filtering ? chosen : {}),
+      }),
     placeholderData: keepPreviousData,
   });
+  // A filtered list is reported once it shows: how many are switched on and
+  // how many dishes were found, never which (design section 5, Usage log).
+  const { track } = useUsage();
+  const reportedFilter = useRef('');
+  const foundCount = dishes.isSuccess && !dishes.isPlaceholderData ? dishes.data.length : undefined;
+  useEffect(() => {
+    if (chosenKey === '') {
+      reportedFilter.current = '';
+      return;
+    }
+    if (foundCount === undefined || reportedFilter.current === chosenKey) return;
+    reportedFilter.current = chosenKey;
+    const [tagIds, courses, diets] = JSON.parse(chosenKey) as [string[], string[], string[]];
+    track(
+      'dishes_filtered',
+      {},
+      { courses: courses.length, tags: tagIds.length, diets: diets.length, found: foundCount },
+    );
+  }, [chosenKey, foundCount, track]);
   // How many were found, never the words (design section 5, Usage log).
   useSearchReport(
     needle,
@@ -68,12 +115,13 @@ export function DishesPage() {
   });
   const archivedCount = archived.data?.length ?? 0;
 
-  const update = (next: { q?: string; sort?: ListSort }) => {
-    const merged = { q, sort, ...next };
+  const update = (next: { q?: string; sort?: ListSort; filter?: FilterChoice }) => {
+    const merged = { q, sort, filter: chosen, ...next };
     const out = new URLSearchParams();
     if (archivedView) out.set('archived', '1');
     if (merged.q) out.set('q', merged.q);
     if (merged.sort !== DEFAULT_SORT) out.set('sort', merged.sort);
+    if (!archivedView) writeFilter(out, merged.filter);
     setParams(out, { replace: true });
   };
 
@@ -117,10 +165,31 @@ export function DishesPage() {
         </div>
       </div>
 
+      {!archivedView && (
+        <div className="dishes__filter">
+          <DishFilter
+            open={filterOpen}
+            onToggle={setFilterOpen}
+            list={tags.data}
+            value={chosen}
+            onChange={(next) => update({ filter: next })}
+          />
+        </div>
+      )}
+
       {dishes.isPending ? (
         <Loading />
       ) : dishes.isError ? (
         <ErrorState message={errorMessage(dishes.error)} onRetry={() => dishes.refetch()} />
+      ) : list && list.length === 0 && filtering ? (
+        <EmptyState
+          icon="search"
+          title={
+            needle ? `No dishes match “${needle}” and the filter` : 'No dishes match the filter'
+          }
+          body="Switch something off, or clear the filter."
+          action={<Button onClick={() => update({ filter: NO_FILTER })}>Clear filter</Button>}
+        />
       ) : list && list.length === 0 && needle === '' && archivedView ? (
         <EmptyState
           icon="utensils"

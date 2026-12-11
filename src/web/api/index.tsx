@@ -49,8 +49,9 @@ export const queryKeys = {
   plan: (from: string, to: string) => ['plan', from, to] as const,
   cook: (id: string) => ['cook', id] as const,
   day: (date: string) => ['day', date] as const,
-  dishes: (q: string, sort: string, archived: DishArchivedFilter = 'hide') =>
-    ['dishes', q, sort, archived] as const,
+  /** `filter` is the Dishes list's filter as text (design 6.4); empty for none. */
+  dishes: (q: string, sort: string, archived: DishArchivedFilter = 'hide', filter = '') =>
+    ['dishes', q, sort, archived, filter] as const,
   dish: (id: string) => ['dish', id] as const,
   tags: ['tags'] as const,
   ideas: ['ideas'] as const,

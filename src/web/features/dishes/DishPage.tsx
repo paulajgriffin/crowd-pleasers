@@ -266,8 +266,20 @@ function DishView({
   ]
     .filter(Boolean)
     .join(' · ');
-  const description = d.description && (
-    <p className="cp-prose dish__description">{d.description}</p>
+  // The description, then the dish's tags as a row of small labels (design 6.5, Tags).
+  const description = (d.description || dish.tags.length > 0) && (
+    <>
+      {d.description && <p className="cp-prose dish__description">{d.description}</p>}
+      {dish.tags.length > 0 && (
+        <ul className="dish__tags" aria-label="Tags">
+          {dish.tags.map((tag) => (
+            <li key={tag.id}>
+              <Pill>{tag.name}</Pill>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
   );
   const source = hasSource && (
     <Section title="Source">

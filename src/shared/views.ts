@@ -402,6 +402,7 @@ export function createViews(
             id: t.id,
             group,
             name: t.name,
+            key: t.key,
             auto: isAutoTag(t.key),
             dishCount: counts.get(t.id) ?? 0,
           })),

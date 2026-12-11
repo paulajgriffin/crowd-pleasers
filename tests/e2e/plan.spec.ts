@@ -167,6 +167,17 @@ test('add an existing dish to a future day by search', async ({ page }, testInfo
   await expect(day(page, thu).getByRole('article')).toHaveCount(1);
 });
 
+test('the search finds a dish by a tag as well as by its name', async ({ page }, testInfo) => {
+  const today = await openPlan(page);
+  const field = await startAdding(page, testInfo, addDays(today, 3));
+  // Tagged Beef (design section 5, Tags); neither name has the word.
+  await field.fill('beef');
+  const results = adder(page, testInfo);
+  await expect(results).toContainText('Pot roast');
+  await expect(results).toContainText('Hamburgers');
+  await expect(results).not.toContainText('Miso salmon');
+});
+
 test('create a new dish by name from the search', async ({ page }, testInfo) => {
   test.skip(
     isDesktop(testInfo),

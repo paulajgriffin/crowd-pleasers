@@ -19,6 +19,7 @@ import {
   withExtras,
 } from '../../../shared/recipe';
 import { checkDishLink } from '../../../shared/rules';
+import { assignTags } from '../../../shared/tags';
 import type { Dish, DishDetail, JsonValue, Photo, RecipeDetailKey } from '../../../shared/types';
 import {
   errorMessage,
@@ -54,6 +55,7 @@ import {
   detailErrors,
   type DetailEdits,
 } from './DishDetailFields';
+import { DishTagFields } from './DishTagFields';
 import { cameFromDishPage } from './nav-state';
 import { isWebLink, sharedLink } from './shared-link';
 import './dishes.css';
@@ -236,6 +238,28 @@ function DishForm({
   // As they stand now, with a course, cuisine and method worked out from the
   // name and ingredients being typed where none is set.
   const shownDetails = dishDetails({ name: fields.name, recipe: recipeOf(fields) });
+
+  // --- Tags (design 6.6, Tags) ---
+  // A new dish's switches start as the app would set them and follow the name,
+  // the recipe and the times as they are typed; a dish being edited shows what
+  // it has. Either way a switch the person pressed stays as they left it.
+  const tagList = useQuery({ queryKey: queryKeys.tags, queryFn: () => api.tags.list() });
+  const [tagEdits, setTagEdits] = useState<Record<string, boolean>>({});
+  const [tagsOpen, setTagsOpen] = useState(false);
+  const selectedTags = (() => {
+    const all = (tagList.data ?? []).flatMap((g) => g.tags);
+    const on = new Set(
+      dish
+        ? dish.tags.map((t) => t.id)
+        : assignTags({ name: fields.name, recipe: recipeOf(fields) }, all),
+    );
+    for (const [id, pressed] of Object.entries(tagEdits)) {
+      if (pressed) on.add(id);
+      else on.delete(id);
+    }
+    // Only tags still on the list.
+    return new Set(all.filter((t) => on.has(t.id)).map((t) => t.id));
+  })();
   /** Set once a new dish exists, so a retry after a failed photo upload does not create it twice. */
   const createdId = useRef<string | null>(null);
 
@@ -376,6 +400,13 @@ function DishForm({
         recipe: recipeOf(f),
         notes: f.notes,
         photoFromUrl: photo.kind === 'fromUrl' ? photo.url : undefined,
+        // What shows at Save is what is stored. Left out when the list could not
+        // be read (the server then gives a new dish its tags itself), and on an
+        // edit that touched no switch.
+        tagIds:
+          tagList.data && (!dish || Object.keys(tagEdits).length > 0)
+            ? [...selectedTags]
+            : undefined,
       };
       const existingId = dish?.id ?? createdId.current;
       let id: string;
@@ -535,6 +566,16 @@ function DishForm({
             if ('total' in changed || 'handsOn' in changed) setTimeErrors({});
           }}
         />
+
+        {tagList.data && (
+          <DishTagFields
+            open={tagsOpen}
+            onToggle={setTagsOpen}
+            list={tagList.data}
+            selected={selectedTags}
+            onChange={(tagId, on) => setTagEdits((edits) => ({ ...edits, [tagId]: on }))}
+          />
+        )}
 
         <div className="cp-field" role="group" aria-labelledby="dish-form-photo">
           <span id="dish-form-photo" className="cp-field__label">

@@ -665,6 +665,8 @@ export type DishTag = z.infer<typeof DishTag>;
 
 /** A tag on the household's list, as GET /api/tags gives it. */
 export const Tag = DishTag.extend({
+  /** The starter tag it began as (shared/tags.ts), whatever it is called now; null for the household's own. */
+  key: z.string().nullable(),
   /** The app gives it to a dish by itself when the dish is added. */
   auto: z.boolean(),
   /** How many unarchived dishes have it. */

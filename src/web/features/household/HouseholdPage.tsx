@@ -1,8 +1,8 @@
 /**
  * Design 6.7: the household, read-only, with an Edit button per person.
  * Removing someone who has left feedback is refused by the Api; its message
- * is shown as is. Under the people, the household's calendar link, then
- * settings stored on this device.
+ * is shown as is. Under the people, the household's tags, its calendar link,
+ * then settings stored on this device.
  */
 import { useState, type FormEvent } from 'react';
 import type { Person } from '../../../shared/types';
@@ -26,6 +26,7 @@ import {
   ToggleChip,
 } from '../../ui';
 import { CalendarSection } from './CalendarSection';
+import { TagsSection } from './TagsSection';
 import './household.css';
 
 export function HouseholdPage() {
@@ -86,6 +87,10 @@ export function HouseholdPage() {
           ))}
         </ul>
       )}
+
+      <div className="household__tags-section">
+        <TagsSection />
+      </div>
 
       <div className="household__calendar">
         <CalendarSection />
