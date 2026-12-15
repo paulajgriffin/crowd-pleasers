@@ -62,7 +62,7 @@ const examples: { [N in UsageEventName]: Record<string, unknown> } = {
   app_shown: {},
   person_picked: {},
   dishes_searched: { found: 3 },
-  dishes_filtered: { courses: 1, tags: 2, diets: 0, found: 5 },
+  dishes_filtered: { courses: 1, cuisines: 1, methods: 0, tags: 2, diets: 0, found: 5 },
   cook_pressed: { recipes: 3, opened: 1 },
   dish_put_on_day: { control: 'ideas_card', shelf: 'most-loved', suggested: 'shares' },
   discover_opened: { itemId: 'n-1' },

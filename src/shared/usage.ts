@@ -207,7 +207,15 @@ export const USAGE_EVENTS = {
    * switched on, and how many dishes were found. Never which. Added 2026-12-10.
    */
   dishes_filtered: device(
-    z.strictObject({ courses: Count, tags: Count, diets: Count, found: Count }),
+    z.strictObject({
+      courses: Count,
+      // Since 2026-12-15; a page loaded before then sends neither.
+      cuisines: Count.optional(),
+      methods: Count.optional(),
+      tags: Count,
+      diets: Count,
+      found: Count,
+    }),
   ),
   /** Cook pressed on the Plan: how many recipes the day has, and how many tabs opened. */
   cook_pressed: device(z.strictObject({ recipes: Count, opened: Count })),

@@ -15,6 +15,8 @@ export const dishes: Api['dishes'] = {
         archived: q.archived,
         tag: q.tags,
         course: q.courses,
+        cuisine: q.cuisines,
+        method: q.methods,
         diet: q.diets,
       })}`,
     ),

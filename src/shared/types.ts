@@ -448,6 +448,9 @@ export type Diet = z.infer<typeof Diet>;
 
 /** The most tags, courses or diets one list can be filtered by. */
 export const DISH_FILTER_MAX = 100;
+/** A cuisine or a method to filter by: one of the app's, or a household's own word. */
+export const DISH_FILTER_WORD_MAX = 60;
+const FilterWord = z.string().trim().min(1).max(DISH_FILTER_WORD_MAX);
 
 /** One row of GET /api/dishes. */
 export const DishListItem = z.object({
@@ -483,13 +486,17 @@ export const DishQuery = z.object({
   sort: DishSort.optional(),
   archived: DishArchivedFilter.optional(),
   /**
-   * The filter (design section 5, Tags, Finding dishes): tag ids, courses and
-   * diets. Within the courses and within a group of tags a dish needs any one;
-   * across them it needs all; of free-of tags and diets it needs every one.
-   * An id that is not on the household's list is ignored. Added 2026-12-10.
+   * The filter (design section 5, Tags, Finding dishes): tag ids, courses,
+   * cuisines, methods and diets. Within the courses, the cuisines, the methods
+   * and within a group of tags a dish needs any one; across them it needs all;
+   * of free-of tags and diets it needs every one. An id that is not on the
+   * household's list is ignored; a cuisine or a method is matched ignoring
+   * case. Added 2026-12-10; cuisines and methods 2026-12-15.
    */
   tags: z.array(Id).max(DISH_FILTER_MAX).optional(),
   courses: z.array(Course).max(DISH_FILTER_MAX).optional(),
+  cuisines: z.array(FilterWord).max(DISH_FILTER_MAX).optional(),
+  methods: z.array(FilterWord).max(DISH_FILTER_MAX).optional(),
   diets: z.array(Diet).max(DISH_FILTER_MAX).optional(),
 });
 export type DishQuery = z.infer<typeof DishQuery>;

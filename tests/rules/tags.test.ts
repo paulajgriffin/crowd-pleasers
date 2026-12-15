@@ -7,6 +7,7 @@ import {
   byTagOrder,
   foundBy,
   isAutoTag,
+  meantBy,
   nextTagPosition,
   passesFilter,
   STARTER_TAGS,
@@ -286,6 +287,8 @@ describe('passesFilter', () => {
   const dish = {
     tagIds: new Set(['chicken', 'soup', 'dairy']),
     course: 'Main' as const,
+    cuisine: ['Italian', 'Sicilian'],
+    method: ['Sheet pan'],
     diets: ['Gluten-free' as const],
   };
 
@@ -321,5 +324,40 @@ describe('passesFilter', () => {
 
   it('ignores a tag that is no longer on the list', () => {
     expect(passesFilter(dish, { tags: ['gone'] }, groupOf)).toBe(true);
+  });
+
+  it('needs one of the cuisines and one of the methods, ignoring case', () => {
+    expect(passesFilter(dish, { cuisines: ['Italian'] }, groupOf)).toBe(true);
+    expect(passesFilter(dish, { cuisines: ['mexican', ' sicilian '] }, groupOf)).toBe(true);
+    expect(passesFilter(dish, { cuisines: ['Mexican'] }, groupOf)).toBe(false);
+    expect(passesFilter(dish, { methods: ['sheet pan'] }, groupOf)).toBe(true);
+    expect(passesFilter(dish, { methods: ['Grill'] }, groupOf)).toBe(false);
+    expect(passesFilter({ ...dish, cuisine: [] }, { cuisines: ['Italian'] }, groupOf)).toBe(false);
+  });
+
+  it('needs all of them across a diet, a cuisine and a tag', () => {
+    const chosen = { diets: ['Gluten-free' as const], cuisines: ['Italian'], tags: ['chicken'] };
+    expect(passesFilter(dish, chosen, groupOf)).toBe(true);
+    expect(passesFilter(dish, { ...chosen, cuisines: ['French'] }, groupOf)).toBe(false);
+    expect(passesFilter(dish, { ...chosen, tags: ['beef'] }, groupOf)).toBe(false);
+  });
+});
+
+describe('meantBy', () => {
+  it('is when every word typed begins one of the words', () => {
+    expect(meantBy('Vegan', 'veg')).toBe(true);
+    expect(meantBy('Vegetables', 'VEG')).toBe(true);
+    expect(meantBy('Sheet pan', 'sheet p')).toBe(true);
+    expect(meantBy('Sheet pan', 'pan')).toBe(true);
+    expect(meantBy('Gluten-free', 'free')).toBe(true);
+    expect(meantBy('Gluten-free', 'gluten-free')).toBe(true);
+    expect(meantBy('Soup or stew', 'stew soup')).toBe(true);
+  });
+
+  it('is not for the middle of a word, other words, or nothing typed', () => {
+    expect(meantBy('Vegan', 'gan')).toBe(false);
+    expect(meantBy('Sheet pan', 'sheet cake')).toBe(false);
+    expect(meantBy('Vegan', '')).toBe(false);
+    expect(meantBy('Vegan', '  ')).toBe(false);
   });
 });

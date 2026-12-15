@@ -418,25 +418,53 @@ export function foundBy(
     : null;
 }
 
+/**
+ * Does the text typed mean this tag or detail? It does when every word typed
+ * begins one of its words: "veg" means Vegan and Vegetables, "sheet p" means
+ * Sheet pan, "free" means Gluten-free. What the Dishes list offers to pick
+ * while its search field is typed in (design 6.4, Filter).
+ */
+export function meantBy(label: string, q: string): boolean {
+  const typed = wordsOf(q);
+  if (typed.length === 0) return false;
+  const words = wordsOf(label);
+  return typed.every((t) => words.some((word) => word.startsWith(t)));
+}
+
 export interface DishFilter {
   tags?: readonly string[];
   courses?: readonly Course[];
+  cuisines?: readonly string[];
+  methods?: readonly string[];
   diets?: readonly Diet[];
 }
 
 /**
- * Does a dish pass the filter? Within the courses and within a group of tags
- * it needs any one; across them it needs all; of free-of tags and diets it
- * needs every one, since they are about who can eat it. `groupOf` gives a
- * chosen tag's group; a tag it does not know is ignored.
+ * Does a dish pass the filter? Within the courses, the cuisines, the methods
+ * and within a group of tags it needs any one; across them it needs all; of
+ * free-of tags and diets it needs every one, since they are about who can eat
+ * it. A cuisine or a method is matched ignoring case. `groupOf` gives a chosen
+ * tag's group; a tag it does not know is ignored.
  */
 export function passesFilter(
-  dish: { tagIds: ReadonlySet<string>; course: Course | null; diets: readonly Diet[] },
+  dish: {
+    tagIds: ReadonlySet<string>;
+    course: Course | null;
+    cuisine: readonly string[];
+    method: readonly string[];
+    diets: readonly Diet[];
+  },
   filter: DishFilter,
   groupOf: (tagId: string) => TagGroup | undefined,
 ): boolean {
   const courses = filter.courses ?? [];
   if (courses.length > 0 && (dish.course === null || !courses.includes(dish.course))) return false;
+  const anyOf = (chosen: readonly string[] | undefined, has: readonly string[]) => {
+    if (!chosen || chosen.length === 0) return true;
+    const words = new Set(has.map(lower));
+    return chosen.some((word) => words.has(lower(word.trim())));
+  };
+  if (!anyOf(filter.cuisines, dish.cuisine) || !anyOf(filter.methods, dish.method)) return false;
   if (!(filter.diets ?? []).every((d) => dish.diets.includes(d))) return false;
 
   const chosen = new Map<TagGroup, string[]>();
@@ -454,6 +482,11 @@ export function passesFilter(
 /** Is anything switched on? */
 export function isFiltering(filter: DishFilter): boolean {
   return (
-    (filter.tags?.length ?? 0) + (filter.courses?.length ?? 0) + (filter.diets?.length ?? 0) > 0
+    (filter.tags?.length ?? 0) +
+      (filter.courses?.length ?? 0) +
+      (filter.cuisines?.length ?? 0) +
+      (filter.methods?.length ?? 0) +
+      (filter.diets?.length ?? 0) >
+    0
   );
 }

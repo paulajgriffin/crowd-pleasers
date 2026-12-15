@@ -353,6 +353,19 @@ describe('finding dishes', () => {
     expect((await t.api('GET', '/dishes?diet=Keto')).status).toBe(400);
   });
 
+  it('filters by cuisine and method, stored or worked out, with the rest', async () => {
+    await dishes();
+    expect(await found('cuisine=Mexican')).toEqual(['Beef tacos']);
+    // A cuisine of the household's own, in any case; any one of those chosen.
+    expect(await found('cuisine=thai')).toEqual(['Tuesday special']);
+    expect(await found('cuisine=Thai&cuisine=Mexican')).toEqual(['Beef tacos', 'Tuesday special']);
+    // All across: a diet and a cuisine together.
+    expect(await found('cuisine=Thai&diet=Gluten-free')).toEqual(['Tuesday special']);
+    expect(await found('cuisine=Mexican&diet=Gluten-free')).toEqual([]);
+    expect(await found('method=Grill')).toEqual([]);
+    expect((await t.api('GET', `/dishes?cuisine=${'x'.repeat(61)}`)).status).toBe(400);
+  });
+
   it('needs every free-of tag switched on', async () => {
     t = await createTestServer();
     const dairy = await tagNamed('Dairy-free');

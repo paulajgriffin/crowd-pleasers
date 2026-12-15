@@ -210,7 +210,7 @@ export function dishesRoutes() {
 
   // List or search: DishQuery (q, sort, archived, and the filter) → DishListItem[].
   r.get('/dishes', (c) => {
-    // The filter's three lists are repeated parameters: ?tag=a&tag=b&course=Side.
+    // The filter's lists are repeated parameters: ?tag=a&tag=b&course=Side.
     const many = (name: string) => {
       const values = c.req.queries(name) ?? [];
       return values.length > 0 ? values : undefined;
@@ -221,6 +221,8 @@ export function dishesRoutes() {
       archived: c.req.query('archived'),
       tags: many('tag'),
       courses: many('course'),
+      cuisines: many('cuisine'),
+      methods: many('method'),
       diets: many('diet'),
     });
     return c.json(c.var.views().dishList(query));
