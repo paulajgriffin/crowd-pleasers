@@ -37,6 +37,7 @@ export function Card({ children, padded = true }: { children: ReactNode; padded?
 
 /**
  * Page title block: optional back link and eyebrow, title, actions on the right.
+ * Links in the eyebrow keep its look and underline when pointed at.
  * `compact` is a shorter block with a smaller title, for a page that needs its
  * height for what is under it (the desktop Plan's days). `quiet` keeps the title
  * smaller, for a page whose title is not what it shows off (a form).
@@ -128,13 +129,23 @@ export function Section({
 }
 
 /** A small label: "Today", "No feedback", "Never cooked". */
+/** A small label. With `to` it is a link that looks the same and darkens when pointed at. */
 export function Pill({
   tone = 'neutral',
+  to,
   children,
 }: {
   tone?: 'neutral' | 'accent' | 'soft' | 'muted';
+  to?: string;
   children: ReactNode;
 }) {
+  if (to !== undefined) {
+    return (
+      <Link to={to} className={`cp-pill cp-pill--${tone} cp-pill--link`}>
+        {children}
+      </Link>
+    );
+  }
   return <span className={`cp-pill cp-pill--${tone}`}>{children}</span>;
 }
 

@@ -950,6 +950,7 @@ export function KitPage() {
           <Pill tone="soft">Today</Pill>
           <Pill>Cooked 6×</Pill>
           <Pill tone="muted">No feedback</Pill>
+          <Pill to="/kit">A link</Pill>
           <SavedMark state="saving" />
           <SavedMark state="saved" />
           <SavedMark state="error" />
