@@ -379,18 +379,19 @@ function WorktopKit({ cooks }: { cooks: CookCard[] }) {
     <>
       <Specimen title="MealCard and DishRow: a day's dishes as equal rows, one under another">
         <div className="kit-worktop">
-          <MealCard
-            action={
-              <Button variant="primary" icon="star" size="sm">
-                Rate
-              </Button>
-            }
-          >
-            {cooks.map((c) => (
+          <MealCard>
+            {cooks.map((c, i) => (
               <DishRow
                 key={c.id}
                 dish={c.dish}
                 to="#"
+                action={
+                  i === cooks.length - 1 ? (
+                    <Button variant="primary" icon="star" size="sm">
+                      Rate
+                    </Button>
+                  ) : undefined
+                }
                 meta={
                   c.stats.ratingCount > 0 ? (
                     <Score
@@ -426,19 +427,24 @@ function WorktopKit({ cooks }: { cooks: CookCard[] }) {
             ))}
           </MealCard>
           <p className="kit-sample__label">
-            A narrow card: the names wrap, the action stays at the end of the last row
+            A narrow card: the names wrap, the action stays before the last row&apos;s menu
           </p>
           <div className="kit-worktop__narrow">
-            <MealCard
-              action={
-                <Button variant="primary" icon="star" size="sm">
-                  Rate
-                </Button>
-              }
-            >
+            <MealCard>
               {cooks.map((c, i) => (
                 <div key={c.id} data-drop-mark={i === 1 ? 'before' : undefined}>
-                  <DishRow dish={c.dish} to="#" end={menu(c)} />
+                  <DishRow
+                    dish={c.dish}
+                    to="#"
+                    action={
+                      i === cooks.length - 1 ? (
+                        <Button variant="primary" icon="star" size="sm">
+                          Rate
+                        </Button>
+                      ) : undefined
+                    }
+                    end={menu(c)}
+                  />
                 </div>
               ))}
             </MealCard>
@@ -508,14 +514,17 @@ function WorktopKit({ cooks }: { cooks: CookCard[] }) {
             subtitle="Nov 24"
             badge={<Pill tone="accent">Today</Pill>}
           >
-            <MealCard
-              action={
-                <Button variant="primary" icon="star" size="sm">
-                  Rate
-                </Button>
-              }
-            >
-              <DishRow dish={cooks[1]!.dish} to="#" end={menu(cooks[1]!)} />
+            <MealCard>
+              <DishRow
+                dish={cooks[1]!.dish}
+                to="#"
+                action={
+                  <Button variant="primary" icon="star" size="sm">
+                    Rate
+                  </Button>
+                }
+                end={menu(cooks[1]!)}
+              />
             </MealCard>
           </DayPanel>
           <DayPanel layout="row" title="Thu" subtitle="Nov 26" note="Thanksgiving" picked>

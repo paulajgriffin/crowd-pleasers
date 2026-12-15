@@ -11,22 +11,22 @@ import './MealCard.css';
  * Every dish is the same row; none is drawn larger. The card is as tall as
  * its rows, so nothing scrolls in it.
  *
- * `action` goes at the end of the last row (today's Rate button). `quiet` is
- * a past day: the same rows without the raised surface.
+ * Every row's menu is in one column at the card's right edge, so the menus
+ * line up down the page (design 6.1, "The menus line up"). A control for the
+ * whole day (today's Cook and Rate) goes in the last row's `action`, before
+ * its menu, not after it. `quiet` is a past day: the same rows, quieter.
  *
  * While a dish is dragged, `data-drop-mark="before"` or `"after"` on a child
  * draws the line where it will land, above or below that row.
  */
 export function MealCard({
   children,
-  action,
   quiet,
   className,
   ...rest
 }: {
   /** One node per dish: a DishRow, or a wrapper around one. */
   children: ReactNode;
-  action?: ReactNode;
   quiet?: boolean;
 } & HTMLAttributes<HTMLDivElement>) {
   return (
@@ -37,7 +37,6 @@ export function MealCard({
         {...rest}
       >
         {children}
-        {action && <div className="cp-meal__action">{action}</div>}
       </div>
     </div>
   );
@@ -57,7 +56,9 @@ export function Picked({ children }: { children: ReactNode }) {
  * A dish as a compact row: a small photo (56×42) or its placeholder tile, with
  * the site badge on its corner; the name in full, wrapping as it needs; a meta
  * line under the name; and `end`, a control that is always shown (the dish's
- * menu on a day, Add in the recipe box's list).
+ * menu on a day, Add in the recipe box's list). `action` goes between the name
+ * and `end`: today's Cook and Rate on the day's last row, so that `end` stays
+ * in line with the other rows' menus.
  *
  * The photo and the name are one link (`to`); `end` stays separately
  * clickable. `muted` is the greyed "No feedback" state. `surface` draws the
@@ -73,6 +74,7 @@ export function DishRow({
   dish,
   to,
   meta,
+  action,
   end,
   muted,
   surface,
@@ -82,6 +84,8 @@ export function DishRow({
   dish: DishRef;
   to?: string;
   meta?: ReactNode;
+  /** A control for the whole day, before `end` (today's Cook and Rate). */
+  action?: ReactNode;
   end?: ReactNode;
   muted?: boolean;
   surface?: boolean;
@@ -120,6 +124,7 @@ export function DishRow({
         </h3>
         {meta && <div className="cp-dish-row__meta">{meta}</div>}
       </div>
+      {action && <div className="cp-dish-row__action">{action}</div>}
       {end && <div className="cp-dish-row__end">{end}</div>}
     </article>
   );

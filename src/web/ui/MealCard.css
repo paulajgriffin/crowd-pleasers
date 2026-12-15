@@ -4,18 +4,17 @@
 .cp-meal-box {
   container: cp-meal / inline-size;
 }
-/* Each row is the card's full width; the action sits at the end of the last one. */
+/* Each row is the card's full width, so every row's end (its menu) is in one column. */
 .cp-meal {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
   padding: 4px 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
 }
 .cp-meal > * {
-  grid-column: 1 / -1;
   min-width: 0;
 }
 /* A past day: the same rows, a little quieter. */
@@ -31,17 +30,6 @@
 .cp-meal--quiet .cp-dish-row__name {
   font-weight: 500;
 }
-/* The card's action (Rate): at the end of the last row. */
-.cp-meal > :has(+ .cp-meal__action) {
-  grid-column: 1;
-}
-.cp-meal > .cp-meal__action {
-  grid-column: 2;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-
 /*
  * Where a dragged dish will land: a line above or below one of the card's rows
  * (data-drop-mark="before" or "after" on a child), drawn in the gap so
@@ -158,6 +146,15 @@
 .cp-picked {
   font-weight: 600;
   color: var(--ink);
+}
+/* A control for the day (today's Cook and Rate), before the row's menu. */
+.cp-dish-row__action {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin-left: var(--space-1);
 }
 .cp-dish-row__end {
   position: relative;

@@ -36,7 +36,8 @@
 }
 /* A row of the desktop worktop: a line on a sunk background, not a card. */
 .cp-daynote--line {
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  /* No inset at the right: its menu lines up with the dishes' menus (design 6.1). */
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
   background: none;
   box-shadow: none;
   font-size: 0.9375rem;
