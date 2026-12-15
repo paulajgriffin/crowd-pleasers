@@ -180,6 +180,20 @@
 .dishes__filter {
   margin-bottom: var(--space-4);
 }
+/* Under the search field (design 6.4, Filter): the tags offered while typing,
+   and those that are on. A small label over a row of switches that wraps. */
+.dishes__picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.dishes__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
 /* The dish's tags (design 6.5): a row of small labels that wraps. */
 .dish__tags {
   display: flex;

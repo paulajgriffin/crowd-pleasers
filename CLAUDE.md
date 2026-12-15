@@ -68,7 +68,9 @@ seems wrong, stop and say so; change it first, then the code.
 - `src/shared/tags.ts` — tags (design section 5, Tags): the six groups, the starter list a
   household's list begins as, `assignedTagKeys` (the tags the app gives a dish, by word
   lists over its name, ingredients and times), and how dishes are found by tag and detail
-  (`foundBy` for search, `passesFilter` for the Dishes list's filter). A dish gets its
+  (`foundBy` for search, `passesFilter` for the Dishes list's filter, which also takes
+  course, cuisines, methods and diets, and `meantBy` for the tags offered while the search
+  field is typed in). A dish gets its
   tags **once, when it is added**, and they are stored; after that only the household
   changes them. So nothing may recompute a dish's tags when it is shown or edited.
 - `src/shared/fixtures.ts` — the dev dataset (design section 10), relative to today.

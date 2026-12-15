@@ -1,6 +1,7 @@
 /**
  * Tags (design section 5, Tags): on the dish page and the form (6.5, 6.6), the
- * Dishes list's search and filter (6.4), and the household's list (6.7).
+ * Dishes list's search and filter (6.4), and the household's list (6.7). A tag
+ * here is any word on a dish: its tags, course, cuisines, methods and diets.
  */
 import { expect, test, type Page } from './fixtures';
 
@@ -26,6 +27,10 @@ const tagsLine = (page: Page) => page.getByRole('button', { name: /^Tags/ });
 const chip = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const dishNames = (page: Page) =>
   page.getByRole('main').getByRole('heading', { level: 3 }).allInnerTexts();
+/** Under the search field: the tags offered while typing, and those that are on. */
+const offered = (page: Page) => page.getByRole('group', { name: 'Tags', exact: true });
+const showingOnly = (page: Page) => page.getByRole('group', { name: 'Showing only' });
+const chipsIn = (group: ReturnType<typeof offered>) => group.locator('button[aria-pressed]');
 
 test('a dish page shows its tags, and the form changes them', async ({ page }, testInfo) => {
   await start(page, '/dishes/d-soup');
@@ -135,12 +140,13 @@ test('the Dishes list finds dishes by tag, and filters by course, tag and diet',
 
   // The filter: one line, opening to switches.
   const filter = page.getByRole('button', { name: /^Filter/ });
-  await expect(filter).toContainText('By course, tag or diet');
+  await expect(filter).toContainText('By course, cuisine, method, tag or diet');
   await filter.click();
   await page.getByRole('button', { name: /^Chicken \d+$/ }).click();
   await expect(page.getByText('2 dishes', { exact: true })).toBeVisible();
   expect((await dishNames(page)).sort()).toEqual(['Chicken makhani', 'Grilled chicken thighs']);
-  await expect(filter).toContainText('Chicken');
+  await expect(filter).toContainText('1 on');
+  await expect(chipsIn(showingOnly(page))).toHaveText(['Chicken']);
   await expect(page).toHaveURL(/[?&]tag=/);
   await look(page, testInfo.outputPath('dishes-filter.png'));
 
@@ -150,14 +156,14 @@ test('the Dishes list finds dishes by tag, and filters by course, tag and diet',
   await page.getByRole('button', { name: /^Curry \d+$/ }).click();
   await expect(page.getByText('1 dish', { exact: true })).toBeVisible();
   expect(await dishNames(page)).toEqual(['Chicken makhani']);
-  await expect(filter).toContainText('Chicken · Lamb · Curry');
+  await expect(filter).toContainText('3 on');
+  await expect(chipsIn(showingOnly(page))).toHaveText(['Chicken', 'Lamb', 'Curry']);
 
   // It is kept in the address: a reload shows the same list.
   await page.reload();
   await expect(page.getByText('1 dish', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Filter/ })).toContainText(
-    'Chicken · Lamb · Curry',
-  );
+  await expect(page.getByRole('button', { name: /^Filter/ })).toContainText('3 on');
+  await expect(showingOnly(page).getByRole('button', { name: 'Curry' })).toBeVisible();
 
   // Nothing found says so, and clears.
   await page.getByRole('button', { name: /^Filter/ }).click();
@@ -166,6 +172,97 @@ test('the Dishes list finds dishes by tag, and filters by course, tag and diet',
   await page.getByRole('main').getByRole('button', { name: 'Clear filter' }).last().click();
   await expect(page.getByText('17 dishes', { exact: true })).toBeVisible();
   await expect(page).not.toHaveURL(/tag=|course=/);
+});
+
+test('several tags are picked by typing: a cuisine with a tag', async ({ page }, testInfo) => {
+  await start(page, '/dishes');
+  const search = page.getByRole('searchbox', { name: 'Search dishes' });
+  await expect(offered(page)).toHaveCount(0);
+  await expect(showingOnly(page)).toHaveCount(0);
+
+  // What the text could mean is offered; picking one empties the field.
+  await search.fill('ind');
+  await expect(chipsIn(offered(page))).toHaveText(['Indian']);
+  await offered(page).getByRole('button', { name: 'Indian' }).click();
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await expect(page).toHaveURL(/[?&]cuisine=Indian/);
+  await expect(chipsIn(showingOnly(page))).toHaveText(['Indian']);
+  expect((await dishNames(page)).sort()).toEqual(['Chicken makhani', 'Red lentil dal']);
+
+  // The next one narrows it: a dish needs both.
+  await search.fill('chick');
+  await expect(offered(page).getByRole('button', { name: /^Chicken \d+$/ })).toBeVisible();
+  await look(page, testInfo.outputPath('dishes-offered.png'));
+  await offered(page)
+    .getByRole('button', { name: /^Chicken \d+$/ })
+    .click();
+  await expect(page.getByText('1 dish', { exact: true })).toBeVisible();
+  expect(await dishNames(page)).toEqual(['Chicken makhani']);
+  await expect(chipsIn(showingOnly(page))).toHaveText(['Indian', 'Chicken']);
+  await expect(page.getByRole('button', { name: /^Filter/ })).toContainText('2 on');
+  await look(page, testInfo.outputPath('dishes-picked.png'));
+
+  // One that is on is not offered again, and switches off where it shows.
+  await search.fill('chick');
+  await expect(offered(page)).toHaveCount(0);
+  await search.fill('');
+  await showingOnly(page).getByRole('button', { name: 'Indian' }).click();
+  await expect(page.getByText('2 dishes', { exact: true })).toBeVisible();
+  await showingOnly(page).getByRole('button', { name: 'Clear' }).click();
+  await expect(page.getByText('17 dishes', { exact: true })).toBeVisible();
+  await expect(showingOnly(page)).toHaveCount(0);
+});
+
+test('a diet and a cuisine together find the dishes that are both', async ({ page }) => {
+  test.skip(process.env.E2E_API === 'fake', 'adds through the server, then reads the list');
+  await start(page, '/dishes');
+  const recipe = (cuisine: string, diet: string) => ({
+    '@context': 'https://schema.org',
+    '@type': 'Recipe',
+    recipeCuisine: cuisine,
+    suitableForDiet: [`https://schema.org/${diet}Diet`],
+  });
+  await page.request.post('/api/dishes', {
+    data: { name: 'Pasta al pomodoro', recipe: recipe('Italian', 'Vegan') },
+  });
+  await page.request.post('/api/dishes', {
+    data: { name: 'Chana masala', recipe: recipe('Indian', 'Vegan') },
+  });
+  await page.goto('/dishes');
+  const search = page.getByRole('searchbox', { name: 'Search dishes' });
+  await search.fill('vegan');
+  await offered(page).getByRole('button', { name: 'Vegan' }).click();
+  expect((await dishNames(page)).sort()).toEqual(['Chana masala', 'Pasta al pomodoro']);
+  await search.fill('ital');
+  await offered(page).getByRole('button', { name: 'Italian' }).click();
+  await expect(page.getByText('1 dish', { exact: true })).toBeVisible();
+  expect(await dishNames(page)).toEqual(['Pasta al pomodoro']);
+  await expect(page).toHaveURL(/cuisine=Italian/);
+  await expect(page).toHaveURL(/diet=Vegan/);
+});
+
+test('a tag and a detail on a dish page open the dishes that share it', async ({
+  page,
+}, testInfo) => {
+  await start(page, '/dishes/d-soup');
+  await dishTags(page).getByRole('link', { name: 'Soup or stew' }).click();
+  await expect(page.getByRole('heading', { name: 'Dishes', level: 1 })).toBeVisible();
+  await expect(chipsIn(showingOnly(page))).toHaveText(['Soup or stew']);
+  expect(await dishNames(page)).toContain('Black bean soup with toasted cumin seed crema');
+  await look(page, testInfo.outputPath('dishes-from-a-tag.png'));
+
+  // What the dish is, above its name: the course is a link too.
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Black bean soup');
+  await page
+    .getByRole('banner')
+    .or(page.getByRole('main'))
+    .getByRole('link', { name: 'Main', exact: true })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/[?&]course=Main/);
+  await expect(chipsIn(showingOnly(page))).toHaveText(['Main']);
 });
 
 test('the archived view has no filter', async ({ page }) => {

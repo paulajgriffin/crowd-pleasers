@@ -3,7 +3,7 @@
  * (6.12): the recipe in reading sizes with a multiple, a switch to keep the
  * screen on, and what was said last time beside the recipe.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import {
@@ -49,6 +49,7 @@ import {
   ToggleChip,
 } from '../../ui';
 import { DishCook } from './DishCook';
+import { filterPath } from './DishFilter';
 import { FROM_DISH_PAGE } from './nav-state';
 import { readPlace, writePlace } from './place';
 import { ScheduledNote, ScheduleDish } from './ScheduleDish';
@@ -259,14 +260,21 @@ function DishView({
   // Details (design 6.5), each where it is used. What the dish is goes above
   // its name; the description under it; the times on the yield line; the author in Source.
   const d = dish.details;
-  const whatItIs = [d.course, ...d.cuisine, ...d.method, ...d.diets].filter(Boolean).join(' · ');
+  // What the dish is, each word a link to the dishes that share it (design 6.5).
+  const whatItIs = [
+    ...(d.course ? [{ label: d.course, to: filterPath({ courses: [d.course] }) }] : []),
+    ...d.cuisine.map((c) => ({ label: c, to: filterPath({ cuisines: [c] }) })),
+    ...d.method.map((m) => ({ label: m, to: filterPath({ methods: [m] }) })),
+    ...d.diets.map((diet) => ({ label: diet, to: filterPath({ diets: [diet] }) })),
+  ];
   const times = [
     d.totalMinutes !== null ? formatMinutes(d.totalMinutes) : null,
     d.handsOnMinutes !== null ? `${formatMinutes(d.handsOnMinutes)} hands-on` : null,
   ]
     .filter(Boolean)
     .join(' · ');
-  // The description, then the dish's tags as a row of small labels (design 6.5, Tags).
+  // The description, then the dish's tags as a row of small labels, each a link
+  // to the dishes with that tag (design 6.5, Tags).
   const description = (d.description || dish.tags.length > 0) && (
     <>
       {d.description && <p className="cp-prose dish__description">{d.description}</p>}
@@ -274,7 +282,7 @@ function DishView({
         <ul className="dish__tags" aria-label="Tags">
           {dish.tags.map((tag) => (
             <li key={tag.id}>
-              <Pill>{tag.name}</Pill>
+              <Pill to={filterPath({ tags: [tag.id] })}>{tag.name}</Pill>
             </li>
           ))}
         </ul>
@@ -343,7 +351,16 @@ function DishView({
     <article className="dish">
       <PageHeader
         title={dish.name}
-        eyebrow={whatItIs || undefined}
+        eyebrow={
+          whatItIs.length > 0
+            ? whatItIs.map((word, i) => (
+                <Fragment key={word.to}>
+                  {i > 0 && ' · '}
+                  <Link to={word.to}>{word.label}</Link>
+                </Fragment>
+              ))
+            : undefined
+        }
         back={back}
         actions={
           <>

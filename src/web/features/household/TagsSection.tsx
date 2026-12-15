@@ -6,10 +6,12 @@
  */
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router';
 import { TAG_GROUP_LABELS } from '../../../shared/tags';
 import { TAG_NAME_MAX, type Tag, type TagGroup } from '../../../shared/types';
 import { errorMessage, isApiError, queryKeys, useApi, useApiMutation } from '../../api';
 import { Button, Dialog, ErrorState, Loading, Section, Stack, TextField } from '../../ui';
+import { filterPath } from '../dishes/DishFilter';
 
 /** Who gives a group's tags: the app when a dish is added, or someone by hand. */
 function givenBy(tags: Tag[]): string {
@@ -263,6 +265,15 @@ function EditTagDialog({ tag, onClose }: { tag: Tag; onClose: () => void }) {
               setNameError(null);
             }}
           />
+          {tag.dishCount > 0 && (
+            <p>
+              <Link to={filterPath({ tags: [tag.id] })}>
+                {tag.dishCount === 1
+                  ? 'See the dish that has it'
+                  : `See the ${tag.dishCount} dishes that have it`}
+              </Link>
+            </p>
+          )}
           {save.isError && !nameError && <ErrorState message={errorMessage(save.error)} />}
         </Stack>
       </form>

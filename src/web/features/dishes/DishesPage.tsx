@@ -1,7 +1,8 @@
 /**
- * Design 6.4: a searchable, sortable list of every dish, filtered by course,
- * tag and diet (design section 5, Tags). Archived dishes (design section 5)
- * are in a view of their own, `/dishes?archived=1`, which has no filter.
+ * Design 6.4: a searchable, sortable list of every dish, filtered by any number
+ * of its words at once: tags, course, cuisines, methods and diets (design
+ * section 5, Tags). Archived dishes (design section 5) are in a view of their
+ * own, `/dishes?archived=1`, which has no filter.
  */
 import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -27,9 +28,13 @@ import {
 } from '../../ui';
 import {
   DishFilter,
+  FilterChosen,
+  FilterOffered,
   filterCount,
   filterKey,
+  filterRows,
   NO_FILTER,
+  offeredFor,
   readFilter,
   writeFilter,
   type FilterChoice,
@@ -44,6 +49,9 @@ const SORTS: { value: ListSort; label: string }[] = [
   { value: 'average', label: 'Highest rated' },
   { value: 'recent', label: 'Recently cooked' },
 ];
+
+/** The search field, to put the cursor back in once a tag is picked. */
+const SEARCH_ID = 'dishes-search';
 
 /** Newest dish first unless the address says otherwise (design 6.4). */
 const DEFAULT_SORT: ListSort = 'added';
@@ -95,11 +103,19 @@ export function DishesPage() {
     }
     if (foundCount === undefined || reportedFilter.current === chosenKey) return;
     reportedFilter.current = chosenKey;
-    const [tagIds, courses, diets] = JSON.parse(chosenKey) as [string[], string[], string[]];
+    // The key holds the five lists, in the order `filterKey` writes them.
+    const [tagIds, courses, cuisines, methods, diets] = JSON.parse(chosenKey) as string[][];
     track(
       'dishes_filtered',
       {},
-      { courses: courses.length, tags: tagIds.length, diets: diets.length, found: foundCount },
+      {
+        courses: courses!.length,
+        cuisines: cuisines!.length,
+        methods: methods!.length,
+        tags: tagIds!.length,
+        diets: diets!.length,
+        found: foundCount,
+      },
     );
   }, [chosenKey, foundCount, track]);
   // How many were found, never the words (design section 5, Usage log).
@@ -126,6 +142,14 @@ export function DishesPage() {
   };
 
   const list = dishes.data;
+  // Everything there is to pick; what the typed text could mean is offered
+  // under the search field, and picking one empties it for the next.
+  const rows = filterRows(tags.data, chosen);
+  const offered = archivedView ? [] : offeredFor(rows, q);
+  const pick = (next: FilterChoice) => {
+    update({ q: '', filter: next });
+    document.getElementById(SEARCH_ID)?.focus();
+  };
 
   return (
     <div className="dishes">
@@ -144,6 +168,7 @@ export function DishesPage() {
       <div className="dishes__tools">
         <div className="dishes__search">
           <TextField
+            id={SEARCH_ID}
             label="Search dishes"
             hideLabel
             type="search"
@@ -166,15 +191,19 @@ export function DishesPage() {
       </div>
 
       {!archivedView && (
-        <div className="dishes__filter">
-          <DishFilter
-            open={filterOpen}
-            onToggle={setFilterOpen}
-            list={tags.data}
-            value={chosen}
-            onChange={(next) => update({ filter: next })}
-          />
-        </div>
+        <>
+          <FilterOffered options={offered} onPick={pick} />
+          <FilterChosen rows={rows} onChange={(next) => update({ filter: next })} />
+          <div className="dishes__filter">
+            <DishFilter
+              open={filterOpen}
+              onToggle={setFilterOpen}
+              rows={rows}
+              count={filterCount(chosen)}
+              onChange={(next) => update({ filter: next })}
+            />
+          </div>
+        </>
       )}
 
       {dishes.isPending ? (
