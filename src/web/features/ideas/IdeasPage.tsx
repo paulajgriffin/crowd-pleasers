@@ -343,7 +343,7 @@ export function IdeasPage() {
                           aria-label={`Open ${card.name} on ${card.source.name} (new tab)`}
                           onClick={() => markOpened(card.id)}
                         >
-                          Open
+                          Open to add
                         </ButtonAnchor>
                       )
                     }
