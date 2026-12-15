@@ -128,7 +128,9 @@ test('cards open the dish page at their cook, future and today alike', async ({ 
   await expect(page).toHaveURL(/\/dishes\/d-burgers\?cook=c-18$/);
 
   await page.goBack();
-  await card(page, today, 'New York cheesecake').getByRole('link').click();
+  await card(page, today, 'New York cheesecake')
+    .getByRole('link', { name: 'New York cheesecake' })
+    .click();
   await expect(page).toHaveURL(/\/dishes\/d-cheesecake\?cook=c-17$/);
 });
 
@@ -351,11 +353,14 @@ test('every dish is a row with its name in full, and nothing scrolls inside a da
   expect(Math.round(boxes[0]!.width)).toBe(Math.round(boxes[1]!.width));
   const card = (await tonight.locator('[data-meal]').boundingBox())!;
   expect(boxes[0]!.width).toBeGreaterThan(card.width * 0.9);
-  // Today's Rate button is at the end of the last row.
-  const rate = (await tonight.getByRole('link', { name: 'Rate', exact: true }).boundingBox())!;
-  expect(rate.x).toBeGreaterThan(boxes[2]!.right);
-  expect(rate.y).toBeGreaterThanOrEqual(boxes[2]!.top);
-  expect(rate.y + rate.height).toBeLessThanOrEqual(boxes[2]!.bottom + 1);
+  // Today's Rate button is at the end of the last row, before its menu.
+  await expectRateBeforeLastMenu(rows);
+  // The menus line up down the page: every dish's and every note's, today's too.
+  const menuLefts = await page
+    .locator('[data-date] .cp-menu')
+    .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
+  expect(menuLefts.length).toBeGreaterThan(3);
+  expect(new Set(menuLefts).size).toBe(1);
 
   // Every name is whole: not clamped to a number of lines, not cut off.
   const cut = await page.locator('[data-date] h3').evaluateAll((names) =>
@@ -1403,11 +1408,8 @@ test('in the narrowest desktop window a day’s dishes are one across, with no w
   expect(boxes[2]!.top).toBeGreaterThanOrEqual(boxes[1]!.bottom);
   expect(Math.round(boxes[1]!.left)).toBe(Math.round(boxes[0]!.left));
   expect(await brokenWords()).toEqual([]);
-  // Today's Rate button is still at the end of the last row.
-  const rate = (await tonight.getByRole('link', { name: 'Rate', exact: true }).boundingBox())!;
-  expect(rate.x).toBeGreaterThan(boxes[2]!.right);
-  expect(rate.y).toBeGreaterThanOrEqual(boxes[2]!.top);
-  expect(rate.y + rate.height).toBeLessThanOrEqual(boxes[2]!.bottom + 1);
+  // Today's Rate button is still at the end of the last row, before its menu.
+  await expectRateBeforeLastMenu(rows);
   await page.screenshot({ path: testInfo.outputPath('one-across.png') });
 
   // A dragged dish lands by height here: over the top of the soup, even at
@@ -1760,3 +1762,19 @@ test('the dish page’s Schedule list shows a day’s note', async ({ page }) =>
   await expect(tue).toBeVisible();
   await expect(tue).toBeEnabled();
 });
+
+/**
+ * Today's Rate button is in the last dish's row, after its name and before its
+ * menu, so the menu stays in line with the others (design 6.1).
+ */
+async function expectRateBeforeLastMenu(rows: Locator) {
+  const last = rows.last();
+  const row = (await last.boundingBox())!;
+  const name = (await last.getByRole('heading').boundingBox())!;
+  const rate = (await last.getByRole('link', { name: 'Rate', exact: true }).boundingBox())!;
+  const menu = (await last.getByRole('button', { name: /^Actions for / }).boundingBox())!;
+  expect(rate.x).toBeGreaterThanOrEqual(name.x + name.width);
+  expect(rate.x + rate.width).toBeLessThanOrEqual(menu.x);
+  expect(rate.y).toBeGreaterThanOrEqual(row.y - 1);
+  expect(rate.y + rate.height).toBeLessThanOrEqual(row.y + row.height + 1);
+}

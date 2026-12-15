@@ -179,6 +179,29 @@ export function PlanDayView({
     ...dropProps,
   };
 
+  // Today's two actions, at the end of its last dish's row and before that
+  // dish's menu, so the menus stay in one column (design 6.1): cook, then rate.
+  const todayActions =
+    state === 'today' ? (
+      <div className="plan-today-actions plan-today-actions--end">
+        {recipeCooks.length > 0 && (
+          // A press, not a link: a browser opens tabs only from one.
+          <Button icon="chef" size="sm" onClick={() => onCooked?.(openCookTabs(recipeCooks))}>
+            Cook
+          </Button>
+        )}
+        <ButtonLink
+          variant="primary"
+          icon="star"
+          size="sm"
+          to={paths.rateDay(day.date)}
+          {...sheetLink}
+        >
+          Rate
+        </ButtonLink>
+      </div>
+    ) : undefined;
+
   if (row) {
     return (
       <DayPanel
@@ -201,38 +224,16 @@ export function PlanDayView({
           />
         )}
         {day.cooks.length > 0 && (
-          <MealCard
-            data-meal
-            quiet={state === 'past'}
-            action={
-              state === 'today' ? (
-                // Today's two actions at the end of its meal card: cook from it, then rate it.
-                <div className="plan-today-actions plan-today-actions--end">
-                  {recipeCooks.length > 0 && (
-                    // A press, not a link: a browser opens tabs only from one.
-                    <Button
-                      icon="chef"
-                      size="sm"
-                      onClick={() => onCooked?.(openCookTabs(recipeCooks))}
-                    >
-                      Cook
-                    </Button>
-                  )}
-                  <ButtonLink
-                    variant="primary"
-                    icon="star"
-                    size="sm"
-                    to={paths.rateDay(day.date)}
-                    {...sheetLink}
-                  >
-                    Rate
-                  </ButtonLink>
-                </div>
-              ) : undefined
-            }
-          >
-            {day.cooks.map((cook) => (
-              <PlanRow key={cook.id} cook={cook} state={state} drag={drag} mark={markOf(cook)} />
+          <MealCard data-meal quiet={state === 'past'}>
+            {day.cooks.map((cook, i) => (
+              <PlanRow
+                key={cook.id}
+                cook={cook}
+                state={state}
+                drag={drag}
+                mark={markOf(cook)}
+                action={i === day.cooks.length - 1 ? todayActions : undefined}
+              />
             ))}
           </MealCard>
         )}
@@ -365,12 +366,15 @@ function PlanRow({
   state,
   drag,
   mark,
+  action,
 }: {
   cook: CookCard;
   state: 'past' | 'today' | 'future';
   drag?: PlanDrag;
   /** A dragged dish would land before or after this one. */
   mark?: 'before' | 'after';
+  /** Today's Cook and Rate, on its last dish, before the menu. */
+  action?: React.ReactNode;
 }) {
   const { stats } = cook;
   const noFeedback = state === 'past' && !stats.hasActivity;
@@ -405,6 +409,7 @@ function PlanRow({
         to={paths.dishCook(cook.dish.id, cook.id)}
         muted={noFeedback}
         meta={meta}
+        action={action}
         end={<CookMenu cook={cook} tone="plain" />}
       />
     </div>
