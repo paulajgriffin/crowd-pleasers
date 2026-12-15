@@ -265,6 +265,18 @@ test('a tag and a detail on a dish page open the dishes that share it', async ({
   await expect(chipsIn(showingOnly(page))).toHaveText(['Main']);
 });
 
+test('a tag on the Household page links to its dishes', async ({ page }, testInfo) => {
+  await start(page, '/household');
+  await page.getByRole('main').getByRole('button', { name: 'Edit tag Chicken' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Edit tag Chicken' });
+  await expect(dialog.getByRole('link', { name: 'See the 2 dishes that have it' })).toBeVisible();
+  await look(page, testInfo.outputPath('household-tag-dialog.png'));
+  await dialog.getByRole('link', { name: 'See the 2 dishes that have it' }).click();
+  await expect(page.getByRole('heading', { name: 'Dishes', level: 1 })).toBeVisible();
+  await expect(chipsIn(showingOnly(page))).toHaveText(['Chicken']);
+  await expect(page.getByText('2 dishes', { exact: true })).toBeVisible();
+});
+
 test('the archived view has no filter', async ({ page }) => {
   await start(page, '/dishes?archived=1');
   await expect(page.getByRole('heading', { name: 'Archived dishes', level: 1 })).toBeVisible();
