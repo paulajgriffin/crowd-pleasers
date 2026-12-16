@@ -8,9 +8,11 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import {
   detailProperties,
   dishDetails,
+  formatMinutes,
   withDetailChanges,
   withDetails,
 } from '../../../shared/details';
+import { readPastedRecipe, type PastedReading } from '../../../shared/pasted';
 import {
   hasRecipeText,
   recipeExtras,
@@ -35,6 +37,7 @@ import {
   Button,
   ButtonLink,
   ConfirmDialog,
+  Disclosure,
   EmptyState,
   ErrorState,
   Icon,
@@ -43,6 +46,7 @@ import {
   PhotoInput,
   PhotoTile,
   Section,
+  StatusLine,
   TextArea,
   TextField,
   useDebouncedCallback,
@@ -119,6 +123,82 @@ function importedHint(what: string[]): string {
   const change =
     what.length === 1 ? 'Change it' : what.length === 2 ? 'Change either' : 'Change any of them';
   return `Imported the ${list} from the recipe page. ${change} as you like.`;
+}
+
+/** What reading pasted text did (design 6.6, Pasted recipe text), so Undo can take it back. */
+interface PasteRead {
+  reading: PastedReading;
+  /** The text as pasted, or as stored, which Undo puts back. */
+  original: string;
+  /** The name the reading filled in, if any. */
+  name: string | null;
+  /** The time and author fields it filled in. */
+  details: DetailEdits;
+  leftOutOpen: boolean;
+}
+
+const listed = (parts: string[]) =>
+  parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
+const counted = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/**
+ * The line under the recipe box after a reading: what was read, with Undo,
+ * and the lines left out, in full when opened, so nothing pasted goes unseen.
+ */
+function PastedLine({
+  read,
+  onUndo,
+  onToggleLeftOut,
+}: {
+  read: PasteRead;
+  onUndo: () => void;
+  onToggleLeftOut: (open: boolean) => void;
+}) {
+  const { reading, name, details } = read;
+  const what = listed(
+    [
+      counted(reading.ingredients, 'ingredient'),
+      counted(reading.steps, 'step'),
+      name && 'the name',
+      details.total && 'total time',
+      details.handsOn && 'hands-on time',
+      details.author && 'author',
+    ].filter((w): w is string => !!w),
+  );
+  // A title that became the name is not left out.
+  const leftOut = name ? reading.leftOut.slice(1) : reading.leftOut;
+  const first = leftOut[0];
+  const short = first && first.length > 48 ? `${first.slice(0, 45).trimEnd()}…` : first;
+  return (
+    <>
+      <StatusLine
+        action={
+          <Button size="sm" variant="quiet" onClick={onUndo}>
+            Undo
+          </Button>
+        }
+      >
+        Read as a recipe: {what}.
+      </StatusLine>
+      {first && (
+        <Disclosure
+          open={read.leftOutOpen}
+          onToggle={onToggleLeftOut}
+          summary={
+            leftOut.length === 1
+              ? `Left out: “${short}”`
+              : `Left out: “${short}” and ${counted(leftOut.length - 1, 'more line')}`
+          }
+        >
+          <ul className="dish-form__left-out">
+            {leftOut.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ul>
+        </Disclosure>
+      )}
+    </>
+  );
 }
 
 /** The fields Save can refuse, by id, so the form can move to the one to fix. */
@@ -380,6 +460,72 @@ function DishForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // --- Pasted recipe text: read into the layout, with Undo (design 6.6) ---
+  // What the last reading did, so Undo can take back exactly that.
+  const [pasteRead, setPasteRead] = useState<PasteRead | null>(null);
+  /** The time and author fields a reading may fill: only empty ones that were not touched. */
+  const readDetails = (reading: PastedReading): DetailEdits => {
+    const out: DetailEdits = {};
+    if (reading.totalMinutes && !shownDetails.totalMinutes && detailEdits.total === undefined) {
+      out.total = formatMinutes(reading.totalMinutes);
+    }
+    if (
+      reading.handsOnMinutes &&
+      !shownDetails.handsOnMinutes &&
+      detailEdits.handsOn === undefined
+    ) {
+      out.handsOn = formatMinutes(reading.handsOnMinutes);
+    }
+    if (reading.author && !shownDetails.author && detailEdits.author === undefined) {
+      out.author = reading.author;
+    }
+    return out;
+  };
+  /**
+   * Puts a reading in the box. `original` is the text as it was pasted (or as
+   * stored), which Undo puts back; `overAll` drops a link's other properties.
+   */
+  const applyReading = (reading: PastedReading, original: string, overAll: boolean) => {
+    const name = fields.name.trim() === '' && reading.title ? reading.title : null;
+    const details = readDetails(reading);
+    setFields((f) => ({
+      ...f,
+      recipeText: reading.text,
+      ...(overAll ? { recipeExtras: {} } : {}),
+      ...(name ? { name } : {}),
+    }));
+    if (name) setNameError(null);
+    if (Object.keys(details).length > 0) setDetailEdits((edits) => ({ ...edits, ...details }));
+    setPasteRead({ reading, original, name, details, leftOutOpen: false });
+  };
+  const undoReading = () => {
+    if (!pasteRead) return;
+    const { original, name, details } = pasteRead;
+    setFields((f) => ({
+      ...f,
+      recipeText: original,
+      ...(name && f.name === name ? { name: '' } : {}),
+    }));
+    setDetailEdits((edits) => {
+      const next = { ...edits };
+      for (const [key, value] of Object.entries(details) as [keyof DetailEdits, string][]) {
+        if (next[key] === value) delete next[key];
+      }
+      return next;
+    });
+    setPasteRead(null);
+  };
+  /** A recipe stored as free text that the rules would read offers Read as a recipe. */
+  const storedFreeText =
+    !!dish?.recipe &&
+    typeof dish.recipe.recipeInstructions === 'string' &&
+    dish.recipe.recipeIngredient === undefined &&
+    fields.recipeText === initial.recipeText;
+  const offer = useMemo(
+    () => (storedFreeText && !pasteRead ? readPastedRecipe(fields.recipeText) : null),
+    [storedFreeText, pasteRead, fields.recipeText],
+  );
+
   // --- The photo as it will be after Save ---
   const shown: Photo | null =
     photo.kind === 'upload'
@@ -613,12 +759,52 @@ function DishForm({
           )}
         </div>
 
-        <TextArea
-          label="Recipe"
-          rows={8}
-          value={fields.recipeText}
-          onChange={(e) => set('recipeText')(e.target.value)}
-        />
+        <div className="dish-form__recipe">
+          <TextArea
+            label="Recipe"
+            rows={8}
+            value={fields.recipeText}
+            onChange={(e) => {
+              set('recipeText')(e.target.value);
+              // An emptied box is done with the last reading.
+              if (e.target.value.trim() === '') setPasteRead(null);
+            }}
+            onPaste={(e) => {
+              // Read only a paste into an empty box, or over all of it: a paste
+              // into a recipe that is there is editing (design 6.6).
+              const box = e.currentTarget;
+              const overAll =
+                box.value.trim() === '' ||
+                (box.selectionStart === 0 && box.selectionEnd === box.value.length);
+              if (!overAll) return;
+              const pasted = e.clipboardData.getData('text/plain');
+              const reading = readPastedRecipe(pasted);
+              if (!reading) return;
+              e.preventDefault();
+              applyReading(reading, pasted, true);
+            }}
+          />
+          {pasteRead && (
+            <PastedLine
+              read={pasteRead}
+              onUndo={undoReading}
+              onToggleLeftOut={(open) => setPasteRead((r) => (r ? { ...r, leftOutOpen: open } : r))}
+            />
+          )}
+          {offer && (
+            <StatusLine
+              tone="plain"
+              icon={null}
+              action={
+                <Button size="sm" onClick={() => applyReading(offer, fields.recipeText, false)}>
+                  Read as a recipe
+                </Button>
+              }
+            >
+              This recipe is stored as plain text. Read it as ingredients and steps?
+            </StatusLine>
+          )}
+        </div>
         <TextArea
           label="Notes"
           rows={4}

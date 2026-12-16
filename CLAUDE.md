@@ -47,6 +47,13 @@ seems wrong, stop and say so; change it first, then the code.
   rules for cooking from the dish page (design section 5, Cooking amounts): a recipe's
   lines at a multiple, built on the grocery reader. (It also finds the ingredients each
   step names, which no screen shows since the cooking view went: design 6.12.)
+- `src/shared/pasted.ts` — pasted recipe text (design section 5, Pasted recipe text):
+  `readPastedRecipe(text)` reads text pasted into the dish form's recipe box into the
+  recipe layout (yield, ingredients, steps), with the title, times and author it names
+  and the lines it left out; null when the text is not a recipe to it. Fixed rules on
+  the grocery reader, no model: lines are placed, never reworded. The form
+  (`DishFormPage.tsx`) reads a paste into an empty box or over all of it, shows what was
+  read with Undo, and offers Read as a recipe on a recipe stored as plain text.
 - `src/shared/suggestions.ts` — suggested dishes (design section 5, Suggestions), built on
   the grocery reader: `suggestDishes(dishes, cooks, today)` scores every dish by three parts
   (never had, shares a fresh food with the plan, liked and rested; the numbers are named

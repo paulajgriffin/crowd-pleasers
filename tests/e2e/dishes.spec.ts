@@ -740,7 +740,7 @@ test('details are worked out from the name, shown on the dish page and changed o
   await expect(whatItIs(page)).toHaveText('Side');
 
   // Set some by hand. A time that cannot be read is said at its field.
-  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: /^Details/ }).click();
   await page.getByLabel('Cuisine').fill('American, french');
   await page.getByRole('button', { name: 'Vegetarian' }).click();
@@ -762,7 +762,7 @@ test('details are worked out from the name, shown on the dish page and changed o
   await look(page, testInfo.outputPath('dish-page-details.png'));
 
   // "None" for the course stops the app working one out; what was set is still there.
-  await page.getByRole('link', { name: 'Edit' }).click();
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: /^Details/ }).click();
   await expect(page.getByLabel('Total time')).toHaveValue('1 hr 30 min');
   await page.getByLabel('Course').selectOption('None');
@@ -802,4 +802,115 @@ test('a pasted link fills in the details its page gives', async ({ page }, testI
   await expect(whatItIs(page)).toHaveText('Main · Italian');
   await expect(page.getByText('By Us')).toBeVisible();
   await look(page, testInfo.outputPath('dish-page-recipe-details.png'));
+});
+
+/** Smitten Kitchen's three-bean chili, as copied from its page (shortened; design section 5, Pasted recipe text). */
+const PASTED_CHILI = [
+  'Three-Bean Chili',
+  '',
+  'Yield: About 9 cups chili; 8 smaller servings or 4 to 6 large ones',
+  '',
+  '1 tablespoon olive oil',
+  '1 medium onion, chopped small',
+  '3 cloves garlic, minced',
+  '1 12-ounce bottle beer',
+  '3 1/2 to 4 cups water',
+  '',
+  'To serve: Lime wedges, sour cream, diced white onion, cilantro',
+  '',
+  'Heat oil in the bottom of a medium-sized heavy pot. Once warm, add onion and cook for 5 minutes.',
+  '',
+  'Add the beer and water, then simmer gently for 2 1/2 to 3 hours, until the beans are tender.',
+  '',
+  'Notes:',
+  'Beer: Use whatever type you’d like here. I used Dos Equis.',
+].join('\n');
+
+/** Pastes text into an empty field, as from the clipboard. */
+async function pasteInto(page: Page, field: Locator, text: string) {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.evaluate((t) => navigator.clipboard.writeText(t), text);
+  await field.click();
+  await field.press('ControlOrMeta+v');
+}
+
+test('pasted recipe text is read into the recipe layout, with Undo', async ({ page }, testInfo) => {
+  await start(page, '/dishes/new');
+  const name = page.getByLabel('Name');
+  const recipe = page.getByRole('textbox', { name: 'Recipe' });
+
+  await pasteInto(page, recipe, PASTED_CHILI);
+  await expect(recipe).toHaveValue(
+    /^Makes About 9 cups chili; 8 smaller servings or 4 to 6 large ones\n\nIngredients\n- 1 tablespoon olive oil\n/,
+  );
+  await expect(recipe).toHaveValue(
+    /\n- To serve: Lime wedges, .*\n\nSteps\n1\. Heat oil .*\n2\. Add the beer/s,
+  );
+  await expect(recipe).not.toHaveValue(/Dos Equis/);
+  // The title becomes the name of a dish that has none.
+  await expect(name).toHaveValue('Three-Bean Chili');
+  await expect(page.getByRole('status').filter({ hasText: 'Read as a recipe' })).toHaveText(
+    /Read as a recipe: 6 ingredients, 2 steps and the name\./,
+  );
+  // Nothing pasted goes unseen: the lines left out open in full.
+  const leftOut = page.getByRole('button', { name: /^Left out: “Notes:” and 1 more line/ });
+  await leftOut.click();
+  await expect(
+    page.getByText('Beer: Use whatever type you’d like here. I used Dos Equis.'),
+  ).toBeVisible();
+  await look(page, testInfo.outputPath('dish-form-pasted.png'));
+
+  // Undo puts back the text exactly as pasted, and takes back the name.
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(recipe).toHaveValue(PASTED_CHILI);
+  await expect(name).toHaveValue('');
+  await expect(page.getByText(/Read as a recipe:/)).toHaveCount(0);
+
+  // Pasted over all of the box, it is read again; saved, the dish page sets it out as lists.
+  await recipe.press('ControlOrMeta+a');
+  await recipe.press('ControlOrMeta+v');
+  await expect(recipe).toHaveValue(/^Makes About 9 cups/);
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/dishes\/(?!new)[^/]+$/);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { name: 'Three-Bean Chili' })).toBeVisible();
+  await expect(
+    main.getByRole('listitem').filter({ hasText: '3 cloves garlic, minced' }),
+  ).toHaveText('3 cloves garlic, minced');
+  await expect(main.getByText(/Dos Equis/)).toHaveCount(0);
+});
+
+test('a paste into a recipe that is there is editing, and is not read', async ({ page }) => {
+  await start(page, '/dishes/new');
+  const recipe = page.getByRole('textbox', { name: 'Recipe' });
+  await recipe.fill('Serves 2\n\n');
+  await pasteInto(page, recipe, PASTED_CHILI);
+  await expect(recipe).toHaveValue(`Serves 2\n\n${PASTED_CHILI}`);
+  await expect(page.getByText(/Read as a recipe:/)).toHaveCount(0);
+});
+
+test('a recipe stored as plain text can be read as a recipe from its form', async ({ page }) => {
+  await start(page, '/dishes/new');
+  await page.getByLabel('Name').fill('Cranberry sauce');
+  // Typed, not pasted, and not in the layout: stored as plain text.
+  await page
+    .getByRole('textbox', { name: 'Recipe' })
+    .fill(
+      '1 lb cranberries\n1 orange, zested\n1 cinnamon stick\n\nStick it all in a pot and simmer until it pops.',
+    );
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page).toHaveURL(/\/dishes\/(?!new)[^/]+$/);
+  await expect(page.getByRole('main').getByRole('heading', { name: 'Ingredients' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Edit', exact: true }).click();
+  const recipe = page.getByRole('textbox', { name: 'Recipe' });
+  await page.getByRole('button', { name: 'Read as a recipe' }).click();
+  await expect(recipe).toHaveValue(
+    'Ingredients\n- 1 lb cranberries\n- 1 orange, zested\n- 1 cinnamon stick\n\nSteps\n1. Stick it all in a pot and simmer until it pops.',
+  );
+  await expect(page.getByText(/Read as a recipe: 3 ingredients and 1 step\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { name: 'Ingredients' })).toBeVisible();
+  await expect(main.getByRole('listitem').filter({ hasText: '1 lb cranberries' })).toBeVisible();
 });

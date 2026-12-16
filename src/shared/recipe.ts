@@ -113,8 +113,11 @@ const SERVINGS =
   /^(\d+(?:\s*(?:-|–|to)\s*\d+)?)(?:\s+(?:servings?|people|persons?|portions?))?(\s+as\s.+)?$/i;
 const YIELD_WORD = /^(?:serves|makes|yields?|servings)\b/i;
 
-/** "Serves 4", "Makes 1 10-inch cake", or a yield that already says what it is. */
-function yieldLine(value: unknown): string | null {
+/**
+ * "Serves 4", "Makes 1 10-inch cake", or a yield that already says what it is.
+ * Also how pasted text's yield is written (design section 5, Pasted recipe text).
+ */
+export function yieldLine(value: unknown): string | null {
   const options = asList(value)
     .map(oneLine)
     .filter((v): v is string => v !== null);
