@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router';
 import { Icon, type IconName } from './icons';
@@ -101,6 +102,40 @@ export function ButtonAnchor({
       {...rest}
     >
       {icon && <Icon name={icon} size={iconSize(size)} />}
+      {children}
+    </a>
+  );
+}
+
+/**
+ * A bookmark to drag to the browser's bookmarks bar, looking like a Button.
+ * `address` is a `javascript:` link, which React refuses to write, so it is set
+ * on the element itself. The bookmark takes its name from the text. It does
+ * nothing here: pressing it calls `onPress`, to say to drag it.
+ */
+export function BookmarkButton({
+  address,
+  onPress,
+  children,
+}: {
+  address: string;
+  onPress: () => void;
+  children: string;
+}) {
+  const setAddress = useCallback(
+    (a: HTMLAnchorElement | null) => a?.setAttribute('href', address),
+    [address],
+  );
+  return (
+    <a
+      ref={setAddress}
+      className={classes({})}
+      onClick={(e) => {
+        e.preventDefault();
+        onPress();
+      }}
+    >
+      <Icon name="link" size={iconSize()} />
       {children}
     </a>
   );

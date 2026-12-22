@@ -16,6 +16,7 @@ import {
   AddButton,
   AddSlot,
   Button,
+  BookmarkButton,
   ButtonAnchor,
   ButtonLink,
   Card,
@@ -1149,6 +1150,11 @@ export function KitPage() {
             />
           ))}
         </Shelf>
+      </Specimen>
+      <Specimen title="BookmarkButton: dragged to the bookmarks bar; pressing it only says so">
+        <BookmarkButton address="javascript:void 0" onPress={() => {}}>
+          Add to Crowd Pleasers
+        </BookmarkButton>
       </Specimen>
       <Specimen title="StatusLine: a confirmation at the top of a page">
         <StatusLine>

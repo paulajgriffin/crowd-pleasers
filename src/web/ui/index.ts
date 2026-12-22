@@ -8,6 +8,7 @@ import './kit.css';
 
 export {
   AddButton,
+  BookmarkButton,
   Button,
   ButtonAnchor,
   ButtonLink,
