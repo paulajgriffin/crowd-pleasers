@@ -72,7 +72,7 @@ seems wrong, stop and say so; change it first, then the code.
   shape of what its detail may hold: never typed text), the input of `POST /api/usage`,
   and `USAGE_HEADERS`. A new event, or a new key in a detail, is added here first.
 - `src/shared/details.ts` — dish details (design section 5, Dish details): a dish's course,
-  cuisine, method, diets, times, author and description, read from its recipe's JSON-LD
+  cuisine, method, times, author and description, read from its recipe's JSON-LD
   (`storedDetails`), with course, cuisine and method worked out from the name and
   ingredients when nothing is stored (`workedOutDetails`); `dishDetails` is what the views
   show. A stored recipe may hold details alone, so ask `hasRecipeText` (`recipe.ts`), not
@@ -81,10 +81,18 @@ seems wrong, stop and say so; change it first, then the code.
   household's list begins as, `assignedTagKeys` (the tags the app gives a dish, by word
   lists over its name, ingredients and times), and how dishes are found by tag and detail
   (`foundBy` for search, `passesFilter` for the Dishes list's filter, which also takes
-  course, cuisines, methods and diets, and `meantBy` for the tags offered while the search
+  course, cuisines and methods, and `meantBy` for the tags offered while the search
   field is typed in). A dish gets its
   tags **once, when it is added**, and they are stored; after that only the household
   changes them. So nothing may recompute a dish's tags when it is shown or edited.
+- `src/shared/diets.ts` — the Diet group's tags (design section 5, Tags, Diet): Vegan,
+  Vegetarian, Pescatarian, Dairy-free and Gluten-free. A diet is a tag and not a dish
+  detail. `dietKeys(recipe)` is what the app gives: from the ingredient list (three lines
+  or more, never the name), the strictest of Vegan, Vegetarian and Pescatarian with
+  Dairy-free beside it, and from what the recipe's page says (`suitableForDiet`), which is
+  the only way it gives Gluten-free. A wrong diet tells someone a dish is safe for them, so
+  **a rule here must give nothing when in doubt**. `answersFor` lets a stricter diet answer
+  for a looser one in the filter and in search. The group's stored name is still `free`.
 - `src/shared/fixtures.ts` — the dev dataset (design section 10), relative to today.
 - `src/web/api` — the `Api` interface. Screens get it with `useApi()` and never call
   `fetch`. `VITE_API=http` (default) uses the real server; `VITE_API=fake` runs entirely
@@ -174,7 +182,8 @@ server), never from the device clock.
   details; `--write` reads them, slowly (`src/server/reread-links.ts`; design section 5,
   Reading old links again). It makes real requests to recipe sites: try it on a copy.
 - `pnpm db:assign-tags` — list the dishes never given tags (added before there were
-  any) with the tags each would get; `--write` gives them (design section 5, Tags).
+  any), and those given tags before there were diets, with what each would get;
+  `--write` gives them (design section 5, Tags).
 - `pnpm build` then `pnpm start` — production: one server on `PORT` serving everything
 - `pnpm check` — typecheck, lint, format check, unit tests
 - `pnpm e2e` — Playwright at phone and desktop sizes against the real server (reset before

@@ -37,6 +37,7 @@ test('a dish page shows its tags, and the form changes them', async ({ page }, t
   await expect(dishTags(page)).toHaveText([
     'Beans and lentils',
     'Soup or stew',
+    'Vegetarian',
     'Freezes well',
     'Make-ahead',
   ]);
@@ -45,16 +46,18 @@ test('a dish page shows its tags, and the form changes them', async ({ page }, t
   await page.goto('/dishes/d-soup/edit');
   // One line, closed, showing them in brief; nothing is a switch until it is opened.
   await expect(tagsLine(page)).toContainText(
-    'Beans and lentils · Soup or stew · Freezes well · Make-ahead',
+    'Beans and lentils · Soup or stew · Vegetarian · Freezes well · Make-ahead',
   );
-  await expect(chip(page, 'Dairy-free')).toHaveCount(0);
+  await expect(chip(page, 'Gluten-free')).toHaveCount(0);
   await tagsLine(page).click();
   await expect(chip(page, 'Soup or stew')).toHaveAttribute('aria-pressed', 'true');
   await expect(chip(page, 'Chicken')).toHaveAttribute('aria-pressed', 'false');
-  await chip(page, 'Dairy-free').click();
+  // A diet the app does not read from the ingredients is given by hand, like any tag.
+  await expect(chip(page, 'Vegetarian')).toHaveAttribute('aria-pressed', 'true');
+  await chip(page, 'Gluten-free').click();
   await chip(page, 'Make-ahead').click();
   await expect(tagsLine(page)).toContainText(
-    'Beans and lentils · Soup or stew · Dairy-free · Freezes well',
+    'Beans and lentils · Soup or stew · Vegetarian · Gluten-free · Freezes well',
   );
   await look(page, testInfo.outputPath('dish-form-tags.png'));
 
@@ -62,7 +65,8 @@ test('a dish page shows its tags, and the form changes them', async ({ page }, t
   await expect(dishTags(page)).toHaveText([
     'Beans and lentils',
     'Soup or stew',
-    'Dairy-free',
+    'Vegetarian',
+    'Gluten-free',
     'Freezes well',
   ]);
 });
@@ -75,6 +79,7 @@ test('editing a dish never changes its tags unless a switch is pressed', async (
   await expect(dishTags(page)).toHaveText([
     'Beans and lentils',
     'Soup or stew',
+    'Vegetarian',
     'Freezes well',
     'Make-ahead',
   ]);
@@ -111,6 +116,78 @@ test('a new dish’s tags follow what is typed until a switch is pressed, and wh
   await expect(dishTags(page)).toHaveText(['Soup or stew', 'Quick', "Kids' pick"]);
 });
 
+test('a new dish gets its diet from its ingredient list, never from its name', async ({
+  page,
+}, testInfo) => {
+  await start(page, '/dishes/new');
+  await page.getByLabel('Name').fill('Vegan chili');
+  // The name says vegan; nothing is promised on its word.
+  await expect(tagsLine(page)).not.toContainText('Vegan');
+  const recipe = page.getByLabel('Recipe', { exact: true });
+  await recipe.fill(
+    'Ingredients\n- 2 cans black beans\n- 1 onion\n- 2 tablespoons olive oil\n\nSteps\n1. Simmer.',
+  );
+  await expect(tagsLine(page)).toContainText('Vegan');
+  // Sour cream makes it Vegetarian; chicken stock leaves it with no diet but Dairy-free.
+  await recipe.fill(
+    'Ingredients\n- 2 cans black beans\n- 1 onion\n- 1 cup sour cream\n\nSteps\n1. Simmer.',
+  );
+  await expect(tagsLine(page)).toContainText('Vegetarian');
+  await expect(tagsLine(page)).not.toContainText('Vegan');
+  await recipe.fill(
+    'Ingredients\n- 2 cans black beans\n- 1 onion\n- 2 cups chicken stock\n\nSteps\n1. Simmer.',
+  );
+  await expect(tagsLine(page)).toContainText('Dairy-free');
+  await expect(tagsLine(page)).not.toContainText('Vegetarian');
+
+  // The group is Diet, with its five; Gluten-free is never the app's guess.
+  await tagsLine(page).click();
+  const diet = page.getByRole('group', { name: 'Diet' });
+  await expect(diet.locator('button[aria-pressed]')).toHaveText([
+    'Vegan',
+    'Vegetarian',
+    'Pescatarian',
+    'Dairy-free',
+    'Gluten-free',
+  ]);
+  await expect(chip(page, 'Dairy-free')).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip(page, 'Gluten-free')).toHaveAttribute('aria-pressed', 'false');
+  await look(page, testInfo.outputPath('new-dish-diet.png'));
+
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Vegan chili', level: 1 })).toBeVisible();
+  await expect(dishTags(page)).toHaveText(['Vegetables', 'Soup or stew', 'Dairy-free']);
+});
+
+test('a stricter diet answers for a looser one in the filter', async ({ page }, testInfo) => {
+  await start(page, '/dishes');
+  await page.getByRole('button', { name: /^Filter/ }).click();
+  const diet = page.getByRole('group', { name: 'Diet' });
+  // Each says how many dishes it finds.
+  await expect(diet.getByRole('button', { name: /^Vegetarian \d+$/ })).toBeVisible();
+  await look(page, testInfo.outputPath('dishes-filter-diet.png'));
+  const said = async (name: string) =>
+    Number(
+      (await diet.getByRole('button', { name: new RegExp(`^${name} \\d+$`) }).innerText())
+        .trim()
+        .split(/\s+/)
+        .pop(),
+    );
+  const vegetarian = await said('Vegetarian');
+  const pescatarian = await said('Pescatarian');
+  expect(vegetarian).toBeGreaterThan(0);
+  expect(pescatarian).toBeGreaterThanOrEqual(vegetarian);
+  await diet.getByRole('button', { name: /^Vegetarian \d+$/ }).click();
+  await expect(chipsIn(showingOnly(page))).toHaveText(['Vegetarian']);
+  await expect(page.getByText(new RegExp(`^${vegetarian} dish(es)?$`))).toBeVisible();
+  // Pescatarian finds the vegetarian dishes too: this soup is tagged Vegetarian only.
+  await showingOnly(page).getByRole('button', { name: 'Vegetarian' }).click();
+  await diet.getByRole('button', { name: /^Pescatarian \d+$/ }).click();
+  await expect(chipsIn(showingOnly(page))).toHaveText(['Pescatarian']);
+  await expect(page.getByText(new RegExp(`^${pescatarian} dish(es)?$`))).toBeVisible();
+  expect(await dishNames(page)).toContain('Black bean soup with toasted cumin seed crema');
+});
+
 test('a dish added from the Plan by name gets its tags from the app', async ({ page }) => {
   test.skip(process.env.E2E_API === 'fake', 'adds through the server, then reads the dish');
   await start(page, '/dishes');
@@ -140,7 +217,7 @@ test('the Dishes list finds dishes by tag, and filters by course, tag and diet',
 
   // The filter: one line, opening to switches.
   const filter = page.getByRole('button', { name: /^Filter/ });
-  await expect(filter).toContainText('By course, cuisine, method, tag or diet');
+  await expect(filter).toContainText('By course, cuisine, method or tag');
   await filter.click();
   await page.getByRole('button', { name: /^Chicken \d+$/ }).click();
   await expect(page.getByText('2 dishes', { exact: true })).toBeVisible();
@@ -239,7 +316,9 @@ test('a diet and a cuisine together find the dishes that are both', async ({ pag
   await expect(page.getByText('1 dish', { exact: true })).toBeVisible();
   expect(await dishNames(page)).toEqual(['Pasta al pomodoro']);
   await expect(page).toHaveURL(/cuisine=Italian/);
-  await expect(page).toHaveURL(/diet=Vegan/);
+  // A diet is a tag like any other.
+  await expect(page).toHaveURL(/cuisine=Italian&?/);
+  await expect(chipsIn(showingOnly(page))).toHaveText(['Italian', 'Vegan']);
 });
 
 test('a tag and a detail on a dish page open the dishes that share it', async ({
@@ -333,7 +412,12 @@ test('the household’s tags: add one, rename one, remove one', async ({ page },
   // On the dishes too. (By the app's own links: the fake's changes do not outlive a page load.)
   await page.getByRole('navigation').getByRole('link', { name: 'Dishes' }).click();
   await page.getByRole('link', { name: /^Black bean soup/ }).click();
-  await expect(dishTags(page)).toHaveText(['Beans and lentils', 'Soup or stew', 'Make-ahead']);
+  await expect(dishTags(page)).toHaveText([
+    'Beans and lentils',
+    'Soup or stew',
+    'Vegetarian',
+    'Make-ahead',
+  ]);
   await page.getByRole('navigation').getByRole('link', { name: 'Dishes' }).click();
   await page.getByRole('link', { name: 'Grilled chicken thighs' }).click();
   await expect(dishTags(page)).toHaveText(['Poultry']);

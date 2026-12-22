@@ -245,10 +245,17 @@ site's.
 
 ## Giving old dishes their tags
 
-A dish gets its tags when it is added (design section 5, Tags). Dishes added
-before there were tags have none until this is run, once. Run it after reading
-old links again (above), so that the Effort tags have times to read. The app
-stays running. First see what each dish would get, which changes nothing:
+A dish gets its tags when it is added (design section 5, Tags). Two kinds of
+older dish are without some until this is run:
+
+- dishes added before there were tags have none;
+- dishes given their tags before 2026-12-22 have no diets (Vegan, Vegetarian,
+  Pescatarian, Dairy-free, Gluten-free), which the app has given since then.
+
+Run it once after updating to a version that has diets, even if it was run
+before. Run it after reading old links again (above), so that the Effort tags
+have times to read and a diet has what the recipe's page says. The app stays
+running. First see what each dish would get, which changes nothing:
 
 ```bash
 cd ~/crowd-pleasers/deploy && docker compose exec crowd-pleasers pnpm db:assign-tags
@@ -260,8 +267,11 @@ Then give them:
 docker compose exec crowd-pleasers pnpm db:assign-tags --write
 ```
 
-It takes a snapshot first. A dish it has done is not done again, so a second
-run does nothing; a tag it got wrong is changed on the dish's Edit page.
+It takes a snapshot first. A dish that already has tags keeps them and only
+gains its diets. A dish it has done is not done again, so a second run does
+nothing; a tag it got wrong is changed on the dish's Edit page. A diet comes
+only from an ingredient list or from the recipe's page, so a dish with neither
+gets none until someone gives it one.
 
 ## Snapshots and restore
 
