@@ -5,9 +5,14 @@
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { STARTER_TAGS } from '../../src/shared/tags';
-import { Dish, DishListItem, Tag, TagList, type ErrorBody } from '../../src/shared/types';
+import { Dish, DishListItem, Recipe, Tag, TagList, type ErrorBody } from '../../src/shared/types';
 import { dish, dishTag, tag, usageEvent } from '../../src/server/db/schema';
-import { assignIfUnassigned, unassignedDishes } from '../../src/server/tags';
+import {
+  assignDietsIfBefore,
+  assignIfUnassigned,
+  dishesBeforeDiets,
+  unassignedDishes,
+} from '../../src/server/tags';
 import { createTestServer } from '../helpers/server';
 
 let t: Awaited<ReturnType<typeof createTestServer>>;
@@ -63,8 +68,17 @@ describe('the household’s list', () => {
       key: 'chicken',
       auto: true,
       dishCount: 0,
+      foundCount: 0,
     });
-    expect((await tagNamed('Dairy-free')).auto).toBe(false);
+    expect((await tagNamed('Dairy-free')).auto).toBe(true);
+    expect((await tagNamed('Summer')).auto).toBe(false);
+    expect((await list()).find((g) => g.group === 'free')!.tags.map((x) => x.name)).toEqual([
+      'Vegan',
+      'Vegetarian',
+      'Pescatarian',
+      'Dairy-free',
+      'Gluten-free',
+    ]);
   });
 
   it('adds a tag to a group, last, given by hand only', async () => {
@@ -79,6 +93,7 @@ describe('the household’s list', () => {
       key: null,
       auto: false,
       dishCount: 0,
+      foundCount: 0,
     });
     const ours = (await list()).find((g) => g.group === 'ours')!;
     expect(ours.tags.at(-1)?.name).toBe('Lunchbox');
@@ -267,10 +282,16 @@ describe('a dish’s tags', () => {
     expect(await tagsOf('Black bean soup with toasted cumin seed crema')).toEqual([
       'Beans and lentils',
       'Soup or stew',
+      // From its ingredient list: no meat or fish, and sour cream.
+      'Vegetarian',
       'Freezes well',
       'Make-ahead',
     ]);
-    expect(await tagsOf('Mac and cheese')).toEqual(['Pasta and noodles', "Kids' pick"]);
+    expect(await tagsOf('Mac and cheese')).toEqual([
+      'Pasta and noodles',
+      'Vegetarian',
+      "Kids' pick",
+    ]);
     expect(await tagsOf('New York cheesecake')).toEqual(['Company-worthy']);
     expect((await tagNamed('Chicken')).dishCount).toBeGreaterThan(0);
   });
@@ -344,11 +365,15 @@ describe('finding dishes', () => {
       'New York cheesecake',
       'Roast delicata squash',
     ]);
-    expect(await found('diet=Gluten-free')).toEqual(['Tuesday special']);
-    expect(await found('diet=Gluten-free&diet=Vegan')).toEqual([]);
-    expect(await found('course=Main&diet=Gluten-free')).toEqual(['Tuesday special']);
+    // A diet is a tag, given here because the recipe's page says so.
+    const glutenFree = (await tagNamed('Gluten-free')).id;
+    const vegan = (await tagNamed('Vegan')).id;
+    expect(await found(`tag=${glutenFree}`)).toEqual(['Tuesday special']);
+    expect(await found(`tag=${glutenFree}&tag=${vegan}`)).toEqual([]);
+    expect(await found(`course=Main&tag=${glutenFree}`)).toEqual(['Tuesday special']);
     expect((await t.api('GET', '/dishes?course=Supper')).status).toBe(400);
-    expect((await t.api('GET', '/dishes?diet=Keto')).status).toBe(400);
+    // `diet=` was the filter's own list until diets became tags; now it is not read.
+    expect(await found('diet=Keto')).toHaveLength(5);
   });
 
   it('filters by cuisine and method, stored or worked out, with the rest', async () => {
@@ -358,13 +383,14 @@ describe('finding dishes', () => {
     expect(await found('cuisine=thai')).toEqual(['Tuesday special']);
     expect(await found('cuisine=Thai&cuisine=Mexican')).toEqual(['Beef tacos', 'Tuesday special']);
     // All across: a diet and a cuisine together.
-    expect(await found('cuisine=Thai&diet=Gluten-free')).toEqual(['Tuesday special']);
-    expect(await found('cuisine=Mexican&diet=Gluten-free')).toEqual([]);
+    const glutenFree = (await tagNamed('Gluten-free')).id;
+    expect(await found(`cuisine=Thai&tag=${glutenFree}`)).toEqual(['Tuesday special']);
+    expect(await found(`cuisine=Mexican&tag=${glutenFree}`)).toEqual([]);
     expect(await found('method=Grill')).toEqual([]);
     expect((await t.api('GET', `/dishes?cuisine=${'x'.repeat(61)}`)).status).toBe(400);
   });
 
-  it('needs every free-of tag switched on', async () => {
+  it('needs every diet switched on', async () => {
     t = await createTestServer();
     const dairy = await tagNamed('Dairy-free');
     const nuts = Tag.parse(
@@ -374,6 +400,161 @@ describe('finding dishes', () => {
     await addDish({ name: 'Peanut noodles', tagIds: [dairy.id] });
     expect(await found(`tag=${dairy.id}`)).toEqual(['Peanut noodles', 'Rice bowls']);
     expect(await found(`tag=${dairy.id}&tag=${nuts.id}`)).toEqual(['Rice bowls']);
+  });
+});
+
+const withIngredients = (...lines: string[]) =>
+  Recipe.parse({ '@context': 'https://schema.org', '@type': 'Recipe', recipeIngredient: lines });
+
+describe('diets (design section 5, Tags, Diet)', () => {
+  async function dishes() {
+    t = await createTestServer();
+    await addDish({
+      name: 'Cranberry relish',
+      recipe: withIngredients('1 pound cranberries', '2 cups sugar', '1 orange'),
+    });
+    await addDish({
+      name: 'Potato gratin',
+      recipe: withIngredients('4 pounds potatoes', '2 cups heavy cream', '2 cloves garlic'),
+    });
+    await addDish({
+      name: 'Lemon salmon',
+      recipe: withIngredients('2 salmon fillets', '1 lemon', '1 tablespoon olive oil'),
+    });
+    await addDish({
+      name: 'Beef stew',
+      recipe: withIngredients('2 pounds beef chuck', '1 quart beef stock', '3 carrots'),
+    });
+    await addDish({ name: 'Ravioli' });
+  }
+  const diets = async (name: string) => {
+    const all = (await t.api<{ id: string; name: string }[]>('GET', '/dishes')).body;
+    const d = Dish.parse(
+      (await t.api('GET', `/dishes/${all.find((x) => x.name === name)!.id}`)).body,
+    );
+    return d.tags.filter((x) => x.group === 'free').map((x) => x.name);
+  };
+
+  it('are given from the ingredient list when a dish is added, the strictest that fits', async () => {
+    await dishes();
+    expect(await diets('Cranberry relish')).toEqual(['Vegan']);
+    expect(await diets('Potato gratin')).toEqual(['Vegetarian']);
+    expect(await diets('Lemon salmon')).toEqual(['Pescatarian', 'Dairy-free']);
+    expect(await diets('Beef stew')).toEqual(['Dairy-free']);
+    // Never from the name.
+    expect(await diets('Ravioli')).toEqual([]);
+  });
+
+  it('let a stricter one answer for a looser one in the filter and in search', async () => {
+    await dishes();
+    const id = async (name: string) => (await tagNamed(name)).id;
+    expect(await found(`tag=${await id('Vegan')}`)).toEqual(['Cranberry relish']);
+    expect(await found(`tag=${await id('Vegetarian')}`)).toEqual([
+      'Cranberry relish',
+      'Potato gratin',
+    ]);
+    expect(await found(`tag=${await id('Pescatarian')}`)).toEqual([
+      'Cranberry relish',
+      'Lemon salmon',
+      'Potato gratin',
+    ]);
+    expect(await found(`tag=${await id('Dairy-free')}`)).toEqual([
+      'Beef stew',
+      'Cranberry relish',
+      'Lemon salmon',
+    ]);
+    // Every one switched on.
+    expect(await found(`tag=${await id('Vegetarian')}&tag=${await id('Dairy-free')}`)).toEqual([
+      'Cranberry relish',
+    ]);
+    // Typed, the name of a looser diet finds the stricter dishes too.
+    expect(await found('q=vegetarian')).toEqual(['Cranberry relish', 'Potato gratin']);
+    expect(await found('q=vegan')).toEqual(['Cranberry relish']);
+  });
+
+  it('say how many dishes have a tag, and how many it finds', async () => {
+    await dishes();
+    const counts = async (name: string) => {
+      const x = await tagNamed(name);
+      return [x.dishCount, x.foundCount];
+    };
+    expect(await counts('Vegan')).toEqual([1, 1]);
+    expect(await counts('Vegetarian')).toEqual([1, 2]);
+    expect(await counts('Pescatarian')).toEqual([1, 3]);
+    expect(await counts('Dairy-free')).toEqual([2, 3]);
+    expect(await counts('Gluten-free')).toEqual([0, 0]);
+    expect(await counts('Beef')).toEqual([1, 1]);
+  });
+
+  it('answer for each other by what the tag began as, whatever it is called now', async () => {
+    await dishes();
+    const vegetarian = await tagNamed('Vegetarian');
+    await t.api('PATCH', `/tags/${vegetarian.id}`, { name: 'No meat' });
+    expect(await found(`tag=${vegetarian.id}`)).toEqual(['Cranberry relish', 'Potato gratin']);
+    // A diet the household adds answers only for itself.
+    const made = Tag.parse(
+      (await t.api('POST', '/tags', { group: 'free', name: 'Nut-free' })).body,
+    );
+    expect(await found(`tag=${made.id}`)).toEqual([]);
+  });
+});
+
+describe('dishes given tags before there were diets (pnpm db:assign-tags)', () => {
+  const BEFORE = '2020-01-01T00:00:00.000Z';
+
+  it('lists them with the diets each would get, and adds those once', async () => {
+    t = await createTestServer();
+    const chicken = await tagNamed('Chicken');
+    const dairyFree = await tagNamed('Dairy-free');
+    const soup = t.make.dish({
+      name: 'Chicken noodle soup',
+      recipe: withIngredients('1 whole chicken', '8 ounces noodles', '3 carrots'),
+      tagsAssignedAt: BEFORE,
+    });
+    t.db.insert(dishTag).values({ dishId: soup.id, tagId: chicken.id }).run();
+    const relish = t.make.dish({
+      name: 'Cranberry relish',
+      recipe: withIngredients('1 pound cranberries', '2 cups sugar', '1 orange'),
+      tagsAssignedAt: BEFORE,
+    });
+    // Dairy-free was there before diets: one given by hand is not given twice.
+    const stew = t.make.dish({
+      name: 'Beef stew',
+      recipe: withIngredients('2 pounds beef chuck', '1 quart beef stock', '3 carrots'),
+      tagsAssignedAt: BEFORE,
+    });
+    t.db.insert(dishTag).values({ dishId: stew.id, tagId: dairyFree.id }).run();
+    const toast = t.make.dish({ name: 'Toast', tagsAssignedAt: BEFORE });
+    // Not these: one never given tags (the other list's), and one added since the
+    // list gained its diets (the test's clock is otherwise before the list was made).
+    t.make.dish({ name: 'Lamb kofta' });
+    t.clock.now = new Date('2029-01-01T00:00:00.000Z');
+    await addDish({ name: 'Potato gratin' });
+
+    const listed = dishesBeforeDiets(t.db);
+    expect(listed.map((d) => [d.name, d.tags.map((x) => x.name)])).toEqual([
+      ['Beef stew', []],
+      ['Chicken noodle soup', ['Dairy-free']],
+      ['Cranberry relish', ['Vegan']],
+      ['Toast', []],
+    ]);
+    expect(unassignedDishes(t.db).map((d) => d.name)).toEqual(['Lamb kofta']);
+
+    for (const d of listed)
+      expect(assignDietsIfBefore(t.db, d.id, '2030-01-01T00:00:00.000Z')).toBe(true);
+    const tagsOf = async (id: string) =>
+      names(Dish.parse((await t.api('GET', `/dishes/${id}`)).body));
+    // What a dish had is kept, and its diets added.
+    expect(await tagsOf(soup.id)).toEqual(['Chicken', 'Dairy-free']);
+    expect(await tagsOf(relish.id)).toEqual(['Vegan']);
+    expect(await tagsOf(stew.id)).toEqual(['Dairy-free']);
+    expect(await tagsOf(toast.id)).toEqual([]);
+
+    // Done once: a diet the household takes off afterwards stays off.
+    await t.api('PATCH', `/dishes/${relish.id}`, { tagIds: [] });
+    expect(dishesBeforeDiets(t.db)).toEqual([]);
+    expect(assignDietsIfBefore(t.db, relish.id, '2031-01-01T00:00:00.000Z')).toBe(false);
+    expect(await tagsOf(relish.id)).toEqual([]);
   });
 });
 

@@ -74,9 +74,11 @@ export const RECIPE_SHOWN_KEYS = [
 ] as const;
 /**
  * The properties that hold a dish's details (design section 5, Dish details):
- * course, cuisine, method, diets, total time, hands-on time, author and
- * description. Kept as a page gives them or as the dish form sets them, and
- * read with `storedDetails` (shared/details.ts). `cookTime` is with them because
+ * course, cuisine, method, total time, hands-on time, author and description.
+ * Kept as a page gives them or as the dish form sets them, and read with
+ * `storedDetails` (shared/details.ts). `suitableForDiet` is kept with them as
+ * the page gave it, though a diet is a tag and not a detail since 2026-12-22:
+ * it is read once, when the dish is added (shared/diets.ts). `cookTime` is with them because
  * a page that gives no total time has its preparation and cooking times added
  * up. Added 2026-12-07 with Paula's OK.
  */
@@ -403,12 +405,7 @@ export const COURSES = [
 export const Course = z.enum(COURSES);
 export type Course = z.infer<typeof Course>;
 
-/** The diets a dish can be marked as suiting; never worked out by the app. */
-export const DIETS = ['Vegetarian', 'Vegan', 'Gluten-free'] as const;
-export const Diet = z.enum(DIETS);
-export type Diet = z.infer<typeof Diet>;
-
-/** The most tags, courses or diets one list can be filtered by. */
+/** The most tags, courses, cuisines or methods one list can be filtered by. */
 export const DISH_FILTER_MAX = 100;
 /** A cuisine or a method to filter by: one of the app's, or a household's own word. */
 export const DISH_FILTER_WORD_MAX = 60;
@@ -449,17 +446,18 @@ export const DishQuery = z.object({
   archived: DishArchivedFilter.optional(),
   /**
    * The filter (design section 5, Tags, Finding dishes): tag ids, courses,
-   * cuisines, methods and diets. Within the courses, the cuisines, the methods
-   * and within a group of tags a dish needs any one; across them it needs all;
-   * of free-of tags and diets it needs every one. An id that is not on the
-   * household's list is ignored; a cuisine or a method is matched ignoring
-   * case. Added 2026-12-10; cuisines and methods 2026-12-15.
+   * cuisines and methods. Within the courses, the cuisines, the methods and
+   * within a group of tags a dish needs any one; across them it needs all; of
+   * the Diet group's tags it needs every one, a stricter diet answering for a
+   * looser one. An id that is not on the household's list is ignored; a
+   * cuisine or a method is matched ignoring case. Added 2026-12-10; cuisines
+   * and methods 2026-12-15; diets are tags, not a list of their own, since
+   * 2026-12-22.
    */
   tags: z.array(Id).max(DISH_FILTER_MAX).optional(),
   courses: z.array(Course).max(DISH_FILTER_MAX).optional(),
   cuisines: z.array(FilterWord).max(DISH_FILTER_MAX).optional(),
   methods: z.array(FilterWord).max(DISH_FILTER_MAX).optional(),
-  diets: z.array(Diet).max(DISH_FILTER_MAX).optional(),
 });
 export type DishQuery = z.infer<typeof DishQuery>;
 
@@ -595,7 +593,6 @@ export const DishDetails = z.object({
   course: Course.nullable(),
   cuisine: z.array(z.string()),
   method: z.array(z.string()),
-  diets: z.array(Diet),
   /** From starting to the table. */
   totalMinutes: z.number().int().positive().nullable(),
   handsOnMinutes: z.number().int().positive().nullable(),
@@ -618,6 +615,12 @@ export const Tag = DishTag.extend({
   auto: z.boolean(),
   /** How many unarchived dishes have it. */
   dishCount: z.number().int(),
+  /**
+   * How many unarchived dishes the filter finds with it: for a diet, the
+   * dishes with a stricter diet too (a vegan dish is found by Vegetarian).
+   * Added 2026-12-22.
+   */
+  foundCount: z.number().int(),
 });
 export type Tag = z.infer<typeof Tag>;
 

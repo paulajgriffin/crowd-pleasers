@@ -143,16 +143,24 @@ describe('the usage log (0010)', () => {
   });
 });
 
-describe('tags (0011)', () => {
+describe('tags (0011) and the Diet group (0012)', () => {
   const all = readdirSync(new URL('../../src/server/db/migrations/', import.meta.url))
     .filter((f) => f.endsWith('.sql'))
     .sort()
     .map((f) => f.replace(/\.sql$/, ''));
+  const tagsOf = (db: Database.Database, household: string) =>
+    db
+      .prepare(
+        `SELECT tag_group, name, name_key, key, position FROM tag WHERE household_id = ?
+         ORDER BY CASE tag_group WHEN 'main' THEN 0 WHEN 'kind' THEN 1 WHEN 'effort' THEN 2
+                                 WHEN 'free' THEN 3 WHEN 'occasion' THEN 4 ELSE 5 END, position, name`,
+      )
+      .all(household);
 
   it('gives each household there already is the starter list, and leaves its dishes without tags', () => {
     const db = new Database(':memory:');
     db.pragma('foreign_keys = ON');
-    expect(all.filter((name) => name >= '0011')).toEqual(['0011_tags']);
+    expect(all.filter((name) => name >= '0011')).toEqual(['0011_tags', '0012_diet_tags']);
     for (const name of all.filter((n) => n < '0011')) run(db, name);
     db.prepare("INSERT INTO household (id, name, timezone) VALUES ('h', 'Home', 'UTC')").run();
     db.prepare("INSERT INTO household (id, name, timezone) VALUES ('h2', 'Other', 'UTC')").run();
@@ -162,8 +170,15 @@ describe('tags (0011)', () => {
     ).run();
 
     run(db, '0011_tags');
+    // As a household left it before diets: a dish with Dairy-free, given by hand.
+    const dairyFree = db
+      .prepare("SELECT id FROM tag WHERE household_id = 'h' AND key = 'dairy-free'")
+      .pluck()
+      .get() as string;
+    db.prepare("INSERT INTO dish_tag (dish_id, tag_id) VALUES ('d', ?)").run(dairyFree);
+    run(db, '0012_diet_tags');
 
-    // The migration's list is the shared code's starter list, to the letter.
+    // The two migrations' list is the shared code's starter list, to the letter.
     const expected = starterTagRows('h', (t) => t.key, '').map((t) => ({
       tag_group: t.group,
       name: t.name,
@@ -171,22 +186,58 @@ describe('tags (0011)', () => {
       key: t.key,
       position: t.position,
     }));
-    for (const household of ['h', 'h2']) {
-      const rows = db
-        .prepare(
-          `SELECT tag_group, name, name_key, key, position FROM tag WHERE household_id = ? ORDER BY rowid`,
-        )
-        .all(household);
-      expect(rows).toEqual(expected);
-    }
+    for (const household of ['h', 'h2']) expect(tagsOf(db, household)).toEqual(expected);
     const ids = db.prepare('SELECT id FROM tag').pluck().all();
     expect(new Set(ids).size).toBe(expected.length * 2);
     expect(db.prepare('SELECT created_at FROM tag LIMIT 1').pluck().get()).toMatch(
       /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/,
     );
 
-    // A dish from before has no tags and is marked as never given them (pnpm db:assign-tags).
+    // A dish from before is marked as never given tags (pnpm db:assign-tags), and keeps the one it had.
     expect(db.prepare('SELECT tags_assigned_at FROM dish').pluck().all()).toEqual([null]);
-    expect(db.prepare('SELECT count(*) FROM dish_tag').pluck().get()).toBe(0);
+    expect(db.prepare('SELECT tag_id FROM dish_tag').pluck().all()).toEqual([dairyFree]);
+  });
+
+  it('leaves what a household did to the group as it is (0012)', () => {
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    for (const name of all.filter((n) => n < '0012')) run(db, name);
+    db.prepare("INSERT INTO household (id, name, timezone) VALUES ('h', 'Home', 'UTC')").run();
+    const add = db.prepare(
+      `INSERT INTO tag (id, household_id, tag_group, name, name_key, key, position, created_at)
+       VALUES (?, 'h', ?, ?, ?, ?, ?, '2026-12-12T00:00:00.000Z')`,
+    );
+    // A household made by the app before diets has only Dairy-free in the group. This one
+    // renamed it, added Vegan and Nut-free to the group, and keeps a Vegetarian of its own in Ours.
+    add.run('t-dairy', 'free', 'No dairy', 'no dairy', 'dairy-free', 0);
+    add.run('t-vegan', 'free', 'Vegan', 'vegan', null, 1);
+    add.run('t-nuts', 'free', 'Nut-free', 'nut-free', null, 2);
+    add.run('t-veg', 'ours', 'Vegetarian', 'vegetarian', null, 0);
+
+    run(db, '0012_diet_tags');
+
+    const rows = db
+      .prepare(
+        "SELECT id, tag_group, name, key, position FROM tag WHERE household_id = 'h' ORDER BY tag_group, position",
+      )
+      .all() as {
+      id: string;
+      tag_group: string;
+      name: string;
+      key: string | null;
+      position: number;
+    }[];
+    expect(rows.map((r) => [r.tag_group, r.name, r.key, r.position])).toEqual([
+      // Its own Vegan is the starter tag now, with the same id; the app gives it from here on.
+      ['free', 'Vegan', 'vegan', 0],
+      ['free', 'Pescatarian', 'pescatarian', 2],
+      ['free', 'No dairy', 'dairy-free', 3],
+      ['free', 'Gluten-free', 'gluten-free', 4],
+      // Its own tag in the group comes after the five.
+      ['free', 'Nut-free', null, 7],
+      // The name is taken, in another group: left alone, and no second Vegetarian is made.
+      ['ours', 'Vegetarian', null, 0],
+    ]);
+    expect(rows.find((r) => r.name === 'Vegan')!.id).toBe('t-vegan');
   });
 });

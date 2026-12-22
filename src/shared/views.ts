@@ -9,7 +9,16 @@ import { addDays, dateRange, todayIn } from './dates';
 import { dishDetails } from './details';
 import { GROCERY_DAYS } from './groceries';
 import { suggestDishes } from './suggestions';
-import { byTagOrder, dishLabels, foundBy, isAutoTag, isFiltering, passesFilter } from './tags';
+import { DIET_ANSWERS_FOR, type DietKey } from './diets';
+import {
+  byTagOrder,
+  dishLabels,
+  foundBy,
+  hasOrAnswersFor,
+  isAutoTag,
+  isFiltering,
+  passesFilter,
+} from './tags';
 import { IdeaShelfKey, TAG_GROUPS } from './types';
 import {
   byDayOrder,
@@ -127,6 +136,25 @@ export function createViews(
       .flatMap((dt) => tagsById.get(dt.tagId) ?? [])
       .sort(byTagOrder)
       .map((t) => ({ id: t.id, group: t.group, name: t.name }));
+  }
+  const tagOf = (id: string) => tagsById.get(id);
+  /** The household's diet tags that a stricter one answers for, by the stricter one's key. */
+  const looserDiets = new Map(
+    Object.entries(DIET_ANSWERS_FOR).map(([key, looser]) => [
+      key,
+      rows.tags.filter(
+        (t) => t.group === 'free' && t.key !== null && looser.includes(t.key as DietKey),
+      ),
+    ]),
+  );
+  /** The names of the looser diets a dish's own diets answer for. */
+  function alsoFoundBy(dishId: string): string[] {
+    return (tagIdsByDish.get(dishId) ?? []).flatMap((dt) => {
+      const tag = tagsById.get(dt.tagId);
+      return tag?.group === 'free' && tag.key
+        ? (looserDiets.get(tag.key) ?? []).map((t) => t.name)
+        : [];
+    });
   }
 
   const siteIconByHost = new Map(
@@ -322,15 +350,15 @@ export function createViews(
             const tags = tagsOf(d.id);
             if (
               filtering &&
-              !passesFilter(
-                { tagIds: new Set(tags.map((t) => t.id)), ...details },
-                query,
-                (id) => tagsById.get(id)?.group,
-              )
+              !passesFilter({ tagIds: new Set(tags.map((t) => t.id)), ...details }, query, tagOf)
             ) {
               return [];
             }
-            const by = foundBy(d.name, dishLabels({ tags, ...details }), q);
+            const by = foundBy(
+              d.name,
+              dishLabels({ tags, ...details, alsoFoundBy: alsoFoundBy(d.id) }),
+              q,
+            );
             if (by === null) return [];
             found = by;
           }
@@ -361,6 +389,14 @@ export function createViews(
       for (const dt of rows.dishTags) {
         if (live.has(dt.dishId)) counts.set(dt.tagId, (counts.get(dt.tagId) ?? 0) + 1);
       }
+      // What the filter finds: for a diet, the dishes with a stricter one too.
+      const liveTagSets = [...live].map(
+        (id) => new Set((tagIdsByDish.get(id) ?? []).map((dt) => dt.tagId)),
+      );
+      const found = (t: { id: string; group: (typeof TAG_GROUPS)[number] }) =>
+        t.group === 'free'
+          ? liveTagSets.filter((ids) => hasOrAnswersFor(ids, t.id, tagOf)).length
+          : (counts.get(t.id) ?? 0);
       const ordered = [...rows.tags].sort(byTagOrder);
       return TAG_GROUPS.map((group) => ({
         group,
@@ -373,6 +409,7 @@ export function createViews(
             key: t.key,
             auto: isAutoTag(t.key),
             dishCount: counts.get(t.id) ?? 0,
+            foundCount: found(t),
           })),
       }));
     },

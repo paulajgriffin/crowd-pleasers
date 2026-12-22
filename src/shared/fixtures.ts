@@ -588,11 +588,12 @@ const cookSeeds: CookSeed[] = [
 export const fixtureTagId = (tag: string | { key: string }) =>
   `tag-${typeof tag === 'string' ? tag : tag.key}`;
 
-/** Tags given by hand, by dish: the starter tags the app never gives. */
+/** Tags given by hand, by dish: the starter tags the app never gives, or did not give here. */
 const handTagSeeds: Record<string, string[]> = {
   'd-mac': ['kids-pick'],
   'd-soup': ['freezes-well', 'make-ahead'],
-  'd-salmon': ['dairy-free'],
+  // Gluten-free is by hand unless the recipe's page says so (shared/diets.ts).
+  'd-salmon': ['gluten-free'],
   'd-cheesecake': ['company-worthy'],
 };
 
@@ -630,10 +631,9 @@ export function buildFixtures(
   // given its tags by the app's rules, and a few given by hand.
   const tags = starterTagRows(householdId, fixtureTagId, stamp(origin, 5));
   const dishTags = dishes.flatMap((d) =>
-    [...assignTags(d, tags), ...(handTagSeeds[d.id] ?? []).map(fixtureTagId)].map((tagId) => ({
-      dishId: d.id,
-      tagId,
-    })),
+    [...new Set([...assignTags(d, tags), ...(handTagSeeds[d.id] ?? []).map(fixtureTagId)])].map(
+      (tagId) => ({ dishId: d.id, tagId }),
+    ),
   );
 
   const photos: PhotoRow[] = dishSeeds.flatMap((d) =>

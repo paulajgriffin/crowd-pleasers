@@ -234,7 +234,6 @@ describe('POST /api/dishes', () => {
         course: 'Main',
         cuisine: [],
         method: [],
-        diets: [],
         totalMinutes: null,
         handsOnMinutes: null,
         author: null,
@@ -331,13 +330,18 @@ describe('POST /api/dishes', () => {
       course: 'Dessert',
       cuisine: ['Turkish', 'Italian'],
       method: ['Sheet pan'],
-      diets: ['Vegetarian'],
       totalMinutes: 60,
       handsOnMinutes: 10,
       author: 'Someone',
       description: 'Quick & plain.',
       workedOut: ['method'],
     });
+    // The page's diet is not a detail: it gave the dish that tag (design section 5, Tags, Diet).
+    expect(
+      Dish.parse(created.body)
+        .tags.filter((tag) => tag.group === 'free')
+        .map((tag) => tag.name),
+    ).toEqual(['Vegetarian']);
   });
 
   it('keeps details on a dish without recipe text, which is still not a recipe', async () => {

@@ -17,7 +17,6 @@ export const dishes: Api['dishes'] = {
         course: q.courses,
         cuisine: q.cuisines,
         method: q.methods,
-        diet: q.diets,
       })}`,
     ),
   get: (id) => request<DishDetail>('GET', one(id)),

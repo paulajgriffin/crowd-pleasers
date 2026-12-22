@@ -209,7 +209,6 @@ export function dishesRoutes() {
       courses: many('course'),
       cuisines: many('cuisine'),
       methods: many('method'),
-      diets: many('diet'),
     });
     return c.json(c.var.views().dishList(query));
   });

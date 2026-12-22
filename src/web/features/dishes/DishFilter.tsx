@@ -1,6 +1,7 @@
 /**
  * The Dishes list's filter (design 6.4, Filter). To the household every word on
- * a dish is a tag: its tags, and its course, cuisines, methods and diets. Any
+ * a dish is a tag: its tags (diets among them), and its course, cuisines and
+ * methods. Any
  * number can be on at once, chosen three ways: offered while the search field
  * is typed in (`FilterOffered`), from the whole list (`DishFilter`), or from a
  * link on a dish's page (`filterPath`). What is on shows as a row of its own
@@ -9,14 +10,7 @@
  */
 import { CUISINES, METHODS } from '../../../shared/details';
 import { meantBy, TAG_GROUP_LABELS } from '../../../shared/tags';
-import {
-  COURSES,
-  DIETS,
-  DISH_FILTER_WORD_MAX,
-  type Course,
-  type Diet,
-  type TagList,
-} from '../../../shared/types';
+import { COURSES, DISH_FILTER_WORD_MAX, type Course, type TagList } from '../../../shared/types';
 import { paths } from '../../app/paths';
 import { Button, Disclosure, ToggleChip } from '../../ui';
 
@@ -25,7 +19,6 @@ export interface FilterChoice {
   courses: Course[];
   cuisines: string[];
   methods: string[];
-  diets: Diet[];
 }
 
 export const NO_FILTER: FilterChoice = {
@@ -33,7 +26,6 @@ export const NO_FILTER: FilterChoice = {
   courses: [],
   cuisines: [],
   methods: [],
-  diets: [],
 };
 
 /** A cuisine or method from the address: trimmed, once, in the app's spelling when it has one. */
@@ -48,14 +40,13 @@ function words(values: string[], known: readonly string[]): string[] {
   return out;
 }
 
-/** The filter as the address keeps it: `tag`, `course`, `cuisine`, `method` and `diet`, each repeated. */
+/** The filter as the address keeps it: `tag`, `course`, `cuisine` and `method`, each repeated. */
 export function readFilter(params: URLSearchParams): FilterChoice {
   return {
     tags: [...new Set(params.getAll('tag'))].filter(Boolean),
     courses: COURSES.filter((c) => params.getAll('course').includes(c)),
     cuisines: words(params.getAll('cuisine'), CUISINES),
     methods: words(params.getAll('method'), METHODS),
-    diets: DIETS.filter((d) => params.getAll('diet').includes(d)),
   };
 }
 
@@ -64,7 +55,6 @@ export function writeFilter(params: URLSearchParams, filter: FilterChoice): void
   for (const course of filter.courses) params.append('course', course);
   for (const cuisine of filter.cuisines) params.append('cuisine', cuisine);
   for (const method of filter.methods) params.append('method', method);
-  for (const diet of filter.diets) params.append('diet', diet);
 }
 
 /** The Dishes list showing only the dishes with this: where a tag or a detail on a dish links to. */
@@ -75,11 +65,11 @@ export function filterPath(only: Partial<FilterChoice>): string {
 }
 
 export const filterCount = (f: FilterChoice) =>
-  f.tags.length + f.courses.length + f.cuisines.length + f.methods.length + f.diets.length;
+  f.tags.length + f.courses.length + f.cuisines.length + f.methods.length;
 
 /** The filter as one piece of text, for a cache key. */
 export const filterKey = (f: FilterChoice) =>
-  filterCount(f) === 0 ? '' : JSON.stringify([f.tags, f.courses, f.cuisines, f.methods, f.diets]);
+  filterCount(f) === 0 ? '' : JSON.stringify([f.tags, f.courses, f.cuisines, f.methods]);
 
 const toggled = <T,>(list: readonly T[], item: T, on: boolean): T[] =>
   on ? [...list.filter((x) => x !== item), item] : list.filter((x) => x !== item);
@@ -88,7 +78,7 @@ const toggled = <T,>(list: readonly T[], item: T, on: boolean): T[] =>
 export interface FilterOption {
   key: string;
   label: string;
-  /** How many dishes have it: known for tags only. */
+  /** How many dishes it finds: known for tags only. */
   count?: number;
   on: boolean;
   /** The choice with this one switched on or off. */
@@ -103,8 +93,8 @@ interface FilterRow {
 
 /**
  * Everything there is to pick, in the order it is shown and offered: Course,
- * Cuisine, Method, the six groups of tags, Diets. A tag no dish has is left
- * out unless it is on; Cuisine and Method list the app's own, and any other
+ * Cuisine, Method, the six groups of tags. A tag that would find no dish is
+ * left out unless it is on; Cuisine and Method list the app's own, and any other
  * that is on (one reached from a dish's page).
  */
 export function filterRows(list: TagList | undefined, value: FilterChoice): FilterRow[] {
@@ -148,26 +138,16 @@ export function filterRows(list: TagList | undefined, value: FilterChoice): Filt
         key: g.group,
         label: TAG_GROUP_LABELS[g.group],
         options: g.tags
-          .filter((t) => t.dishCount > 0 || value.tags.includes(t.id))
+          .filter((t) => t.foundCount > 0 || value.tags.includes(t.id))
           .map((tag) => ({
             key: `tag:${tag.id}`,
             label: tag.name,
-            count: tag.dishCount,
+            count: tag.foundCount,
             on: value.tags.includes(tag.id),
             set: (on: boolean) => ({ ...value, tags: toggled(value.tags, tag.id, on) }),
           })),
       }))
       .filter((row) => row.options.length > 0),
-    {
-      key: 'diets',
-      label: 'Diets',
-      options: DIETS.map((diet) => ({
-        key: `diet:${diet}`,
-        label: diet,
-        on: value.diets.includes(diet),
-        set: (on: boolean) => ({ ...value, diets: toggled(value.diets, diet, on) }),
-      })),
-    },
   ];
 }
 
@@ -261,7 +241,7 @@ export function DishFilter({
         <>
           Filter
           <span className="cp-muted dish-form__details-summary">
-            {count > 0 ? `${count} on` : 'By course, cuisine, method, tag or diet'}
+            {count > 0 ? `${count} on` : 'By course, cuisine, method or tag'}
           </span>
         </>
       }

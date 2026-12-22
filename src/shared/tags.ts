@@ -7,11 +7,11 @@
  * The fake Api and the server both use these, so they cannot disagree.
  */
 import { dishDetails, storedDetails } from './details';
+import { answersFor, dietKeys } from './diets';
 import { readIngredient, shopSection } from './groceries';
 import {
   TAG_GROUPS,
   type Course,
-  type Diet,
   type DishTag,
   type Recipe,
   type TagGroup,
@@ -25,7 +25,8 @@ export const TAG_GROUP_LABELS: Record<TagGroup, string> = {
   main: 'Main ingredient',
   kind: 'Kind of dish',
   effort: 'Effort',
-  free: 'Free of',
+  // "Free of" until 2026-12-22; the group keeps its stored name, `free`.
+  free: 'Diet',
   occasion: 'Occasion',
   ours: 'Ours',
 };
@@ -73,7 +74,14 @@ export const STARTER_TAGS: readonly StarterTag[] = [
     ['project', 'Project'],
     ['ahead', 'Start the day before'],
   ]),
-  ...starter('free', false, [['dairy-free', 'Dairy-free']]),
+  // Diet (shared/diets.ts). Gluten-free is given only when the recipe's page says so.
+  ...starter('free', true, [
+    ['vegan', 'Vegan'],
+    ['vegetarian', 'Vegetarian'],
+    ['pescatarian', 'Pescatarian'],
+    ['dairy-free', 'Dairy-free'],
+    ['gluten-free', 'Gluten-free'],
+  ]),
   ...starter('occasion', true, [
     ['thanksgiving', 'Thanksgiving'],
     ['christmas', 'Christmas'],
@@ -355,6 +363,9 @@ export function assignedTagKeys(dish: { name: string; recipe: Recipe | null }): 
   if (handsOn != null && handsOn > PROJECT_MIN_HANDS_ON) keys.push('project');
   if (OVERNIGHT.test(name)) keys.push('ahead');
 
+  // Diets: what the page says and what the ingredient list fits, never the name.
+  keys.push(...dietKeys(recipe));
+
   keys.push(...keysIn(name, OCCASION_WORDS));
   return keys;
 }
@@ -380,20 +391,24 @@ const wordsOf = (text: string) =>
     .split(/[^\p{L}\p{N}']+/u)
     .filter(Boolean);
 
-/** What a dish is found by besides its name: its tags, course, cuisines, methods and diets. */
+/**
+ * What a dish is found by besides its name: its tags, course, cuisines and
+ * methods. `alsoFoundBy` are the names of the looser diets its own answer for
+ * ("vegetarian" finds a vegan dish).
+ */
 export function dishLabels(dish: {
   tags: readonly Pick<DishTag, 'name'>[];
   course: Course | null;
   cuisine: readonly string[];
   method: readonly string[];
-  diets: readonly Diet[];
+  alsoFoundBy?: readonly string[];
 }): string[] {
   return [
     ...dish.tags.map((t) => t.name),
     ...(dish.course ? [dish.course] : []),
     ...dish.cuisine,
     ...dish.method,
-    ...dish.diets,
+    ...(dish.alsoFoundBy ?? []),
   ];
 }
 
@@ -436,15 +451,31 @@ export interface DishFilter {
   courses?: readonly Course[];
   cuisines?: readonly string[];
   methods?: readonly string[];
-  diets?: readonly Diet[];
+}
+
+/** Does a dish with these tags have this one, or (for a diet) a stricter one that answers for it? */
+export function hasOrAnswersFor(
+  tagIds: ReadonlySet<string>,
+  wanted: string,
+  tagOf: (tagId: string) => Pick<TagRow, 'group' | 'key'> | undefined,
+): boolean {
+  if (tagIds.has(wanted)) return true;
+  const want = tagOf(wanted);
+  if (!want || want.group !== 'free' || want.key === null) return false;
+  for (const id of tagIds) {
+    const has = tagOf(id);
+    if (has?.group === 'free' && answersFor(has.key, want.key)) return true;
+  }
+  return false;
 }
 
 /**
  * Does a dish pass the filter? Within the courses, the cuisines, the methods
  * and within a group of tags it needs any one; across them it needs all; of
- * free-of tags and diets it needs every one, since they are about who can eat
- * it. A cuisine or a method is matched ignoring case. `groupOf` gives a chosen
- * tag's group; a tag it does not know is ignored.
+ * the Diet group's tags it needs every one, since they are about who can eat
+ * it, a stricter diet answering for a looser one. A cuisine or a method is
+ * matched ignoring case. `tagOf` gives a tag's group and starter key; a tag it
+ * does not know is ignored.
  */
 export function passesFilter(
   dish: {
@@ -452,10 +483,9 @@ export function passesFilter(
     course: Course | null;
     cuisine: readonly string[];
     method: readonly string[];
-    diets: readonly Diet[];
   },
   filter: DishFilter,
-  groupOf: (tagId: string) => TagGroup | undefined,
+  tagOf: (tagId: string) => Pick<TagRow, 'group' | 'key'> | undefined,
 ): boolean {
   const courses = filter.courses ?? [];
   if (courses.length > 0 && (dish.course === null || !courses.includes(dish.course))) return false;
@@ -465,15 +495,14 @@ export function passesFilter(
     return chosen.some((word) => words.has(lower(word.trim())));
   };
   if (!anyOf(filter.cuisines, dish.cuisine) || !anyOf(filter.methods, dish.method)) return false;
-  if (!(filter.diets ?? []).every((d) => dish.diets.includes(d))) return false;
 
   const chosen = new Map<TagGroup, string[]>();
   for (const id of filter.tags ?? []) {
-    const group = groupOf(id);
+    const group = tagOf(id)?.group;
     if (group) chosen.set(group, [...(chosen.get(group) ?? []), id]);
   }
   for (const [group, ids] of chosen) {
-    const has = (id: string) => dish.tagIds.has(id);
+    const has = (id: string) => hasOrAnswersFor(dish.tagIds, id, tagOf);
     if (!(group === 'free' ? ids.every(has) : ids.some(has))) return false;
   }
   return true;
@@ -485,8 +514,7 @@ export function isFiltering(filter: DishFilter): boolean {
     (filter.tags?.length ?? 0) +
       (filter.courses?.length ?? 0) +
       (filter.cuisines?.length ?? 0) +
-      (filter.methods?.length ?? 0) +
-      (filter.diets?.length ?? 0) >
+      (filter.methods?.length ?? 0) >
     0
   );
 }

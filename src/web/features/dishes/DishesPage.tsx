@@ -1,7 +1,7 @@
 /**
  * Design 6.4: a searchable, sortable list of every dish, filtered by any number
- * of its words at once: tags, course, cuisines, methods and diets (design
- * section 5, Tags). Archived dishes (design section 5) are in a view of their
+ * of its words at once: tags (diets among them), course, cuisines and methods
+ * (design section 5, Tags). Archived dishes (design section 5) are in a view of their
  * own, `/dishes?archived=1`, which has no filter.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -103,8 +103,8 @@ export function DishesPage() {
     }
     if (foundCount === undefined || reportedFilter.current === chosenKey) return;
     reportedFilter.current = chosenKey;
-    // The key holds the five lists, in the order `filterKey` writes them.
-    const [tagIds, courses, cuisines, methods, diets] = JSON.parse(chosenKey) as string[][];
+    // The key holds the four lists, in the order `filterKey` writes them.
+    const [tagIds, courses, cuisines, methods] = JSON.parse(chosenKey) as string[][];
     track(
       'dishes_filtered',
       {},
@@ -113,7 +113,6 @@ export function DishesPage() {
         cuisines: cuisines!.length,
         methods: methods!.length,
         tags: tagIds!.length,
-        diets: diets!.length,
         found: foundCount,
       },
     );

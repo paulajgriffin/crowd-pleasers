@@ -14,10 +14,8 @@ import { readIngredient, shopSection } from './groceries';
 import { decodeEntities } from './html';
 import {
   COURSES,
-  DIETS,
   RECIPE_DETAIL_KEYS,
   type Course,
-  type Diet,
   type DishDetails,
   type JsonValue,
   type Recipe,
@@ -109,17 +107,18 @@ function spelled(words: string[], known: readonly string[]): string[] {
   return out;
 }
 
+/**
+ * The diets a page may list that the app has a tag for. A diet is a tag, not a
+ * detail (design section 5, Tags, Diet): these are read here only to say what
+ * a page gave when an old link is read again.
+ */
+const DIETS = ['Vegetarian', 'Vegan', 'Gluten-free'] as const;
+type Diet = (typeof DIETS)[number];
 const DIET_WORDS: readonly (readonly [Diet, RegExp])[] = [
   ['Vegetarian', /vegetarian/i],
   ['Vegan', /vegan/i],
   ['Gluten-free', /gluten[\s-]*free/i],
 ];
-const DIET_VALUES: Record<Diet, string> = {
-  Vegetarian: 'https://schema.org/VegetarianDiet',
-  Vegan: 'https://schema.org/VeganDiet',
-  'Gluten-free': 'https://schema.org/GlutenFreeDiet',
-};
-
 const ISO_DURATION =
   /^P(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i;
 
@@ -191,7 +190,7 @@ export function storedDetails(recipe: Record<string, unknown> | null | undefined
     if (method.length > 0) out.method = method;
   }
 
-  // Diets: the three the app shows; a page's others are kept and not shown.
+  // Diets the page lists, of those the app has a tag for; its others are kept and not shown.
   const dietWords = listed(recipe.suitableForDiet);
   const diets = DIETS.filter((d) =>
     dietWords.some((word) => DIET_WORDS.find(([diet]) => diet === d)![1].test(word)),
@@ -329,7 +328,6 @@ export function dishDetails(dish: { name: string; recipe: Recipe | null }): Dish
     course: stored.course !== undefined ? stored.course : guess.course,
     cuisine: stored.cuisine ?? guess.cuisine,
     method: stored.method ?? guess.method,
-    diets: stored.diets ?? [],
     totalMinutes: stored.totalMinutes ?? null,
     handsOnMinutes: stored.handsOnMinutes ?? null,
     author: stored.author ?? null,
@@ -388,7 +386,6 @@ export interface DetailChanges {
   /** An empty list stores "none". */
   cuisine?: string[];
   method?: string[];
-  diets?: Diet[];
   /** Null clears it. */
   totalMinutes?: number | null;
   handsOnMinutes?: number | null;
@@ -409,10 +406,6 @@ export function withDetailChanges(
   if (changes.course !== undefined) put('recipeCategory', changes.course ?? []);
   if (changes.cuisine !== undefined) put('recipeCuisine', spelled(changes.cuisine, CUISINES));
   if (changes.method !== undefined) put('cookingMethod', spelled(changes.method, METHODS));
-  if (changes.diets !== undefined) {
-    const diets = DIETS.filter((d) => changes.diets!.includes(d)).map((d) => DIET_VALUES[d]);
-    put('suitableForDiet', diets.length > 0 ? diets : undefined);
-  }
   if (changes.totalMinutes !== undefined) {
     put('totalTime', changes.totalMinutes ? isoDuration(changes.totalMinutes) : undefined);
     // A cleared total takes the page's cooking time with it, or it would be added up again.

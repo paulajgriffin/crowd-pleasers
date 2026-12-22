@@ -3,8 +3,10 @@
  * and giving a dish its tags. The rules themselves are in shared/tags.ts.
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { DIET_KEYS } from '../shared/diets';
 import { assignTags, normalizeTagName, starterTagRows } from '../shared/tags';
+import type { TagGroup } from '../shared/types';
 import type { Recipe } from '../shared/types';
 import type { Db } from './db/client';
 import { dish, dishTag, tag } from './db/schema';
@@ -46,14 +48,14 @@ export function tagsFor(
   db: DbOrTx,
   householdId: string,
   about: { name: string; recipe: Recipe | null },
-): { id: string; name: string }[] {
+): { id: string; name: string; group: TagGroup }[] {
   const list = db
-    .select({ id: tag.id, key: tag.key, name: tag.name })
+    .select({ id: tag.id, key: tag.key, name: tag.name, group: tag.group })
     .from(tag)
     .where(eq(tag.householdId, householdId))
     .all();
   const ids = new Set(assignTags(about, list));
-  return list.filter((t) => ids.has(t.id));
+  return list.filter((t) => ids.has(t.id)).map(({ id, name, group }) => ({ id, name, group }));
 }
 
 /**
@@ -125,6 +127,98 @@ export function assignIfUnassigned(db: Db, dishId: string, now: string): boolean
       .map((r) => r.tagId);
     const given = tagsFor(tx, row.householdId, row).map((t) => t.id);
     setDishTags(tx, row.householdId, dishId, [...had, ...given]);
+    tx.update(dish).set({ tagsAssignedAt: now }).where(eq(dish.id, dishId)).run();
+    return true;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Dishes given their tags before there were diets to give (design section 5,
+// Tags, Dishes added before tags)
+
+/**
+ * When a household's list gained the diet tags (migration 0012): the latest
+ * of them was made then. Null when it has none of them.
+ */
+function dietsSince(db: DbOrTx, householdId: string): string | null {
+  const made = db
+    .select({ createdAt: tag.createdAt })
+    .from(tag)
+    .where(
+      and(
+        eq(tag.householdId, householdId),
+        eq(tag.group, 'free'),
+        inArray(
+          tag.key,
+          DIET_KEYS.filter((key) => key !== 'dairy-free'),
+        ),
+      ),
+    )
+    .all()
+    .map((t) => t.createdAt)
+    .sort();
+  return made.at(-1) ?? null;
+}
+
+/** The diet tags the rules would add to a dish: those of the Diet group it does not have. */
+function dietsToAdd(
+  db: DbOrTx,
+  row: { id: string; householdId: string; name: string; recipe: Recipe | null },
+): { id: string; name: string }[] {
+  const has = new Set(
+    db
+      .select({ tagId: dishTag.tagId })
+      .from(dishTag)
+      .where(eq(dishTag.dishId, row.id))
+      .all()
+      .map((r) => r.tagId),
+  );
+  return tagsFor(db, row.householdId, row)
+    .filter((t) => t.group === 'free' && !has.has(t.id))
+    .map(({ id, name }) => ({ id, name }));
+}
+
+/**
+ * The dishes that got their tags before their household's list had diets,
+ * by name, each with the diet tags the rules would add now. Changes nothing.
+ */
+export function dishesBeforeDiets(db: DbOrTx): Unassigned[] {
+  const since = new Map<string, string | null>();
+  return db
+    .select()
+    .from(dish)
+    .where(isNotNull(dish.tagsAssignedAt))
+    .all()
+    .filter((d) => {
+      if (!since.has(d.householdId)) since.set(d.householdId, dietsSince(db, d.householdId));
+      const from = since.get(d.householdId);
+      return from != null && d.tagsAssignedAt! < from;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((d) => ({
+      id: d.id,
+      householdId: d.householdId,
+      name: d.name,
+      archived: d.archivedAt !== null,
+      tags: dietsToAdd(db, d),
+    }));
+}
+
+/**
+ * Give one such dish its diets, in one step: the tags it has are kept and the
+ * diets added, and it is marked as given now, so it is not done twice.
+ * Returns false, and changes nothing, when it is no longer such a dish.
+ */
+export function assignDietsIfBefore(db: Db, dishId: string, now: string): boolean {
+  return db.transaction((tx) => {
+    const row = tx.select().from(dish).where(eq(dish.id, dishId)).get();
+    const from = row ? dietsSince(tx, row.householdId) : null;
+    if (!row || row.tagsAssignedAt === null || from === null || row.tagsAssignedAt >= from) {
+      return false;
+    }
+    for (const t of dietsToAdd(tx, row)) {
+      tx.insert(dishTag).values({ dishId, tagId: t.id }).run();
+    }
     tx.update(dish).set({ tagsAssignedAt: now }).where(eq(dish.id, dishId)).run();
     return true;
   });

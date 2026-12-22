@@ -265,7 +265,6 @@ function DishView({
     ...(d.course ? [{ label: d.course, to: filterPath({ courses: [d.course] }) }] : []),
     ...d.cuisine.map((c) => ({ label: c, to: filterPath({ cuisines: [c] }) })),
     ...d.method.map((m) => ({ label: m, to: filterPath({ methods: [m] }) })),
-    ...d.diets.map((diet) => ({ label: diet, to: filterPath({ diets: [diet] }) })),
   ];
   const times = [
     d.totalMinutes !== null ? formatMinutes(d.totalMinutes) : null,

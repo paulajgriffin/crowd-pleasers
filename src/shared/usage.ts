@@ -199,7 +199,7 @@ export const USAGE_EVENTS = {
   /** On the Plan or the Dishes list (the screen says which). Never the words. */
   dishes_searched: device(z.strictObject({ found: Count })),
   /**
-   * The Dishes list filtered (design 6.4): how many courses, tags and diets are
+   * The Dishes list filtered (design 6.4): how many courses, cuisines, methods and tags are
    * switched on, and how many dishes were found. Never which. Added 2026-12-10.
    */
   dishes_filtered: device(
@@ -209,7 +209,8 @@ export const USAGE_EVENTS = {
       cuisines: Count.optional(),
       methods: Count.optional(),
       tags: Count,
-      diets: Count,
+      // Counted apart until 2026-12-22, when diets became tags; an older page still sends it.
+      diets: Count.optional(),
       found: Count,
     }),
   ),

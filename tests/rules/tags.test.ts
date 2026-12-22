@@ -35,10 +35,9 @@ describe('the starter list', () => {
     expect(Object.keys(TAG_GROUP_LABELS)).toEqual([...TAG_GROUPS]);
   });
 
-  it('gives by hand only what is free of something, and the household’s own marks', () => {
+  it('gives by hand only Summer and the household’s own marks', () => {
     const byHand = STARTER_TAGS.filter((t) => !t.auto).map((t) => t.name);
     expect(byHand).toEqual([
-      'Dairy-free',
       'Summer',
       "Kids' pick",
       'Company-worthy',
@@ -47,7 +46,8 @@ describe('the starter list', () => {
       'Sick-day food',
     ]);
     expect(isAutoTag('chicken')).toBe(true);
-    expect(isAutoTag('dairy-free')).toBe(false);
+    expect(isAutoTag('dairy-free')).toBe(true);
+    expect(isAutoTag('summer')).toBe(false);
     expect(isAutoTag(null)).toBe(false);
     expect(isAutoTag('made-up')).toBe(false);
   });
@@ -66,7 +66,7 @@ describe('the starter list', () => {
     });
     const soup = rows.find((r) => r.key === 'soup')!;
     expect([soup.group, soup.position]).toEqual(['kind', 0]);
-    expect(nextTagPosition(rows, 'free')).toBe(1);
+    expect(nextTagPosition(rows, 'free')).toBe(5);
     expect([...rows].reverse().sort(byTagOrder)).toEqual(rows);
   });
 
@@ -134,9 +134,11 @@ describe('the main ingredient', () => {
     const lasagna = recipe({
       recipeIngredient: ['1 pound meatloaf mix', '1 onion', '15 lasagna noodles'],
     });
+    // (And a diet, which is always from the list: no line of this one names dairy.)
     expect(keys('Simple Lasagna with Hearty Tomato-Meat Sauce', lasagna)).toEqual([
       'beef',
       'pasta',
+      'dairy-free',
     ]);
     const thighs = recipe({ recipeIngredient: ['8 chicken thighs', '2 cups chicken stock'] });
     expect(keys('Tuesday special', thighs)).toEqual(['chicken']);
@@ -144,7 +146,7 @@ describe('the main ingredient', () => {
     const soup = recipe({
       recipeIngredient: ['4 slices bacon', '2 cups chicken stock', '1 can white beans'],
     });
-    expect(keys('Tuesday special', soup)).toEqual(['beans']);
+    expect(keys('Tuesday special', soup)).toEqual(['beans', 'dairy-free']);
     // The name wins: its ingredients are not read.
     expect(keys('Roast delicata squash', thighs)).toEqual(['vegetables']);
   });
@@ -276,20 +278,24 @@ describe('foundBy', () => {
 });
 
 describe('passesFilter', () => {
-  const groups: Record<string, 'main' | 'kind' | 'free'> = {
-    chicken: 'main',
-    beef: 'main',
-    soup: 'kind',
-    dairy: 'free',
-    nuts: 'free',
+  const tags: Record<string, { group: 'main' | 'kind' | 'free'; key: string | null }> = {
+    chicken: { group: 'main', key: 'chicken' },
+    beef: { group: 'main', key: 'beef' },
+    soup: { group: 'kind', key: 'soup' },
+    dairy: { group: 'free', key: 'dairy-free' },
+    vegan: { group: 'free', key: 'vegan' },
+    vegetarian: { group: 'free', key: 'vegetarian' },
+    pescatarian: { group: 'free', key: 'pescatarian' },
+    gluten: { group: 'free', key: 'gluten-free' },
+    // The household's own, in the Diet group.
+    nuts: { group: 'free', key: null },
   };
-  const groupOf = (id: string) => groups[id];
+  const groupOf = (id: string) => tags[id];
   const dish = {
     tagIds: new Set(['chicken', 'soup', 'dairy']),
     course: 'Main' as const,
     cuisine: ['Italian', 'Sicilian'],
     method: ['Sheet pan'],
-    diets: ['Gluten-free' as const],
   };
 
   it('passes everything when nothing is switched on', () => {
@@ -309,11 +315,24 @@ describe('passesFilter', () => {
     ).toBe(false);
   });
 
-  it('needs every free-of tag and every diet', () => {
+  it('needs every diet switched on', () => {
     expect(passesFilter(dish, { tags: ['dairy'] }, groupOf)).toBe(true);
     expect(passesFilter(dish, { tags: ['dairy', 'nuts'] }, groupOf)).toBe(false);
-    expect(passesFilter(dish, { diets: ['Gluten-free'] }, groupOf)).toBe(true);
-    expect(passesFilter(dish, { diets: ['Gluten-free', 'Vegan'] }, groupOf)).toBe(false);
+    expect(passesFilter(dish, { tags: ['dairy', 'gluten'] }, groupOf)).toBe(false);
+  });
+
+  it('lets a stricter diet answer for a looser one, and not the other way', () => {
+    const vegan = { ...dish, tagIds: new Set(['vegan']) };
+    expect(passesFilter(vegan, { tags: ['vegetarian'] }, groupOf)).toBe(true);
+    expect(passesFilter(vegan, { tags: ['pescatarian', 'dairy'] }, groupOf)).toBe(true);
+    expect(passesFilter(vegan, { tags: ['gluten'] }, groupOf)).toBe(false);
+    expect(passesFilter(vegan, { tags: ['nuts'] }, groupOf)).toBe(false);
+    const vegetarian = { ...dish, tagIds: new Set(['vegetarian']) };
+    expect(passesFilter(vegetarian, { tags: ['pescatarian'] }, groupOf)).toBe(true);
+    expect(passesFilter(vegetarian, { tags: ['vegan'] }, groupOf)).toBe(false);
+    expect(passesFilter(vegetarian, { tags: ['dairy'] }, groupOf)).toBe(false);
+    const fish = { ...dish, tagIds: new Set(['pescatarian']) };
+    expect(passesFilter(fish, { tags: ['vegetarian'] }, groupOf)).toBe(false);
   });
 
   it('needs one of the courses', () => {
@@ -336,7 +355,7 @@ describe('passesFilter', () => {
   });
 
   it('needs all of them across a diet, a cuisine and a tag', () => {
-    const chosen = { diets: ['Gluten-free' as const], cuisines: ['Italian'], tags: ['chicken'] };
+    const chosen = { cuisines: ['Italian'], tags: ['chicken', 'dairy'] };
     expect(passesFilter(dish, chosen, groupOf)).toBe(true);
     expect(passesFilter(dish, { ...chosen, cuisines: ['French'] }, groupOf)).toBe(false);
     expect(passesFilter(dish, { ...chosen, tags: ['beef'] }, groupOf)).toBe(false);

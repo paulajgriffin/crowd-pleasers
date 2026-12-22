@@ -1,6 +1,6 @@
 /**
  * The dish form's details (design 6.6, Details; section 5, Dish details):
- * course, cuisine, method, diets, total time, hands-on time, author and
+ * course, cuisine, method, total time, hands-on time, author and
  * description, tucked under one line so the form keeps its everyday length,
  * in the order the dish page shows them.
  *
@@ -9,13 +9,12 @@
  */
 import { CUISINES, METHODS, formatMinutes, parseMinutes } from '../../../shared/details';
 import type { DetailChanges } from '../../../shared/details';
-import { COURSES, DIETS, type Course, type Diet, type DishDetails } from '../../../shared/types';
-import { Disclosure, Select, TextArea, TextField, ToggleChip } from '../../ui';
+import { COURSES, type Course, type DishDetails } from '../../../shared/types';
+import { Disclosure, Select, TextArea, TextField } from '../../ui';
 
 /** What the person changed on the form: choices as values, typed fields as their text. */
 export interface DetailEdits {
   course?: Course | null;
-  diets?: Diet[];
   cuisine?: string;
   method?: string;
   total?: string;
@@ -50,7 +49,6 @@ export function detailErrors(edits: DetailEdits): { total?: string; handsOn?: st
 export function detailChangesOf(edits: DetailEdits): DetailChanges {
   const out: DetailChanges = {};
   if (edits.course !== undefined) out.course = edits.course;
-  if (edits.diets !== undefined) out.diets = edits.diets;
   if (edits.cuisine !== undefined) out.cuisine = words(edits.cuisine);
   if (edits.method !== undefined) out.method = words(edits.method);
   if (edits.total !== undefined) out.totalMinutes = parseMinutes(edits.total);
@@ -66,7 +64,6 @@ export function detailSummary(details: DishDetails): string {
     details.course,
     ...details.cuisine,
     ...details.method,
-    ...details.diets,
     details.totalMinutes !== null ? formatMinutes(details.totalMinutes) : null,
   ]
     .filter(Boolean)
@@ -133,26 +130,6 @@ export function DishDetailFields({
             value={edits.method ?? shown.method.join(', ')}
             onChange={(e) => onEdit({ method: e.target.value })}
           />
-        </div>
-        <div className="cp-field" role="group" aria-labelledby="dish-form-diets">
-          <span id="dish-form-diets" className="cp-field__label">
-            Diets
-          </span>
-          <div className="dish-form__diets">
-            {DIETS.map((diet) => (
-              <ToggleChip
-                key={diet}
-                pressed={shown.diets.includes(diet)}
-                onChange={(on) =>
-                  onEdit({
-                    diets: DIETS.filter((d) => (d === diet ? on : shown.diets.includes(d))),
-                  })
-                }
-              >
-                {diet}
-              </ToggleChip>
-            ))}
-          </div>
         </div>
         <TextArea
           label="Description"

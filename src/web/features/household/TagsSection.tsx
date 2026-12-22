@@ -92,6 +92,22 @@ function nameProblem(error: unknown): string | null {
     : null;
 }
 
+/**
+ * The words of the link to a tag's dishes. For a diet the list also shows the
+ * dishes with a stricter one (design section 5, Tags, Diet), so it says how
+ * many it finds, not how many have it.
+ */
+function dishesLink(tag: Tag): string {
+  if (tag.foundCount !== tag.dishCount) {
+    return tag.foundCount === 1
+      ? 'See the dish it finds'
+      : `See the ${tag.foundCount} dishes it finds`;
+  }
+  return tag.dishCount === 1
+    ? 'See the dish that has it'
+    : `See the ${tag.dishCount} dishes that have it`;
+}
+
 function AddTagDialog({ group, onClose }: { group: TagGroup; onClose: () => void }) {
   const api = useApi();
   const [name, setName] = useState('');
@@ -265,13 +281,9 @@ function EditTagDialog({ tag, onClose }: { tag: Tag; onClose: () => void }) {
               setNameError(null);
             }}
           />
-          {tag.dishCount > 0 && (
+          {tag.foundCount > 0 && (
             <p>
-              <Link to={filterPath({ tags: [tag.id] })}>
-                {tag.dishCount === 1
-                  ? 'See the dish that has it'
-                  : `See the ${tag.dishCount} dishes that have it`}
-              </Link>
+              <Link to={filterPath({ tags: [tag.id] })}>{dishesLink(tag)}</Link>
             </p>
           )}
           {save.isError && !nameError && <ErrorState message={errorMessage(save.error)} />}

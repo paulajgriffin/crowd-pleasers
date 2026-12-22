@@ -154,7 +154,6 @@ describe('the details shown', () => {
       course: 'Main',
       cuisine: ['Italian'],
       method: ['Sheet pan'],
-      diets: [],
       totalMinutes: null,
       handsOnMinutes: null,
       author: null,
@@ -181,9 +180,9 @@ describe('the details shown', () => {
     });
   });
 
-  it('never works out a diet', () => {
-    const recipe = Recipe.parse({ ...base, recipeIngredient: ['1 carrot', '1 onion'] });
-    expect(dishDetails({ name: 'Carrot soup', recipe }).diets).toEqual([]);
+  it('has no diets: a diet is a tag (shared/diets.ts)', () => {
+    const recipe = Recipe.parse({ ...base, suitableForDiet: ['https://schema.org/VeganDiet'] });
+    expect(dishDetails({ name: 'Carrot soup', recipe })).not.toHaveProperty('diets');
   });
 });
 
@@ -236,7 +235,6 @@ describe('writing the form’s changes', () => {
       course: null,
       cuisine: ['italian', 'Turkish'],
       method: [],
-      diets: ['Vegan'],
       totalMinutes: null,
       handsOnMinutes: 20,
       description: '  ',
@@ -245,14 +243,12 @@ describe('writing the form’s changes', () => {
       recipeCategory: [],
       recipeCuisine: ['Italian', 'Turkish'],
       cookingMethod: [],
-      suitableForDiet: ['https://schema.org/VeganDiet'],
       prepTime: 'PT20M',
     });
     expect(storedDetails(out)).toEqual({
       course: null,
       cuisine: ['Italian', 'Turkish'],
       method: [],
-      diets: ['Vegan'],
       handsOnMinutes: 20,
     });
   });
@@ -264,12 +260,6 @@ describe('writing the form’s changes', () => {
     expect(cleared).toEqual({ prepTime: 'PT10M' });
     expect(storedDetails(cleared).totalMinutes).toBeUndefined();
     expect(storedDetails(withDetailChanges(times, { totalMinutes: 60 })).totalMinutes).toBe(60);
-  });
-
-  it('removes diets when none is left', () => {
-    expect(
-      withDetailChanges({ suitableForDiet: ['https://schema.org/VeganDiet'] }, { diets: [] }),
-    ).toEqual({});
   });
 });
 

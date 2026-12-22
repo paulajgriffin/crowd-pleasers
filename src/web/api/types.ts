@@ -60,7 +60,7 @@ export interface Api {
     remove(id: string): Promise<void>;
   };
   dishes: {
-    /** GET /api/dishes?q=&sort=&archived=, and the filter: &tag=&course=&diet= (each may repeat). */
+    /** GET /api/dishes?q=&sort=&archived=, and the filter: &tag=&course=&cuisine=&method= (each may repeat). */
     list(query?: DishQuery): Promise<DishListItem[]>;
     /** GET /api/dishes/:id */
     get(id: string): Promise<DishDetail>;
