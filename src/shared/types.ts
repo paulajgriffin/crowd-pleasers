@@ -245,44 +245,6 @@ export const SiteRow = z.object({
 });
 export type SiteRow = z.infer<typeof SiteRow>;
 
-/**
- * What the server keeps of a new recipe's page, for its card: the name and
- * image from its link preview (design section 9, Recipe feeds). The recipe
- * itself is not kept; saving reads the page again (design 6.9). Until the
- * revision of 2026-11-15 it held the recipe too.
- */
-export const StoredPreview = z.object({
-  title: z.string().nullable(),
-  imageUrl: z.string().nullable(),
-});
-export type StoredPreview = z.infer<typeof StoredPreview>;
-
-/**
- * A new recipe (design section 5, Discover): one a source's feed listed. Not a
- * dish; it has no cooks. `url` is the cleaned link (`cleanFeedLink`).
- * `checkedAt` is when its page was read (null until then), `hasRecipe` whether
- * that page had recipe data, `preview` what was read. Added 2026-11-15 with
- * Paula's OK.
- */
-export const FeedItemRow = z.object({
-  id: Id,
-  householdId: Id,
-  /** Key of a source in shared/sources.ts. */
-  source: z.string().min(1),
-  url: z.string().min(1),
-  feedTitle: z.string(),
-  feedImageUrl: z.string().nullable(),
-  /** The feed's date for the item, when it gave one. */
-  publishedAt: Timestamp.nullable(),
-  firstSeenAt: Timestamp,
-  checkedAt: Timestamp.nullable(),
-  hasRecipe: z.boolean(),
-  preview: StoredPreview.nullable(),
-  /** Set by "Not for us" (design 6.9). */
-  hiddenAt: Timestamp.nullable(),
-});
-export type FeedItemRow = z.infer<typeof FeedItemRow>;
-
 // ---------------------------------------------------------------------------
 // Building blocks of views
 
@@ -517,32 +479,10 @@ export const IdeaShelf = z.object({
 });
 export type IdeaShelf = z.infer<typeof IdeaShelf>;
 
-/**
- * A new recipe as a card on the Discover shelf (design 6.9). It has the shape
- * of a dish card: `cover` is the remote image (url and thumbUrl the same), or
- * null for the placeholder tile. The card opens `linkUrl` on its site; saving
- * reads that page. Added 2026-11-15 with Paula's OK.
- */
-export const NewRecipeCard = DishRef.extend({
-  source: z.object({ key: z.string(), name: z.string() }),
-  /** The recipe on its site. */
-  linkUrl: z.string(),
-  /** Reading it on the site needs a subscription (NYT Cooking): saved without its recipe. */
-  subscription: z.boolean(),
-  /** The feed's date, else when the server first saw it. */
-  publishedAt: Timestamp,
-});
-export type NewRecipeCard = z.infer<typeof NewRecipeCard>;
-
 /** GET /api/ideas. Added 2026-11-15 with Paula's OK. */
 export const IdeasView = z.object({
   today: IsoDate,
   shelves: z.array(IdeaShelf),
-  /**
-   * The Discover shelf (design 6.9): current new recipes, at most 12, in the
-   * shelf's order. Added 2026-11-15 with Paula's OK.
-   */
-  discover: z.array(NewRecipeCard),
 });
 export type IdeasView = z.infer<typeof IdeasView>;
 

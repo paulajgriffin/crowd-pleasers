@@ -1,4 +1,4 @@
-/** robots.txt for the server's own reads (design section 9, Recipe feeds). */
+/** robots.txt, for reading old links again (design section 5). */
 import { afterEach, describe, expect, it } from 'vitest';
 import { setFetchTransport } from '../../src/server/fetch-guard';
 import { fetchRobots, parseRobots, robotsChecker } from '../../src/server/robots';

@@ -1132,8 +1132,8 @@ export function KitPage() {
           ))}
         </Shelf>
       </Specimen>
-      <Specimen title="DishCard with href and ButtonAnchor: a card that opens another site (Discover)">
-        <Shelf title="Discover" subtitle="New from sites we trust">
+      <Specimen title="DishCard with href and ButtonAnchor: a card that opens another site">
+        <Shelf title="A shelf" subtitle="Each card opens its page on another site">
           {dishes.slice(0, 2).map((d) => (
             <DishCard
               key={d.id}

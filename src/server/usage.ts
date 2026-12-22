@@ -184,7 +184,6 @@ export function aboutFromAddress(
       about.planDate = date !== null && isIsoDate(date) ? date : null;
       break;
     }
-    case 'new-recipes':
     case 'photos':
       itemId = id;
       break;

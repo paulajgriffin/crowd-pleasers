@@ -1,6 +1,6 @@
 /**
  * A time limit on reading what the server fetched (design section 9, Link
- * preview). Pages, feeds and robots.txt files are read with patterns, and text
+ * preview). Pages and robots.txt files are read with patterns, and text
  * built for it can make a pattern take hours. The server does one thing at a
  * time, so that would stop the whole app; `safeFetch`'s own timeout ends when
  * the body has arrived and does not cover the reading.

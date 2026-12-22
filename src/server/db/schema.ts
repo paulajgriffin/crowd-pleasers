@@ -13,7 +13,7 @@ import {
   text,
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
-import type { Recipe, StoredPreview, TagGroup } from '../../shared/types';
+import type { Recipe, TagGroup } from '../../shared/types';
 
 export const household = sqliteTable('household', {
   id: text('id').primaryKey(),
@@ -218,8 +218,8 @@ export const site = sqliteTable(
 );
 
 /**
- * A new recipe a source's feed listed (design section 5, Discover). Not a
- * dish: saving one creates an ordinary dish that links to `url`.
+ * Unused since Discover was removed (2026-12-22, design section 5): nothing
+ * reads or writes it. Kept, with its rows, so that no migration deletes data.
  */
 export const feedItem = sqliteTable(
   'feed_item',
@@ -228,9 +228,7 @@ export const feedItem = sqliteTable(
     householdId: text('household_id')
       .notNull()
       .references(() => household.id),
-    /** Key of a source in shared/sources.ts. */
     source: text('source').notNull(),
-    /** cleanFeedLink(link): no fragment or tracking parameters. */
     url: text('url').notNull(),
     feedTitle: text('feed_title').notNull(),
     feedImageUrl: text('feed_image_url'),
@@ -239,9 +237,11 @@ export const feedItem = sqliteTable(
     /** When its page was read; null until then. */
     checkedAt: text('checked_at'),
     hasRecipe: integer('has_recipe', { mode: 'boolean' }).notNull().default(false),
-    /** The page's name and image URL, for the card; not its recipe (design section 5). */
-    preview: text('preview', { mode: 'json' }).$type<StoredPreview>(),
-    /** Set by "Not for us" (design 6.9). */
+    /** The page's name and image URL, not its recipe. */
+    preview: text('preview', { mode: 'json' }).$type<{
+      title: string | null;
+      imageUrl: string | null;
+    }>(),
     hiddenAt: text('hidden_at'),
   },
   (t) => [uniqueIndex('feed_item_url_unique').on(t.householdId, t.url)],

@@ -101,8 +101,6 @@ export const USAGE_EVENTS = {
     z.strictObject({
       hasLink: z.boolean(),
       hasRecipe: z.boolean(),
-      /** Its link is a new recipe's (Discover), whichever screen saved it. */
-      fromDiscover: z.boolean(),
       /** How many tags it was saved with (design section 5, Tags; since 2026-12-10). */
       tags: Count.optional(),
     }),
@@ -150,9 +148,6 @@ export const USAGE_EVENTS = {
   tag_added: server(z.strictObject({ group: TagGroupName, starter: z.boolean() })),
   tag_renamed: server(z.strictObject({ group: TagGroupName, starter: z.boolean() })),
   tag_removed: server(z.strictObject({ group: TagGroupName, starter: z.boolean(), dishes: Count })),
-  /** "Not for us" and its Undo. */
-  new_recipe_hidden: server(z.strictObject({ itemId: UsageId })),
-  new_recipe_shown: server(z.strictObject({ itemId: UsageId })),
   calendar_link_made: server(nothing),
   /** It changes nothing, but it is how a recipe gets in. */
   link_preview: server(
@@ -168,7 +163,7 @@ export const USAGE_EVENTS = {
       method: z.enum(['POST', 'PUT', 'PATCH', 'DELETE']),
       route: UsageScreen,
       code: z.enum(['not_found', 'invalid', 'conflict', 'rule']),
-      /** The new recipe or photo in the address, for the routes that name one. */
+      /** The photo in the address, for the route that names one. */
       itemId: UsageId.optional(),
     }),
   ),
@@ -189,7 +184,6 @@ export const USAGE_EVENTS = {
           'try-something-new': Count,
           'bring-it-back': Count,
           'heavy-rotation': Count,
-          discover: Count,
         })
         .optional(),
       lines: Count.optional(),
@@ -231,7 +225,6 @@ export const USAGE_EVENTS = {
       suggested: Suggested.optional(),
     }),
   ),
-  discover_opened: device(z.strictObject({ itemId: UsageId })),
   groceries_days_changed: device(nothing),
   /** About the cook and its dish. */
   groceries_multiplier_changed: device(z.strictObject({ multiplier: Multiple })),

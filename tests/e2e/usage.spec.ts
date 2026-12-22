@@ -149,7 +149,6 @@ test('schedule from Ideas, rate it, tick a grocery line: all three are in the lo
       'try-something-new': 2,
       'bring-it-back': 2,
       'heavy-rotation': 2,
-      discover: expect.any(Number),
     },
   });
   const pressed = one('dish_put_on_day');
@@ -374,16 +373,6 @@ test('the other controls each leave their event, with what the design lists and 
     await page.keyboard.press('Escape');
   }
 
-  // Ideas: a Discover card opened on its site.
-  await nav(page).getByRole('link', { name: 'Ideas' }).click();
-  const discover = page.getByRole('region', { name: 'Discover' });
-  await inNewTab(() =>
-    discover
-      .getByRole('link', { name: /^Open / })
-      .first()
-      .click(),
-  );
-
   // Groceries: days, a multiplier, an item added by hand, a tick, ticks cleared.
   await nav(page).getByRole('link', { name: 'Groceries' }).click();
   await expect(page.getByRole('heading', { name: /to buy$/ })).toBeVisible();
@@ -452,11 +441,6 @@ test('the other controls each leave their event, with what the design lists and 
   } else {
     expect(named('cook_pressed')).toHaveLength(0);
   }
-
-  expect(named('discover_opened')).toHaveLength(1);
-  expect(named('discover_opened')[0]!.detail).toEqual({
-    itemId: expect.stringMatching(/^[\w-]+$/),
-  });
 
   expect(named('groceries_days_changed')).toHaveLength(1);
   expect(named('groceries_multiplier_changed')).toMatchObject([

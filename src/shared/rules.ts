@@ -4,7 +4,6 @@
  */
 import { addDays } from './dates';
 import { hasRecipeText } from './recipe';
-import { recipeSource } from './sources';
 import type {
   CookRow,
   CookStats,
@@ -12,7 +11,6 @@ import type {
   DishStats,
   ErrorCode,
   FeedbackRow,
-  FeedItemRow,
   IdeaShelfKey,
   IsoDate,
   NoteKind,
@@ -356,104 +354,6 @@ export function ideaShelves<T extends IdeaCandidate>(
         byNameOf(a, b),
     ),
   };
-}
-
-// ---------------------------------------------------------------------------
-// Discover (design section 5, Discover; 6.9)
-
-/** A new recipe is current while it was published within this many days. */
-export const DISCOVER_DAYS = 30;
-
-/** Query parameters that only track where a click came from (design section 9, Recipe feeds). */
-const TRACKING_PARAM = /^(utm_.*|adt_ei|smid|cmp)$/i;
-
-/**
- * A feed link as stored: http(s) only, without its fragment and tracking
- * parameters; other parameters are kept. Null for anything else.
- */
-export function cleanFeedLink(link: string | null | undefined): string | null {
-  if (!link?.trim()) return null;
-  try {
-    const url = new URL(link.trim());
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-    url.hash = '';
-    for (const name of [...url.searchParams.keys()]) {
-      if (TRACKING_PARAM.test(name)) url.searchParams.delete(name);
-    }
-    return url.href;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * What makes two links "the same recipe" (design section 5, Discover): the
- * cleaned link, ignoring the scheme, a leading `www.`, the host's case and a
- * trailing slash. Null for no link or one that is not http(s).
- */
-export function linkKey(link: string | null | undefined): string | null {
-  const clean = cleanFeedLink(link);
-  if (!clean) return null;
-  const url = new URL(clean);
-  const host = siteKey(clean);
-  const path = url.pathname.replace(/\/+$/, '');
-  return `${host}${path}${url.search}`;
-}
-
-/** When a new recipe counts as published: the feed's date, else when it was first seen. */
-export function publishedAt(item: Pick<FeedItemRow, 'publishedAt' | 'firstSeenAt'>): string {
-  return item.publishedAt ?? item.firstSeenAt;
-}
-
-/**
- * Current (design section 5, Discover): its page had recipe data, it was
- * published within DISCOVER_DAYS of today, it is not hidden, no dish links
- * to it (`savedLinks` holds `linkKey` of every dish link), and its source is
- * still on the list in shared/sources.ts.
- */
-export function isCurrentNewRecipe(
-  item: Pick<
-    FeedItemRow,
-    'source' | 'url' | 'hasRecipe' | 'hiddenAt' | 'publishedAt' | 'firstSeenAt'
-  >,
-  today: IsoDate,
-  savedLinks: ReadonlySet<string>,
-): boolean {
-  return (
-    recipeSource(item.source) !== undefined &&
-    item.hasRecipe &&
-    item.hiddenAt === null &&
-    publishedAt(item).slice(0, 10) >= addDays(today, -DISCOVER_DAYS) &&
-    !savedLinks.has(linkKey(item.url) ?? '')
-  );
-}
-
-/**
- * The Discover shelf's order (design 6.9): newest first, taking one from each
- * source in turn, so a site that publishes many a day does not crowd out one
- * that publishes twice a month. Sources take turns in the order of their
- * newest recipe. At most IDEAS_PER_SHELF.
- */
-export function discoverOrder<
-  T extends Pick<FeedItemRow, 'source' | 'publishedAt' | 'firstSeenAt' | 'id'>,
->(items: T[]): T[] {
-  const newestFirst = (a: T, b: T) =>
-    publishedAt(b).localeCompare(publishedAt(a)) || a.id.localeCompare(b.id);
-  const bySource = new Map<string, T[]>();
-  for (const item of [...items].sort(newestFirst)) {
-    const list = bySource.get(item.source);
-    if (list) list.push(item);
-    else bySource.set(item.source, [item]);
-  }
-  // Map keeps insertion order: sources come in the order of their newest item.
-  const queues = [...bySource.values()];
-  const out: T[] = [];
-  for (let round = 0; out.length < IDEAS_PER_SHELF; round++) {
-    const taken = queues.flatMap((q) => (round < q.length ? [q[round]!] : []));
-    if (taken.length === 0) break;
-    out.push(...taken);
-  }
-  return out.slice(0, IDEAS_PER_SHELF);
 }
 
 // ---------------------------------------------------------------------------

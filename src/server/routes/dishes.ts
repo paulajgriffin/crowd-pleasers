@@ -14,7 +14,6 @@ import {
   checkDeleteDish,
   checkDishLink,
   duplicateDishNameMessage,
-  linkKey,
   normalizeDishName,
   siteKey,
 } from '../../shared/rules';
@@ -28,7 +27,7 @@ import {
 } from '../../shared/types';
 import type { AppEnv } from '../context';
 import type { Db } from '../db/client';
-import { cook, dish, feedback, feedItem, photo } from '../db/schema';
+import { cook, dish, feedback, photo } from '../db/schema';
 import { enforce, HttpError, jsonBody, notFound, parse } from '../errors';
 import { fetchImage } from '../fetch-guard';
 import { fetchLinkPreview } from '../link-preview';
@@ -192,19 +191,6 @@ async function writeDish(
   return dishId;
 }
 
-/** Is this link a new recipe's (Discover, design section 5)? Matched as "saved" is. */
-function isNewRecipeLink(c: C, link: string | null | undefined): boolean {
-  const key = linkKey(link);
-  if (key === null) return false;
-  const { db, household } = c.var;
-  return db
-    .select({ url: feedItem.url })
-    .from(feedItem)
-    .where(eq(feedItem.householdId, household.id))
-    .all()
-    .some((item) => linkKey(item.url) === key);
-}
-
 export function dishesRoutes() {
   const r = new Hono<AppEnv>();
 
@@ -282,7 +268,6 @@ export function dishesRoutes() {
       {
         hasLink: data.linkUrl != null,
         hasRecipe: hasRecipeText(data.recipe),
-        fromDiscover: isNewRecipeLink(c, data.linkUrl),
         tags: tagCount,
       },
     );

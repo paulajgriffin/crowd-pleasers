@@ -204,9 +204,7 @@ describe('a dish’s tags', () => {
       { id: d.tags[0]!.id, group: 'main', name: 'Chicken' },
       { id: d.tags[1]!.id, group: 'effort', name: 'Quick' },
     ]);
-    expect(events('dish_created')).toEqual([
-      { hasLink: false, hasRecipe: true, fromDiscover: false, tags: 2 },
-    ]);
+    expect(events('dish_created')).toEqual([{ hasLink: false, hasRecipe: true, tags: 2 }]);
   });
 
   it('are stored as sent when the form sends them, the app’s own left out', async () => {

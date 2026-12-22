@@ -504,19 +504,6 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
       },
     },
 
-    newRecipes: {
-      async hide(id) {
-        const item = rows.feedItems.find((f) => f.id === id) ?? notFound('recipe');
-        item.hiddenAt = store.now();
-        return respond(undefined);
-      },
-      async unhide(id) {
-        const item = rows.feedItems.find((f) => f.id === id) ?? notFound('recipe');
-        item.hiddenAt = null;
-        return respond(undefined);
-      },
-    },
-
     calendar: {
       async get() {
         return respond({ path: calendarToken ? calendarFeedPath(calendarToken) : null });

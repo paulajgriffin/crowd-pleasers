@@ -19,14 +19,13 @@ import type {
   CookRow,
   DishRow,
   FeedbackRow,
-  FeedItemRow,
   HouseholdRow,
   PersonRow,
   PhotoRow,
 } from '../../src/shared/types';
 import { createApp } from '../../src/server/app';
 import { openDb, type Db } from '../../src/server/db/client';
-import { cook, dish, feedback, feedItem, person, photo } from '../../src/server/db/schema';
+import { cook, dish, feedback, person, photo } from '../../src/server/db/schema';
 import { ensureHousehold } from '../../src/server/household';
 import { createPhotoStore, type PhotoStore } from '../../src/server/photos';
 import { seed as seedFixtures } from '../../src/server/seed';
@@ -163,31 +162,6 @@ export async function createTestServer(opts: TestServerOptions = {}) {
         ...over,
       };
       db.insert(feedback).values(row).run();
-      return row;
-    },
-    /**
-     * A new recipe (design section 5, Discover): by default current, read, with
-     * a recipe, published yesterday on Smitten Kitchen.
-     */
-    feedItem(over: Partial<FeedItemRow> = {}): FeedItemRow {
-      const id = next('n');
-      const published = new Date(Date.parse(`${today}T12:00:00.000Z`) - 86_400_000).toISOString();
-      const row: FeedItemRow = {
-        id,
-        householdId: household.id,
-        source: 'smitten-kitchen',
-        url: `https://smittenkitchen.com/2026/11/${id}/`,
-        feedTitle: `Recipe ${seq}`,
-        feedImageUrl: null,
-        publishedAt: published,
-        firstSeenAt: published,
-        checkedAt: published,
-        hasRecipe: true,
-        preview: { title: `Recipe ${seq}`, imageUrl: null },
-        hiddenAt: null,
-        ...over,
-      };
-      db.insert(feedItem).values(row).run();
       return row;
     },
     /** A photo row for a cook or a dish; `withFiles` also writes real JPEGs. */

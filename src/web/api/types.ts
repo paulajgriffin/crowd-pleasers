@@ -153,17 +153,6 @@ export interface Api {
     /** GET /api/suggestions — the dishes most likely to be cooked next, at most 12. */
     get(): Promise<SuggestionsView>;
   };
-  /**
-   * New recipes from the sources' feeds (design 6.9); their cards come with
-   * `ideas.get`. Saving one is `linkPreview` then `dishes.create`.
-   */
-  newRecipes: {
-    /** POST /api/new-recipes/:id/hide — "Not for us". */
-    hide(id: string): Promise<void>;
-    /** DELETE /api/new-recipes/:id/hide — its Undo. */
-    unhide(id: string): Promise<void>;
-  };
-
   // --- Groceries (design 6.11) ---------------------------------------------
   groceries: {
     /** GET /api/groceries — the next 14 days with their dishes' ingredient lines. */

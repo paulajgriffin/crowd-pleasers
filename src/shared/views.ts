@@ -8,7 +8,6 @@
 import { addDays, dateRange, todayIn } from './dates';
 import { dishDetails } from './details';
 import { GROCERY_DAYS } from './groceries';
-import { recipeSource } from './sources';
 import { suggestDishes } from './suggestions';
 import { byTagOrder, dishLabels, foundBy, isAutoTag, isFiltering, passesFilter } from './tags';
 import { IdeaShelfKey, TAG_GROUPS } from './types';
@@ -24,10 +23,6 @@ import {
   hasRecipeSource,
   ideaShelves,
   siteKey,
-  discoverOrder,
-  isCurrentNewRecipe,
-  linkKey,
-  publishedAt,
 } from './rules';
 import type {
   Bootstrap,
@@ -46,11 +41,9 @@ import type {
   DishTag,
   DishTagRow,
   FeedbackRow,
-  FeedItemRow,
   GroceriesView,
   HouseholdRow,
   IdeasView,
-  NewRecipeCard,
   IsoDate,
   Person,
   PersonRow,
@@ -75,8 +68,6 @@ export interface Rows {
   photos: PhotoRow[];
   dayNotes: DayNoteRow[];
   sites: SiteRow[];
-  /** New recipes from the sources' feeds (design section 5, Discover). */
-  feedItems: FeedItemRow[];
 }
 
 /** Turns a stored photo into the URLs the client loads. */
@@ -145,29 +136,6 @@ export function createViews(
   );
   /** The icon of the site the dish links to, or null (design section 5, Site icons). */
   const siteIconOf = (dish: DishRow) => siteIconByHost.get(siteKey(dish.linkUrl) ?? '') ?? null;
-
-  /** Every dish link, as `linkKey`: a new recipe a dish links to is saved (design section 5). */
-  const savedLinks = () =>
-    new Map(
-      rows.dishes.flatMap((d) => {
-        const key = linkKey(d.linkUrl);
-        return key ? [[key, d.id] as const] : [];
-      }),
-    );
-
-  function newRecipeCard(item: FeedItemRow): NewRecipeCard {
-    const image = item.preview?.imageUrl ?? item.feedImageUrl;
-    return {
-      id: item.id,
-      name: item.preview?.title?.trim() || item.feedTitle.trim(),
-      cover: image ? { id: item.id, url: image, thumbUrl: image } : null,
-      siteIcon: siteIconByHost.get(siteKey(item.url) ?? '') ?? null,
-      source: { key: item.source, name: recipeSource(item.source)?.name ?? item.source },
-      linkUrl: item.url,
-      subscription: recipeSource(item.source)?.subscription ?? false,
-      publishedAt: publishedAt(item),
-    };
-  }
 
   const feedbackFor = (cookId: string) => feedbackByCook.get(cookId) ?? [];
   const photosFor = (cookId: string) => photosByCook.get(cookId) ?? [];
@@ -431,12 +399,9 @@ export function createViews(
         stats: d.stats,
         archived: false,
       });
-      const saved = new Set(savedLinks().keys());
-      const current = rows.feedItems.filter((f) => isCurrentNewRecipe(f, today, saved));
       return {
         today,
         shelves: IdeaShelfKey.options.map((key) => ({ key, dishes: shelves[key].map(item) })),
-        discover: discoverOrder(current).map(newRecipeCard),
       };
     },
 

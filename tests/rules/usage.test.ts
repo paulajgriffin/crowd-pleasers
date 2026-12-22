@@ -19,7 +19,7 @@ import {
 
 /** A detail each event accepts, with every key it may carry. */
 const examples: { [N in UsageEventName]: Record<string, unknown> } = {
-  dish_created: { hasLink: true, hasRecipe: false, fromDiscover: false },
+  dish_created: { hasLink: true, hasRecipe: false },
   dish_edited: {},
   dish_archived: {},
   dish_restored: {},
@@ -42,8 +42,6 @@ const examples: { [N in UsageEventName]: Record<string, unknown> } = {
   tag_added: { group: 'ours', starter: false },
   tag_renamed: { group: 'main', starter: true },
   tag_removed: { group: 'kind', starter: true, dishes: 4 },
-  new_recipe_hidden: { itemId: 'n-1' },
-  new_recipe_shown: { itemId: 'n-1' },
   calendar_link_made: {},
   link_preview: { host: 'smittenkitchen.com', result: 'recipe' },
   change_refused: { method: 'PATCH', route: '/cooks/:id', code: 'conflict', itemId: 'ph-1' },
@@ -54,7 +52,6 @@ const examples: { [N in UsageEventName]: Record<string, unknown> } = {
       'try-something-new': 2,
       'bring-it-back': 0,
       'heavy-rotation': 1,
-      discover: 8,
     },
     lines: 18,
     ticked: 2,
@@ -65,7 +62,6 @@ const examples: { [N in UsageEventName]: Record<string, unknown> } = {
   dishes_filtered: { courses: 1, cuisines: 1, methods: 0, tags: 2, diets: 0, found: 5 },
   cook_pressed: { recipes: 3, opened: 1 },
   dish_put_on_day: { control: 'ideas_card', shelf: 'most-loved', suggested: 'shares' },
-  discover_opened: { itemId: 'n-1' },
   groceries_days_changed: {},
   groceries_multiplier_changed: { multiplier: 1.5 },
   groceries_line_ticked: { on: true, lines: 18, ticked: 3 },
@@ -99,7 +95,7 @@ describe('what an event may carry', () => {
   it('refuses typed text inside the Ideas shelf counts', () => {
     const shelves = examples.screen_opened.shelves as Record<string, unknown>;
     expect(
-      parseUsageDetail('screen_opened', { shelves: { ...shelves, discover: TYPED } }),
+      parseUsageDetail('screen_opened', { shelves: { ...shelves, 'most-loved': TYPED } }),
     ).toBeNull();
     expect(parseUsageDetail('screen_opened', { shelves: { ...shelves, extra: 1 } })).toBeNull();
   });

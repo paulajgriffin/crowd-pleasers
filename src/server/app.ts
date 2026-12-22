@@ -19,7 +19,6 @@ import { bodySizeLimit, refuseDotSegments, sameOriginWrites } from './request-gu
 import { responseHeaders } from './response-headers';
 import { bootstrapRoutes } from './routes/bootstrap';
 import { calendarFeedRoutes, calendarRoutes } from './routes/calendar';
-import { discoverRoutes } from './routes/discover';
 import { dishesRoutes } from './routes/dishes';
 import { groceriesRoutes } from './routes/groceries';
 import { ideasRoutes } from './routes/ideas';
@@ -109,7 +108,6 @@ export function createApp({
   api.route('/', ratingRoutes()); // A3
   api.route('/', ideasRoutes()); // Ideas (design 6.9)
   api.route('/', suggestionsRoutes()); // Suggested dishes (design section 5)
-  api.route('/', discoverRoutes()); // Discover (design 6.9)
   api.route('/', groceriesRoutes()); // Groceries (design 6.11)
   api.route('/', calendarRoutes()); // Calendar feed (design section 5)
   api.route('/', usageRoutes()); // Usage log (design section 5)

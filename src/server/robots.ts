@@ -1,8 +1,7 @@
 /**
- * robots.txt, for the reads the server makes on its own (design section 9,
- * Recipe feeds): Discover's feeds and the pages it reads in advance. Reads a
- * person asks for (a pasted link, a Save) are like opening the page in a
- * browser and do not check it.
+ * robots.txt, for reads nobody asked for page by page (design section 5,
+ * Reading old links again: `pnpm db:reread-links`). Reads a person asks for (a
+ * pasted link) are like opening the page in a browser and do not check it.
  *
  * Follows RFC 9309, by hand like the rest of the server's parsing:
  *

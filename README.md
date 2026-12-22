@@ -196,10 +196,6 @@ the license named. The app crops and scales them.
 - [American pot roast](https://commons.wikimedia.org/wiki/File:American_pot_roast.jpg) by Mark Miller, [CC BY-SA 4.0]
 - [Macaroni and cheese (2) (cropped)](<https://commons.wikimedia.org/wiki/File:Macaroni_and_cheese_(2)_(cropped).jpg>) by Sumeet Jain, [CC BY-SA 2.0]
 - [Miso salmon, roasted broccoli, burned lemon](https://www.flickr.com/photos/71132408@N00/28363516891) by Neeta Lind, [CC BY 2.0]
-- [Beef stew with small potato dumplings and carrots](https://www.flickr.com/photos/98193606@N00/4311612078) by Clemens v. Vogelsang, [CC BY 2.0]
-- [Varenyky with Potatoes](https://commons.wikimedia.org/wiki/File:Varenyky_with_Potatoes_-_2026_-02.jpg) by DemieK07, [CC BY-SA 4.0]
-- [Roasted Brussels Sprouts with Kumquats](https://commons.wikimedia.org/wiki/File:Roasted_Brussels_Sprouts_with_Kumquats.jpg) by Kelly Sue, [CC BY-SA 2.0]
-- [Apple cake with vanilla ice cream](https://commons.wikimedia.org/wiki/File:Apple_cake_with_vanilla_ice_cream_2.jpg) by W.carter, [CC0]
 
 [CC BY 2.0]: https://creativecommons.org/licenses/by/2.0/
 [CC BY 4.0]: https://creativecommons.org/licenses/by/4.0/

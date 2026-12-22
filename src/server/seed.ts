@@ -5,8 +5,6 @@
  * cannot be fetched is skipped (the dish shows its placeholder instead).
  * Fixture site icons are downloaded the same way; a site whose icon cannot be
  * fetched gets no row, so the server looks it up itself at startup.
- * New recipes (Discover) are stored with their previews; the seed never reads
- * the real feeds (design section 10).
  */
 import { eq } from 'drizzle-orm';
 import { normalizeDishName } from '../shared/rules';
@@ -20,7 +18,6 @@ import {
   dish,
   feedback,
   dishTag,
-  feedItem,
   household,
   person,
   photo,
@@ -133,11 +130,6 @@ export async function seed(db: Db, store: PhotoStore, opts: SeedOptions) {
         .values({ ...s, householdId: hid })
         .run();
     }
-    for (const f of rows.feedItems) {
-      tx.insert(feedItem)
-        .values({ ...f, householdId: hid })
-        .run();
-    }
     for (const n of rows.dayNotes) {
       tx.insert(dayNote)
         .values({ ...n, householdId: hid })
@@ -147,6 +139,6 @@ export async function seed(db: Db, store: PhotoStore, opts: SeedOptions) {
 
   log(
     `Seeded ${rows.people.length} people, ${rows.dishes.length} dishes, ${rows.cooks.length} cooks, ` +
-      `${rows.feedback.length} ratings and comments, ${keptPhotos.length} photos, ${keptSites.length} site icons, ${rows.feedItems.length} new recipes (today is ${today}).`,
+      `${rows.feedback.length} ratings and comments, ${keptPhotos.length} photos, ${keptSites.length} site icons (today is ${today}).`,
   );
 }

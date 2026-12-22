@@ -12,7 +12,7 @@
  *   small pages carrying the fixtures' preview title, image and recipe data
  *   (JSON-LD), and those images answer with a generated JPEG. The fixture
  *   site icons, and `/favicon.ico` on the recipe sites, answer with a generated
- *   PNG. The fixture new recipes' photos (Discover) answer with the JPEG too.
+ *   PNG.
  *   Every other host fails to resolve.
  *   The real link-preview parsing and fetch safety checks still run; nothing
  *   touches the internet.
@@ -21,12 +21,7 @@ import { rmSync, mkdirSync } from 'node:fs';
 import { asc } from 'drizzle-orm';
 import { Hono } from 'hono';
 import sharp from 'sharp';
-import {
-  fixtureLinkPreviews,
-  fixtureNewRecipePhotoUrls,
-  fixturePhotoUrls,
-  fixtureSiteIconUrls,
-} from '../shared/fixtures';
+import { fixtureLinkPreviews, fixturePhotoUrls, fixtureSiteIconUrls } from '../shared/fixtures';
 import type { AppEnv } from './context';
 import {
   calendarFeed,
@@ -35,7 +30,6 @@ import {
   device,
   dish,
   feedback,
-  feedItem,
   person,
   photo,
   site,
@@ -52,7 +46,6 @@ export function testingRoutes() {
       tx.delete(usageEvent).run();
       tx.delete(device).run();
       tx.delete(calendarFeed).run();
-      tx.delete(feedItem).run();
       tx.delete(dayNote).run();
       tx.delete(site).run();
       tx.delete(feedback).run();
@@ -104,11 +97,7 @@ const png = () =>
 
 /** Route all outbound fetches to canned fixture pages and images. */
 export function useCannedFetch(): void {
-  // The fixture new recipes' photos too, which Save (Discover) downloads.
-  const images = new Set([
-    ...Object.values(fixturePhotoUrls),
-    ...Object.values(fixtureNewRecipePhotoUrls),
-  ]);
+  const images = new Set(Object.values(fixturePhotoUrls));
   const pageHosts = new Set(Object.keys(fixtureLinkPreviews).map((u) => new URL(u).hostname));
   setFetchTransport({
     async lookup(hostname) {

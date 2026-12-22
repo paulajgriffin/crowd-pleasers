@@ -230,17 +230,16 @@ describe('a change writes its event', () => {
 
   it('for every kind of change, carrying what the design says', async () => {
     t = await createTestServer();
-    const item = t.make.feedItem();
     const tomorrow = '2026-11-11';
 
     // People.
     const person = (await t.api<{ id: string }>('POST', '/people', { name: 'Hana' })).body;
     await t.api('PATCH', `/people/${person.id}`, { notes: 'No cilantro' });
-    // Dishes: one from a new recipe's link, one typed in.
-    const fromFeed = (
+    // Dishes: one from a link, one typed in.
+    const fromLink = (
       await t.api<{ id: string }>('POST', '/dishes', {
         name: 'Sticky miso chicken',
-        linkUrl: `${item.url}?utm_source=feed`,
+        linkUrl: 'https://smittenkitchen.com/2026/11/miso-chicken/',
         recipe: {
           '@context': 'https://schema.org',
           '@type': 'Recipe',
@@ -253,8 +252,8 @@ describe('a change writes its event', () => {
     await t.upload('PUT', `/dishes/${typed.id}/photo`, await testJpeg());
     await t.api('DELETE', `/dishes/${typed.id}/photo`);
     await t.api('DELETE', `/dishes/${typed.id}/photo`); // nothing left to remove: no event
-    await t.api('POST', `/dishes/${fromFeed.id}/archive`);
-    await t.api('POST', `/dishes/${fromFeed.id}/restore`);
+    await t.api('POST', `/dishes/${fromLink.id}/archive`);
+    await t.api('POST', `/dishes/${fromLink.id}/restore`);
     // Cooks.
     const cook = (
       await t.api<{ id: string }>('POST', '/cooks', { dishId: typed.id, date: t.today })
@@ -277,9 +276,7 @@ describe('a change writes its event', () => {
     await t.api('DELETE', `/days/${tomorrow}/note`); // none there: no event
     await t.api('PUT', `/days/${t.today}/note`, { text: 'Grandma visiting' });
     await t.api('PUT', `/days/${t.today}/note`, { text: '' });
-    // Discover, the calendar.
-    await t.api('POST', `/new-recipes/${item.id}/hide`);
-    await t.api('DELETE', `/new-recipes/${item.id}/hide`);
+    // The calendar.
     await t.api('POST', '/calendar');
 
     const about = (e: ReturnType<typeof events>[number]) =>
@@ -296,20 +293,16 @@ describe('a change writes its event', () => {
       ['person_edited', { subject: person.id }, {}],
       [
         'dish_created',
-        { dish: fromFeed.id },
+        { dish: fromLink.id },
         // One tag, by the app's rules: Chicken (design section 5, Tags).
-        { hasLink: true, hasRecipe: true, fromDiscover: true, tags: 1 },
+        { hasLink: true, hasRecipe: true, tags: 1 },
       ],
-      [
-        'dish_created',
-        { dish: typed.id },
-        { hasLink: false, hasRecipe: false, fromDiscover: false, tags: 0 },
-      ],
+      ['dish_created', { dish: typed.id }, { hasLink: false, hasRecipe: false, tags: 0 }],
       ['dish_edited', { dish: typed.id }, {}],
       ['dish_photo_set', { dish: typed.id }, {}],
       ['dish_photo_removed', { dish: typed.id }, {}],
-      ['dish_archived', { dish: fromFeed.id }, {}],
-      ['dish_restored', { dish: fromFeed.id }, {}],
+      ['dish_archived', { dish: fromLink.id }, {}],
+      ['dish_restored', { dish: fromLink.id }, {}],
       ['cook_added', { dish: typed.id, cook: cook.id, day: t.today }, {}],
       ['cook_reordered', { dish: typed.id, cook: cook.id, day: t.today }, {}],
       ['cook_photo_added', { dish: typed.id, cook: cook.id, day: t.today }, {}],
@@ -324,8 +317,6 @@ describe('a change writes its event', () => {
       ['day_note_removed', { day: tomorrow }, { kind: 'out' }],
       ['day_note_set', { day: t.today }, { kind: 'other' }],
       ['day_note_removed', { day: t.today }, { kind: 'other' }],
-      ['new_recipe_hidden', {}, { itemId: item.id }],
-      ['new_recipe_shown', {}, { itemId: item.id }],
       ['calendar_link_made', {}, {}],
     ]);
     // Nothing typed is anywhere in the log.
@@ -512,7 +503,7 @@ describe('a change the server refuses', () => {
     expect(aboutFromAddress('/dishes/:id', '/dishes/black%20bean%20soup').about).toEqual({
       dishId: null,
     });
-    expect(aboutFromAddress('/new-recipes/:id/hide', '/new-recipes/n-9/hide').itemId).toBe('n-9');
+    expect(aboutFromAddress('/photos/:id', '/photos/ph-9').itemId).toBe('ph-9');
     expect(aboutFromAddress('/dishes/:id', '/dishes/%E0%A4%A').about).toEqual({ dishId: null });
   });
 });

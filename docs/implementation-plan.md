@@ -211,6 +211,8 @@ Paula moved the Ideas tab (design 6.9) into scope ahead of deployment. Built by 
 
 ## 13. After the MVP plan: Discover (2026-11-15)
 
+**Removed 2026-12-22** at Paula's request (design section 5, **Discover**, and the decision log). Everything below was taken out except the `feed_item` table, which stays unused with its rows, `robots.ts`, which `pnpm db:reread-links` uses, and the kit's additions. The rest of this section is the record of what was built.
+
 Paula moved Discover (design section 5 **Discover**, 6.9, 6.10, section 9 **Recipe feeds** and **Recipe sources**) into scope. Built by the orchestrator on `agent/discover`, because it touches the frozen contract, the schema and the server core:
 
 - Schema: `feed_item` (migration `0007_feed_item`), with Paula's OK.

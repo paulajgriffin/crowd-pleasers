@@ -117,7 +117,7 @@ seems wrong, stop and say so; change it first, then the code.
   `suggestions.ts` is `GET /api/suggestions`, the shared view and nothing else.
   `fetch-guard.ts` is the only way the server fetches the internet (link previews,
   photos from recipe pages); `link-preview.ts` reads a page's title and image.
-  Read what was fetched (a page, a feed, a robots rule) inside `timeLimited()` from
+  Read what was fetched (a page, a robots rule) inside `timeLimited()` from
   `time-limit.ts`, so text built to be slow cannot stall the server.
   `request-guards.ts` refuses paths with dot segments and, under `/api`, changes sent
   from other sites and bodies that are too large (design section 9, Requests the

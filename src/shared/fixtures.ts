@@ -27,31 +27,14 @@
  *   American pot roast — Mark Miller, CC BY-SA 4.0
  *   Macaroni and cheese (2) (cropped) — Sumeet Jain, CC BY-SA 2.0
  *   Miso salmon, roasted broccoli, burned lemon — Neeta Lind (Flickr), CC BY 2.0
- *   Beef stew with small potato dumplings and carrots — Clemens v. Vogelsang (Flickr), CC BY 2.0
- *   Varenyky with Potatoes — DemieK07, CC BY-SA 4.0
- *   Roasted Brussels Sprouts with Kumquats — Kelly Sue, CC BY-SA 2.0
- *   Apple cake with vanilla ice cream — W.carter, CC0
  *
  * Site icons (design section 5) are the sites' own favicons, hotlinked the same way.
- *
- * New recipes (design section 5, Discover) use real links from the sources'
- * feeds, with short made-up recipes on canned pages, so the Discover shelf has
- * cards, and saving them works, without a network (design section 10).
  */
 import { addDays } from './dates';
 import { recipeFromText } from './recipe';
 import { assignTags, starterTagRows } from './tags';
 import type { Rows } from './views';
-import type {
-  CookRow,
-  DishRow,
-  FeedbackRow,
-  FeedItemRow,
-  IsoDate,
-  PersonRow,
-  PhotoRow,
-  SiteRow,
-} from './types';
+import type { CookRow, DishRow, FeedbackRow, IsoDate, PersonRow, PhotoRow, SiteRow } from './types';
 
 export const FIXTURE_HOUSEHOLD_ID = 'h-home';
 
@@ -74,14 +57,6 @@ export const fixturePhotoUrls = {
   salmon: flickr('8781/28363516891_2795e54599'),
 };
 
-/** Photos of the fixture new recipes (Discover); the seed does not store these. */
-export const fixtureNewRecipePhotoUrls = {
-  peposo: flickr('2761/4311612078_b04e25ed60'),
-  varenyky: commons('b/b2/Varenyky_with_Potatoes_-_2026_-02.jpg'),
-  sprouts: commons('5/5b/Roasted_Brussels_Sprouts_with_Kumquats.jpg'),
-  appleCake: commons('a/a6/Apple_cake_with_vanilla_ice_cream_2.jpg'),
-};
-
 /**
  * The icon of each site the fixture links use, by site key (design section 5,
  * Site icons). The fake shows these; the seed downloads and stores them.
@@ -90,9 +65,6 @@ export const fixtureSiteIconUrls: Record<string, string> = {
   'smittenkitchen.com':
     'https://i0.wp.com/smittenkitchen.com/wp-content/uploads//2017/09/cropped-smitten-kitchen-logo_no_text.jpg?fit=192%2C192&quality=89&ssl=1',
   'seriouseats.com': 'https://www.seriouseats.com/favicon.ico',
-  // Sources of the fixture new recipes (Discover).
-  'cooking.nytimes.com': 'https://cooking.nytimes.com/favicon.ico',
-  'bonappetit.com': 'https://www.bonappetit.com/favicon.ico',
 };
 
 interface CannedPreview {
@@ -106,10 +78,11 @@ interface CannedPreview {
  * Canned link previews for the seed dishes' links: the dish name the preview
  * gives, an image and the page's schema.org Recipe data (short made-up recipes
  * in the shapes real sites use). `pageTitle` is the page's own `og:title` when
- * it is not already the dish name. `fixtureLinkPreviews` (below) adds the new
- * recipes' pages.
+ * it is not already the dish name. The fake's link preview formats them with
+ * `shared/recipe.ts`; in end-to-end runs the server reads them from canned pages
+ * (`server/testing.ts`).
  */
-const dishLinkPreviews: Record<string, CannedPreview> = {
+export const fixtureLinkPreviews: Record<string, CannedPreview> = {
   'https://smittenkitchen.com/2010/01/black-bean-soup-toasted-cumin-seed-crema/': {
     title: 'Black bean soup + toasted cumin seed crema',
     imageUrl: fixturePhotoUrls.soup,
@@ -611,164 +584,6 @@ const cookSeeds: CookSeed[] = [
   { id: 'c-21', dishId: 'd-chicken', offset: 6 },
 ];
 
-interface NewRecipeSeed {
-  id: string;
-  source: string;
-  url: string;
-  /** The feed's title; the preview's name is `name` when it differs. */
-  title: string;
-  name?: string;
-  /** Days relative to today. */
-  offset: number;
-  /** Minutes after noon (UTC) on that day, so the order within a day is stable. */
-  minutes?: number;
-  /** In the feed itself (Smitten Kitchen has none: the photo comes from the page). */
-  feedImage?: keyof typeof fixtureNewRecipePhotoUrls;
-  /** From the page. */
-  image?: keyof typeof fixtureNewRecipePhotoUrls;
-  /** The page's recipe as text (shared/recipe.ts layout); none for a page without one. */
-  recipe?: string;
-  hidden?: boolean;
-}
-
-const newRecipeSeeds: NewRecipeSeed[] = [
-  {
-    id: 'n-miso-chicken',
-    source: 'bon-appetit',
-    url: 'https://www.bonappetit.com/recipe/sticky-miso-chicken',
-    title: 'Sticky Miso Chicken',
-    offset: -1,
-    recipe:
-      'Serves 4\n\nIngredients\n- 8 chicken thighs\n- 3 tablespoons white miso\n- 2 tablespoons honey\n- 1 tablespoon rice vinegar\n\nSteps\n1. Whisk the miso, honey and vinegar.\n2. Toss the chicken in it and roast at 425°F until sticky, about 30 minutes.',
-  },
-  {
-    id: 'n-sprouts',
-    source: 'bon-appetit',
-    url: 'https://www.bonappetit.com/recipe/roasted-brussels-sprouts-with-warm-honey-glaze',
-    title: 'Hot Honey Brussels Sprouts',
-    offset: -2,
-    feedImage: 'sprouts',
-    image: 'sprouts',
-    recipe:
-      'Serves 4\n\nIngredients\n- 1 1/2 pounds Brussels sprouts, halved\n- 3 tablespoons olive oil\n- 2 tablespoons hot honey\n\nSteps\n1. Roast the sprouts in the oil at 450°F until charred, about 20 minutes.\n2. Toss with the hot honey.',
-  },
-  {
-    // A roundup: its page has no recipe data, so it is never shown.
-    id: 'n-pies-gallery',
-    source: 'bon-appetit',
-    url: 'https://www.bonappetit.com/recipe/thanksgiving-pies-roundup',
-    title: '31 Thanksgiving Pies Worth a Second Slice',
-    offset: -2,
-  },
-  {
-    id: 'n-pecan-pie',
-    source: 'bon-appetit',
-    url: 'https://www.bonappetit.com/recipe/pecan-cream-pie',
-    title: 'Pecan Cream Pie With Brown Sugar Custard',
-    offset: -4,
-    recipe:
-      'Ingredients\n- 1 pie crust\n- 2 cups pecans\n- 3 cups milk\n\nSteps\n1. Blind-bake the crust.\n2. Fill with the custard and pecans and chill.',
-    hidden: true,
-  },
-  {
-    id: 'n-anchovy-pasta',
-    source: 'bon-appetit',
-    url: 'https://www.bonappetit.com/recipe/anchovy-garlic-pasta',
-    title: 'Anchovy-Garlic Pasta',
-    offset: -5,
-    recipe:
-      'Serves 2\n\nIngredients\n- 8 ounces spaghetti\n- 6 anchovy fillets\n- 4 garlic cloves, sliced\n- 1/4 cup olive oil\n\nSteps\n1. Cook the pasta.\n2. Melt the anchovies and garlic in the oil, then toss with the pasta.',
-  },
-  {
-    id: 'n-peposo',
-    source: 'nyt-cooking',
-    url: 'https://cooking.nytimes.com/recipes/794263551-peposo-tuscan-beef-stew',
-    title: 'Peposo (Peppery Beef Stew With Red Wine)',
-    offset: -3,
-    minutes: 30,
-    feedImage: 'peposo',
-    image: 'peposo',
-    recipe:
-      'Serves 6 to 8\n\nIngredients\n- 3 pounds beef chuck, in large pieces\n- 1 bottle Chianti\n- 1 head garlic\n- 2 tablespoons black peppercorns, cracked\n\nSteps\n1. Put everything in a heavy pot with a good pinch of salt.\n2. Cover and bake at 300°F until the beef falls apart, about 4 hours.',
-  },
-  {
-    id: 'n-lentil-stew',
-    source: 'nyt-cooking',
-    url: 'https://cooking.nytimes.com/recipes/794518438-spiced-lentil-stew-with-winter-squash',
-    title: 'Spiced Lentil Stew With Winter Squash',
-    offset: -3,
-    recipe:
-      'Serves 4\n\nIngredients\n- 1 cup red lentils\n- 1 small butternut squash, cubed\n- 1 onion, chopped\n- 2 teaspoons garam masala\n\nSteps\n1. Soften the onion with the spice.\n2. Add the squash, lentils and 5 cups water and simmer until soft.',
-  },
-  {
-    // Over 30 days old: no longer current.
-    id: 'n-apple-cake',
-    source: 'nyt-cooking',
-    url: 'https://cooking.nytimes.com/recipes/794575492-apple-cake',
-    title: 'Apple Cake',
-    offset: -40,
-    feedImage: 'appleCake',
-    image: 'appleCake',
-    recipe:
-      'Ingredients\n- 2 cups flour\n- 3 pounds apples\n\nSteps\n1. Layer the batter and apples in a pan and bake.',
-  },
-  {
-    id: 'n-varenyky',
-    source: 'smitten-kitchen',
-    url: 'https://smittenkitchen.com/2026/10/potato-varenyky/',
-    title: 'potato varenyky',
-    name: 'Potato varenyky',
-    offset: -6,
-    image: 'varenyky',
-    recipe:
-      'Serves 4\n\nIngredients\n- 1 pound potato varenyky\n- 1 onion, sliced\n- 2 tablespoons butter\n- Sour cream, to serve\n\nSteps\n1. Brown the onion in the butter.\n2. Boil the varenyky until they float, then toss them with the onion.\n3. Serve with sour cream.',
-  },
-  {
-    id: 'n-chicken-tacos',
-    source: 'smitten-kitchen',
-    url: 'https://smittenkitchen.com/2026/09/simple-chicken-tacos/',
-    title: 'simple chicken tacos',
-    name: 'Simple chicken tacos',
-    offset: -20,
-    recipe:
-      'Serves 4\n\nIngredients\n- 1 1/2 pounds chicken thighs\n- 1 tablespoon chili powder\n- 12 corn tortillas\n- 1 lime\n\nSteps\n1. Rub the chicken with the chili powder and salt.\n2. Grill or broil until charred, then slice.\n3. Serve in warm tortillas with lime.',
-  },
-  {
-    // Already saved: the Black bean soup dish links to it.
-    id: 'n-black-bean-soup',
-    source: 'smitten-kitchen',
-    url: 'https://smittenkitchen.com/2010/01/black-bean-soup-toasted-cumin-seed-crema/',
-    title: 'black bean soup + toasted cumin seed crema',
-    offset: -10,
-    recipe: 'Ingredients\n- 1 pound dried black beans\n\nSteps\n1. Soak the beans overnight.',
-  },
-];
-
-/**
- * Canned link previews for every fixture link: the dishes' and the new
- * recipes' pages (Discover saves read the page again, design 6.9).
- * The fake's link preview formats them with `shared/recipe.ts`; in end-to-end
- * runs the server reads them from canned pages (`server/testing.ts`).
- */
-export const fixtureLinkPreviews: Record<string, CannedPreview> = {
-  ...Object.fromEntries(
-    newRecipeSeeds.map((n): [string, CannedPreview] => {
-      const title = n.name ?? n.title;
-      return [
-        n.url,
-        {
-          title,
-          imageUrl: n.image ? fixtureNewRecipePhotoUrls[n.image] : null,
-          recipe: n.recipe ? { ...recipeFromText(n.recipe), name: title } : null,
-        },
-      ];
-    }),
-  ),
-  // A dish's own link wins (the saved Black bean soup is the same page).
-  ...dishLinkPreviews,
-};
-
-/** An evening timestamp on a date, plus a few minutes so ordering is stable. */
 /** The id of a starter tag in the fixtures, by its key (shared/tags.ts). */
 export const fixtureTagId = (tag: string | { key: string }) =>
   `tag-${typeof tag === 'string' ? tag : tag.key}`;
@@ -873,31 +688,6 @@ export function buildFixtures(
     cooks,
     feedback,
     photos,
-    feedItems: newRecipeSeeds.map((n): FeedItemRow => {
-      const noon = new Date(
-        Date.parse(`${addDays(today, n.offset)}T12:00:00.000Z`) + (n.minutes ?? 0) * 60_000,
-      ).toISOString();
-      const seen = new Date(Date.parse(noon) + 2 * 60 * 60_000).toISOString();
-
-      return {
-        id: n.id,
-        householdId,
-        source: n.source,
-        url: n.url,
-        feedTitle: n.title,
-        feedImageUrl: n.feedImage ? fixtureNewRecipePhotoUrls[n.feedImage] : null,
-        publishedAt: noon,
-        firstSeenAt: seen,
-        checkedAt: seen,
-        hasRecipe: n.recipe != null,
-        // Only what the card needs; the recipe is on the page (fixtureLinkPreviews).
-        preview: {
-          title: n.name ?? n.title,
-          imageUrl: n.image ? fixtureNewRecipePhotoUrls[n.image] : null,
-        },
-        hiddenAt: n.hidden ? seen : null,
-      };
-    }),
     sites: Object.keys(fixtureSiteIconUrls).map((host): SiteRow => ({
       householdId,
       host,

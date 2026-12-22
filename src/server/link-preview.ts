@@ -184,7 +184,7 @@ export function decodeBody(body: Uint8Array, charset: string | null): string {
 
 /**
  * Fetch a page and read its preview. Throws when the page cannot be fetched
- * (Discover tells that apart from a page without recipe data, design 9), or
+ * (the reread-links command tells that apart from a page without recipe data), or
  * when reading it takes too long (time-limit.ts).
  */
 export async function readLinkPreview(url: string, timeoutMs?: number): Promise<LinkPreview> {

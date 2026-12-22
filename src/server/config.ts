@@ -9,8 +9,6 @@
  *   HOUSEHOLD_NAME  name for the household created on first run
  *   HOUSEHOLD_TZ    IANA time zone for that household (default: this machine's)
  *   CLIENT_DIR      built client to serve (default dist/client; only if it exists)
- *   FEEDS           `off` stops reading the recipe sources' feeds (Discover, design
- *                   section 9); for tests and development without a network
  *   APP_VERSION     the build, kept on every event of the usage log (design section 5):
  *                   the git commit it was made from, set when the image is built
  *                   (deploy/README.md); `dev` when unset
@@ -29,8 +27,6 @@ export interface Config {
   householdName: string;
   householdTz: string;
   clientDir: string;
-  /** Read the recipe feeds at startup and every 6 hours. */
-  feeds: boolean;
   /** The build, for the usage log. */
   appVersion: string;
   /** A request this slow, in milliseconds, gets a line in the output (timing.ts). */
@@ -55,7 +51,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     householdName: env.HOUSEHOLD_NAME ?? 'Our household',
     householdTz: env.HOUSEHOLD_TZ ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     clientDir: resolve(env.CLIENT_DIR ?? 'dist/client'),
-    feeds: env.FEEDS !== 'off',
     appVersion: appVersionFrom(env.APP_VERSION),
     slowRequestMs: slowRequestMsFrom(env.SLOW_REQUEST_MS),
   };

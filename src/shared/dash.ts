@@ -110,7 +110,10 @@ export const DashView = z.object({
   }),
 
   recipes: z.object({
-    /** `discover`, `link_recipe`, `link_only`, `no_link`. */
+    /**
+     * `discover` (only dishes saved from it before it was removed, 2026-12-22),
+     * `link_recipe`, `link_only`, `no_link`.
+     */
     created: Tally,
     shareSheetOpens: Count,
     previews: z.object({ total: Count, recipe: Count, name: Count, nothing: Count }),
@@ -368,6 +371,7 @@ function planning(events: DashEvent[], named: Named): DashView['planning'] {
 
 function recipes(named: Named): DashView['recipes'] {
   const created = named('dish_created').map((e) => {
+    // Recorded until Discover was removed (design section 5, 2026-12-22).
     if (e.detail.fromDiscover === true) return 'discover';
     if (e.detail.hasLink === true) return e.detail.hasRecipe === true ? 'link_recipe' : 'link_only';
     return 'no_link';

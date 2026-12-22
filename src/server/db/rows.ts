@@ -10,18 +10,7 @@ import { eq } from 'drizzle-orm';
 import type { HouseholdRow } from '../../shared/types';
 import { createViews, serverPhotoUrls, type Rows } from '../../shared/views';
 import type { Db } from './client';
-import {
-  cook,
-  dayNote,
-  dish,
-  dishTag,
-  feedback,
-  feedItem,
-  person,
-  photo,
-  site,
-  tag,
-} from './schema';
+import { cook, dayNote, dish, dishTag, feedback, person, photo, site, tag } from './schema';
 
 /** Every row belonging to the household. */
 export function loadRows(db: Db, household: HouseholdRow): Rows {
@@ -62,7 +51,6 @@ export function loadRows(db: Db, household: HouseholdRow): Rows {
     photos: db.select().from(photo).where(eq(photo.householdId, hid)).all(),
     dayNotes: db.select().from(dayNote).where(eq(dayNote.householdId, hid)).all(),
     sites: db.select().from(site).where(eq(site.householdId, hid)).all(),
-    feedItems: db.select().from(feedItem).where(eq(feedItem.householdId, hid)).all(),
   };
 }
 

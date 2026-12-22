@@ -6,7 +6,6 @@
  *   Bring it back      Lamb kofta (45 days ago), Pot roast (38 days ago)
  *   Your heavy rotation      Pot roast (made 4×), Mac and cheese (3×)
  * Ravioli (5.0) and the other dishes planned this week are on no shelf.
- * Discover (new recipes from the sources' feeds) comes last; discover.spec.ts.
  */
 import { expect, test, type Page, type TestInfo } from './fixtures';
 
@@ -32,16 +31,13 @@ async function look(page: Page, testInfo: TestInfo, name: string) {
   await page.screenshot({ path: testInfo.outputPath(`${name}.png`), fullPage: true });
 }
 
-test('the four shelves and Discover, in order, with a reason on every card', async ({
-  page,
-}, testInfo) => {
+test('the four shelves, in order, with a reason on every card', async ({ page }, testInfo) => {
   await start(page);
   await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([
     'Most-loved',
     'Try something new',
     'Bring it back',
     'Your heavy rotation',
-    'Discover',
   ]);
   await expect(shelf(page, 'Try something new')).toContainText('Never made, recipe ready');
 
@@ -61,6 +57,13 @@ test('the four shelves and Discover, in order, with a reason on every card', asy
   await expect(page.getByRole('main').getByText('Ravioli')).toHaveCount(0);
 
   await look(page, testInfo, 'ideas');
+});
+
+test('a link to the removed new recipe page goes to Ideas', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('crowd-pleasers.person', 'p-penny'));
+  await page.goto('/ideas/new/n-peposo');
+  await expect(page).toHaveURL(/\/ideas$/);
+  await expect(shelf(page, 'Most-loved')).toBeVisible();
 });
 
 const mainNav = (page: Page) =>

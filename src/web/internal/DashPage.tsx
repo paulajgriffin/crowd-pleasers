@@ -46,7 +46,7 @@ const LABELS: Record<string, string> = {
   '1-2': '1–2 days ahead',
   '3-6': '3–6 days ahead',
   // New dishes
-  discover: 'From Discover',
+  discover: 'From Discover (removed)',
   link_recipe: 'Link with a recipe',
   link_only: 'Link, no recipe',
   no_link: 'No link',
