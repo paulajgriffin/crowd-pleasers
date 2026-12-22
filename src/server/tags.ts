@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { DIET_KEYS } from '../shared/diets';
-import { assignTags, normalizeTagName, starterTagRows } from '../shared/tags';
+import { assignTags, byTagOrder, normalizeTagName, starterTagRows } from '../shared/tags';
 import type { TagGroup } from '../shared/types';
 import type { Recipe } from '../shared/types';
 import type { Db } from './db/client';
@@ -49,11 +49,13 @@ export function tagsFor(
   householdId: string,
   about: { name: string; recipe: Recipe | null },
 ): { id: string; name: string; group: TagGroup }[] {
+  // In the order they are shown: the groups' order, then the list's.
   const list = db
-    .select({ id: tag.id, key: tag.key, name: tag.name, group: tag.group })
+    .select({ id: tag.id, key: tag.key, name: tag.name, group: tag.group, position: tag.position })
     .from(tag)
     .where(eq(tag.householdId, householdId))
-    .all();
+    .all()
+    .sort(byTagOrder);
   const ids = new Set(assignTags(about, list));
   return list.filter((t) => ids.has(t.id)).map(({ id, name, group }) => ({ id, name, group }));
 }
