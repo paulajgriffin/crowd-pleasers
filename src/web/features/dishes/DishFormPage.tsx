@@ -12,6 +12,7 @@ import {
   withDetailChanges,
   withDetails,
 } from '../../../shared/details';
+import { readSentPage } from '../../../shared/page';
 import { readPastedRecipe, type PastedReading } from '../../../shared/pasted';
 import {
   hasRecipeText,
@@ -22,7 +23,14 @@ import {
 } from '../../../shared/recipe';
 import { checkDishLink } from '../../../shared/rules';
 import { assignTags } from '../../../shared/tags';
-import type { Dish, DishDetail, JsonValue, Photo, RecipeDetailKey } from '../../../shared/types';
+import type {
+  Dish,
+  DishDetail,
+  JsonValue,
+  LinkPreview,
+  Photo,
+  RecipeDetailKey,
+} from '../../../shared/types';
 import {
   errorMessage,
   isApiError,
@@ -113,7 +121,8 @@ function fieldsOf(dish: Dish): Fields {
 }
 
 type LinkStatus =
-  | { kind: 'idle' | 'looking' | 'none' }
+  /** `lost`: the browser bookmark opened the form, but its recipe did not come along. */
+  | { kind: 'idle' | 'looking' | 'none' | 'lost' }
   /** `what`: the parts the page offered, in order: title, photo, recipe, details. */
   | { kind: 'found'; what: string[] };
 
@@ -210,6 +219,11 @@ export function DishFormPage() {
   return id ? <EditDish key={id} id={id} /> : <NewDish />;
 }
 
+/** The form was opened by the browser bookmark: what it read, or null when nothing came. */
+interface SentFromPage {
+  preview: LinkPreview | null;
+}
+
 /** A dish just saved with "Save and add another". */
 interface Added {
   id: string;
@@ -223,6 +237,18 @@ interface Added {
  */
 function NewDish() {
   const [params, setParams] = useSearchParams();
+  const { hash, search } = useLocation();
+  const navigate = useNavigate();
+  // From the browser bookmark (design 6.6): the page it read is after the `#`.
+  // Read once, then taken out of the address bar.
+  const [sent] = useState<SentFromPage | null>(() =>
+    params.get('from') === 'page'
+      ? { preview: readSentPage(hash, sharedLink(params.get('link'))) }
+      : null,
+  );
+  useEffect(() => {
+    if (hash.startsWith('#page=')) navigate({ search }, { replace: true });
+  }, [hash, search, navigate]);
   const [batch, setBatch] = useState<{ round: number; added: Added | null; cookbook: string }>({
     round: 0,
     added: null,
@@ -236,6 +262,7 @@ function NewDish() {
     <DishForm
       key={batch.round}
       initial={initial}
+      sent={batch.round === 0 ? sent : null}
       added={batch.added}
       onAddAnother={(added, cookbook) => {
         setBatch((b) => ({ round: b.round + 1, added, cookbook }));
@@ -274,11 +301,13 @@ function EditDish({ id }: { id: string }) {
 function DishForm({
   dish,
   initial,
+  sent = null,
   added,
   onAddAnother,
 }: {
   dish?: DishDetail;
   initial: Fields;
+  sent?: SentFromPage | null;
   /** The dish the last "Save and add another" saved, to confirm it. */
   added?: Added | null;
   /** Present on a new dish: "Save and add another" calls it after saving. */
@@ -386,13 +415,30 @@ function DishForm({
     setLinkStatus({ kind: 'looking' });
     importLink(url);
   };
-  /** Ask the server for the page's preview and import it; the status says "looking". */
+  /**
+   * What a link's page gives. The page the bookmark sent, when it has the
+   * recipe; else the server's reading, and failing that what the bookmark sent.
+   */
+  const previewOf = async (url: string): Promise<LinkPreview> => {
+    const own = url === sharedUrl ? (sent?.preview ?? null) : null;
+    if (own?.recipe) return own;
+    const read = await api.linkPreview(url).catch((e: unknown) => {
+      if (own) return own;
+      throw e;
+    });
+    return own && !read.recipe && !read.title ? own : read;
+  };
+  /** Nothing imported: say so only when the bookmark's recipe went missing. */
+  const nothingFound = (url: string): LinkStatus => ({
+    kind: sent && !sent.preview && url === sharedUrl ? 'lost' : 'none',
+  });
+  /** Get the page's preview and import it; the status says "looking". */
   const importLink = (url: string) => {
     lastLookedUp.current = url;
     queryClient
       .fetchQuery({
         queryKey: queryKeys.linkPreview(url),
-        queryFn: () => api.linkPreview(url),
+        queryFn: () => previewOf(url),
         staleTime: Infinity,
         retry: false,
       })
@@ -445,11 +491,11 @@ function DishForm({
           recipe && 'recipe',
           newDetails && 'details',
         ].filter((w): w is string => !!w);
-        setLinkStatus(what.length > 0 ? { kind: 'found', what } : { kind: 'none' });
+        setLinkStatus(what.length > 0 ? { kind: 'found', what } : nothingFound(url));
       })
       // A failed lookup is silent.
       .catch(() => {
-        if (lastLookedUp.current === url) setLinkStatus({ kind: 'none' });
+        if (lastLookedUp.current === url) setLinkStatus(nothingFound(url));
       });
   };
   const lookUpSoon = useDebouncedCallback(lookUp, 700);
@@ -665,7 +711,9 @@ function DishForm({
               ? 'Looking up the recipe page…'
               : linkStatus.kind === 'found'
                 ? importedHint(linkStatus.what)
-                : 'Paste a recipe link to import its title, photo and recipe.'
+                : linkStatus.kind === 'lost'
+                  ? 'The recipe did not come along. Go back to the recipe page and press the bookmark again.'
+                  : 'Paste a recipe link to import its title, photo and recipe.'
           }
           value={fields.linkUrl}
           onChange={(e) => {

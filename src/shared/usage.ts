@@ -172,12 +172,14 @@ export const USAGE_EVENTS = {
   /**
    * A move to another screen. About the dish, cook or date it shows.
    * `withLink`: the dish form opened with a link in its address (the share sheet).
+   * `fromPage`: that link came from the browser bookmark (since 2026-12-22).
    * `shelves`: how many cards each Ideas shelf showed. `lines`, `ticked`: the
    * grocery list as it opened.
    */
   screen_opened: device(
     z.strictObject({
       withLink: z.boolean().optional(),
+      fromPage: z.boolean().optional(),
       shelves: z
         .strictObject({
           'most-loved': Count,

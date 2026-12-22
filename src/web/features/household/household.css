@@ -53,6 +53,7 @@
   overflow-wrap: anywhere;
 }
 .household__calendar,
+.household__bookmark,
 .household__device {
   max-width: var(--reading-max);
   margin-top: var(--space-6);

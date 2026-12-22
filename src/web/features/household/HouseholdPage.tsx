@@ -2,7 +2,7 @@
  * Design 6.7: the household, read-only, with an Edit button per person.
  * Removing someone who has left feedback is refused by the Api; its message
  * is shown as is. Under the people, the household's tags, its calendar link,
- * then settings stored on this device.
+ * the browser bookmark (on a computer), then settings stored on this device.
  */
 import { useState, type FormEvent } from 'react';
 import type { Person } from '../../../shared/types';
@@ -24,7 +24,9 @@ import {
   TextArea,
   TextField,
   ToggleChip,
+  useIsWide,
 } from '../../ui';
+import { BookmarkSection } from './BookmarkSection';
 import { CalendarSection } from './CalendarSection';
 import { TagsSection } from './TagsSection';
 import './household.css';
@@ -36,6 +38,7 @@ export function HouseholdPage() {
   const [showHolidays, setShowHolidays] = useShowHolidays();
   const [showFoodDays, setShowFoodDays] = useShowFoodDays();
   const { track } = useUsage();
+  const wide = useIsWide();
 
   return (
     <div className="household">
@@ -95,6 +98,13 @@ export function HouseholdPage() {
       <div className="household__calendar">
         <CalendarSection />
       </div>
+
+      {/* A computer's bookmarks bar: nothing to drag it to on a phone. */}
+      {wide && (
+        <div className="household__bookmark">
+          <BookmarkSection />
+        </div>
+      )}
 
       <div className="household__device">
         <Section title="On this device">

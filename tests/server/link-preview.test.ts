@@ -18,7 +18,8 @@ import {
   type FetchFailure,
   type ResolvedAddress,
 } from '../../src/server/fetch-guard';
-import { dishName, fetchLinkPreview, parsePreview } from '../../src/server/link-preview';
+import { fetchLinkPreview, parsePreview } from '../../src/server/link-preview';
+import { dishName } from '../../src/shared/page';
 import { useCannedFetch } from '../../src/server/testing';
 import { fixtureLinkPreviews } from '../../src/shared/fixtures';
 import { recipeExtras, recipeFromJsonLd, recipeToText } from '../../src/shared/recipe';

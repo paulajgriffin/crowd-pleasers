@@ -116,6 +116,8 @@ export const DashView = z.object({
      */
     created: Tally,
     shareSheetOpens: Count,
+    /** The dish form opened by the browser bookmark (design 6.6). */
+    bookmarkOpens: Count,
     previews: z.object({ total: Count, recipe: Count, name: Count, nothing: Count }),
     byHost: z.array(
       z.object({
@@ -376,9 +378,11 @@ function recipes(named: Named): DashView['recipes'] {
     if (e.detail.hasLink === true) return e.detail.hasRecipe === true ? 'link_recipe' : 'link_only';
     return 'no_link';
   });
-  const shareSheetOpens = named('screen_opened').filter(
+  const withLink = named('screen_opened').filter(
     (e) => e.screen === FORM_SCREEN && e.detail.withLink === true,
-  ).length;
+  );
+  const bookmarkOpens = withLink.filter((e) => e.detail.fromPage === true).length;
+  const shareSheetOpens = withLink.length - bookmarkOpens;
 
   const hosts = new Map<
     string,
@@ -401,6 +405,7 @@ function recipes(named: Named): DashView['recipes'] {
   return {
     created: tally(created, ['discover', 'link_recipe', 'link_only', 'no_link']),
     shareSheetOpens,
+    bookmarkOpens,
     previews: all,
     byHost: [...hosts.values()].sort((a, b) => b.total - a.total || (a.host < b.host ? -1 : 1)),
   };

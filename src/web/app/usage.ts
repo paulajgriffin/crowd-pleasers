@@ -286,7 +286,12 @@ function shownOn(screen: string, params: Record<string, string | undefined>, sea
     about.cookId = params.id;
   }
   const detail: UsageDetail<'screen_opened'> =
-    screen === '/dishes/new' ? { withLink: sharedLink(query.get('link')) !== '' } : {};
+    screen === '/dishes/new'
+      ? {
+          withLink: sharedLink(query.get('link')) !== '',
+          ...(query.get('from') === 'page' ? { fromPage: true } : {}),
+        }
+      : {};
   return { about, detail };
 }
 

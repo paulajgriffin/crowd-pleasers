@@ -54,6 +54,11 @@ seems wrong, stop and say so; change it first, then the code.
   the grocery reader, no model: lines are placed, never reworded. The form
   (`DishFormPage.tsx`) reads a paste into an empty box or over all of it, shows what was
   read with Undo, and offers Read as a recipe on a recipe stored as plain text.
+- `src/shared/page.ts` — a recipe page's name, image and recipe wherever it was read:
+  the helpers the server's link preview uses (`dishName`), and the browser bookmark
+  (design 6.6, From the browser bookmark): `bookmarkAddress(origin)` is its program, which
+  runs on the recipe site and must stand alone, and `readSentPage(hash, link)` reads what
+  it sent in the form's address after the `#`, which reaches no server.
 - `src/shared/suggestions.ts` — suggested dishes (design section 5, Suggestions), built on
   the grocery reader: `suggestDishes(dishes, cooks, today)` scores every dish by three parts
   (never had, shares a fresh food with the plan, liked and rested; the numbers are named

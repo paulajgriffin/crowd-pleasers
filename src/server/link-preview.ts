@@ -8,6 +8,7 @@
  */
 import type { LinkPreview, Recipe } from '../shared/types';
 import { attributes, decodeEntities } from '../shared/html';
+import { absoluteUrl, clean, dishName, textOf } from '../shared/page';
 import { findRecipe, nodesById, normalizeRecipe } from '../shared/recipe';
 import { safeFetch } from './fetch-guard';
 import { microdataItems, microformatItems } from './markup';
@@ -17,23 +18,6 @@ import { timeLimited } from './time-limit';
 export const MAX_HTML_BYTES = 2 * 1024 * 1024;
 
 const HTML_TYPES = new Set(['', 'text/html', 'application/xhtml+xml']);
-
-function clean(text: string | undefined): string | null {
-  if (text == null) return null;
-  const t = decodeEntities(text).replace(/\s+/g, ' ').trim();
-  return t === '' ? null : t;
-}
-
-/** An http(s) URL resolved against the page, or null. */
-function absoluteUrl(raw: string | null, base: URL): string | null {
-  if (!raw) return null;
-  try {
-    const url = new URL(raw, base);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
-  } catch {
-    return null;
-  }
-}
 
 /** The parsed contents of a page's `<script type="application/ld+json">` blocks. */
 export function jsonLdBlocks(html: string): unknown[] {
@@ -55,12 +39,6 @@ export function jsonLdBlocks(html: string): unknown[] {
     }
   }
   return blocks;
-}
-
-/** A text value as one tidy line: the first of a list, tags removed. */
-function textOf(value: unknown): string | null {
-  const first = Array.isArray(value) ? value.find((v) => typeof v === 'string') : value;
-  return typeof first === 'string' ? clean(first.replace(/<[^>]*>/g, ' ')) : null;
 }
 
 interface PageRecipe {
@@ -87,42 +65,6 @@ function pageRecipe(html: string): PageRecipe | null {
     partial ??= found;
   }
   return partial;
-}
-
-/** Lowercase letters and digits only, for comparing site names. */
-function squash(text: string): string {
-  return text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-}
-
-/** Whether text names the site: its `og:site_name`, or its host ("Serious Eats" for seriouseats.com). */
-function isSiteName(text: string, siteName: string | null, host: string): boolean {
-  const t = squash(text);
-  if (t === '') return false;
-  if (siteName && t === squash(siteName)) return true;
-  const labels = host
-    .replace(/^www\./, '')
-    .split('.')
-    .slice(0, -1);
-  return labels.some((label) => squash(label) === t) || squash(labels.join('')) === t;
-}
-
-/** Text with a part removed, unless that leaves nothing. */
-function without(text: string, part: RegExp): string {
-  const rest = text.replace(part, '').trim();
-  return rest === '' ? text : rest;
-}
-
-/**
- * A page title or recipe name trimmed to the dish (design 9): no site name
- * after a separator, and no "Recipe" at either end. Nothing else is rewritten.
- */
-export function dishName(title: string, siteName: string | null, host: string): string {
-  let name = without(title, /\s*\|.*$/s);
-  const suffix = /^(.*\S)(?:\s+[-–—]|:)\s+(.+)$/s.exec(name);
-  if (suffix && isSiteName(suffix[2]!, siteName, host)) name = suffix[1]!;
-  name = without(name, /^recipes?\s*[:\-–—]\s*/i);
-  name = without(name, /\s*(?:[-–—:]\s*)?[([]?\brecipes?[)\]]?$/i);
-  return name;
 }
 
 /** Read the preview from a page's HTML. `pageUrl` resolves relative image URLs. */

@@ -235,6 +235,7 @@ describe('getting recipes in', () => {
         ev('dish_created', { detail: { hasLink: true, hasRecipe: false, fromDiscover: false } }),
         ev('dish_created', { detail: { hasLink: false, hasRecipe: false, fromDiscover: false } }),
         ev('screen_opened', { screen: '/dishes/new', detail: { withLink: true } }),
+        ev('screen_opened', { screen: '/dishes/new', detail: { withLink: true, fromPage: true } }),
         ev('screen_opened', { screen: '/dishes/new', detail: {} }),
         ev('link_preview', { detail: { host: 'a.com', result: 'recipe' } }),
         ev('link_preview', { detail: { host: 'a.com', result: 'nothing' } }),
@@ -246,6 +247,7 @@ describe('getting recipes in', () => {
     );
     expect(v.recipes.created.map((t) => t.count)).toEqual([1, 1, 1, 1]);
     expect(v.recipes.shareSheetOpens).toBe(1);
+    expect(v.recipes.bookmarkOpens).toBe(1);
     expect(v.recipes.previews).toEqual({ total: 3, recipe: 1, name: 1, nothing: 1 });
     expect(v.recipes.byHost[0]).toEqual({
       host: 'a.com',

@@ -47,6 +47,7 @@ const examples: { [N in UsageEventName]: Record<string, unknown> } = {
   change_refused: { method: 'PATCH', route: '/cooks/:id', code: 'conflict', itemId: 'ph-1' },
   screen_opened: {
     withLink: true,
+    fromPage: true,
     shelves: {
       'most-loved': 3,
       'try-something-new': 2,

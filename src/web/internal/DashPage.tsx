@@ -334,6 +334,7 @@ function RecipesSection({ dash }: { dash: DashView }) {
       <div className="dash-figures">
         <Figure value={created} caption="new dishes" />
         <Figure value={r.shareSheetOpens} caption="dish forms opened from the share sheet" />
+        <Figure value={r.bookmarkOpens} caption="dish forms opened from the browser bookmark" />
         <Figure value={r.previews.total} caption="link previews asked for" />
         <Figure
           value={pct(r.previews.recipe, r.previews.total)}

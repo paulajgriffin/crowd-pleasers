@@ -64,5 +64,6 @@ Shortcut**. Then do step 3's "first time" part on each phone.
 - **It opens the Plan, or a "page not found".** The hostname in the Text action is wrong
   or has a typo.
 - **The link is there but nothing is imported.** The site refuses the app's server (design
-  section 9, **Recipe sources**: Serious Eats, Budget Bytes and a few others). Type the
-  name and save; the link is kept.
+  section 9, **Sites that refuse the server**: NYT Cooking, Serious Eats and a few others).
+  Copy the recipe's text from the page into the recipe box, or add it on a computer with
+  the bookmark on the Household page.
