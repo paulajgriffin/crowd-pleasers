@@ -743,7 +743,10 @@ test('details are worked out from the name, shown on the dish page and changed o
   await page.getByRole('link', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: /^Details/ }).click();
   await page.getByLabel('Cuisine').fill('American, french');
-  await page.getByRole('button', { name: 'Vegetarian' }).click();
+  // A diet is a tag, not a detail: it is under the Tags line (design section 5, Tags, Diet).
+  await expect(page.getByRole('button', { name: 'Vegetarian', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: /^Tags/ }).click();
+  await page.getByRole('button', { name: 'Vegetarian', exact: true }).click();
   await page.getByLabel('Total time').fill('soon');
   await page.getByLabel('Hands-on time').fill('10');
   await page.getByLabel('Author').fill('Grandma');
@@ -754,7 +757,11 @@ test('details are worked out from the name, shown on the dish page and changed o
   await page.getByRole('button', { name: 'Save', exact: true }).click();
 
   // Each where it is used: what it is above the name, the times in a line, the author in Source.
-  await expect(whatItIs(page)).toHaveText('Side · American · French · Vegetarian');
+  await expect(whatItIs(page)).toHaveText('Side · American · French');
+  await expect(page.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText([
+    'Vegetables',
+    'Vegetarian',
+  ]);
   await expect(page.getByText('1 hr 30 min · 10 min hands-on')).toBeVisible();
   await expect(page.getByText('By Grandma')).toBeVisible();
   // Details alone are not a recipe: nothing to keep the screen on for.
@@ -768,7 +775,7 @@ test('details are worked out from the name, shown on the dish page and changed o
   await page.getByLabel('Course').selectOption('None');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('1 hr 30 min · 10 min hands-on')).toBeVisible();
-  await expect(whatItIs(page)).toHaveText('American · French · Vegetarian');
+  await expect(whatItIs(page)).toHaveText('American · French');
 });
 
 test('a pasted link fills in the details its page gives', async ({ page }, testInfo) => {
