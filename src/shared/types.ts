@@ -774,6 +774,15 @@ export type TagCreate = z.input<typeof TagCreate>;
 export const TagUpdate = z.object({ name: TagName });
 export type TagUpdate = z.input<typeof TagUpdate>;
 
+/**
+ * GET /api/dishes/linked?link= — the dish that has this page's link, or null
+ * (design 6.6, From the browser bookmark). Added 2026-12-22.
+ */
+export const LinkedDishQuery = z.object({ link: z.string() });
+export type LinkedDishQuery = z.infer<typeof LinkedDishQuery>;
+export const LinkedDish = z.object({ dishId: Id.nullable() });
+export type LinkedDish = z.infer<typeof LinkedDish>;
+
 /** POST /api/link-preview */
 export const LinkPreviewRequest = z.object({ url: z.string().url() });
 export type LinkPreviewRequest = z.infer<typeof LinkPreviewRequest>;

@@ -22,6 +22,7 @@ import {
   DishCreate,
   DishQuery,
   DishUpdate,
+  LinkedDishQuery,
   LinkPreviewRequest,
   type Dish,
 } from '../../shared/types';
@@ -272,6 +273,12 @@ export function dishesRoutes() {
       },
     );
     return c.json(dishView(c, id), 201);
+  });
+
+  // LinkedDishQuery → LinkedDish. Before /dishes/:id, which would take it for an id.
+  r.get('/dishes/linked', (c) => {
+    const { link } = parse(LinkedDishQuery, { link: c.req.query('link') });
+    return c.json(c.var.views().linkedDish(link));
   });
 
   // DishDetail.

@@ -199,6 +199,9 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
       async list(query = {}) {
         return respond(store.views().dishList(query));
       },
+      async linked(link) {
+        return respond(store.views().linkedDish(link));
+      },
       async get(id) {
         return respond(store.views().dishDetail(id) ?? notFound('dish'));
       },

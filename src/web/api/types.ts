@@ -18,6 +18,7 @@ import type {
   DaySheet,
   DaySheetCook,
   Dish,
+  LinkedDish,
   DishCreate,
   DishDetail,
   DishListItem,
@@ -62,6 +63,8 @@ export interface Api {
   dishes: {
     /** GET /api/dishes?q=&sort=&archived=, and the filter: &tag=&course=&diet= (each may repeat). */
     list(query?: DishQuery): Promise<DishListItem[]>;
+    /** GET /api/dishes/linked?link= — the dish that has this page's link (design 6.6). */
+    linked(link: string): Promise<LinkedDish>;
     /** GET /api/dishes/:id */
     get(id: string): Promise<DishDetail>;
     /** POST /api/dishes — `conflict` if the name exists (ignoring case). */
