@@ -14,7 +14,8 @@ export function BookmarkSection() {
         <p className="cp-prose">
           Drag this button to your bookmarks bar. Then, on any recipe page, press the bookmark: the
           recipe opens here as a new dish, ready to check and save. It reads the page in your own
-          browser, so it can also add recipes from sites that a pasted link cannot.
+          browser, so it can also add recipes from sites that a pasted link cannot. If you already
+          saved the dish with its link, from your phone say, the recipe is filled in there.
         </p>
         <div>
           <BookmarkButton

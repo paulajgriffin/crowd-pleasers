@@ -31,6 +31,7 @@ import {
   checkDeleteDish,
   hasRecipeSource,
   ideaShelves,
+  dishWithLink,
   siteKey,
 } from './rules';
 import type {
@@ -54,6 +55,7 @@ import type {
   HouseholdRow,
   IdeasView,
   IsoDate,
+  LinkedDish,
   Person,
   PersonRow,
   Photo,
@@ -481,6 +483,10 @@ export function createViews(
     dish(dishId: string): Dish | null {
       const row = dishesById.get(dishId);
       return row ? dish(row) : null;
+    },
+
+    linkedDish(link: string): LinkedDish {
+      return { dishId: dishWithLink(rows.dishes, link)?.id ?? null };
     },
 
     dishDetail(dishId: string): DishDetail | null {

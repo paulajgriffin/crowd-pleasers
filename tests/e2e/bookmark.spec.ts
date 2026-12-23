@@ -136,3 +136,45 @@ test('the Household page offers it to drag, and pressing it there says so', asyn
   await expect(page).toHaveURL(/\/household$/);
   await page.screenshot({ path: testInfo.outputPath('household-bookmark.png'), fullPage: true });
 });
+
+test('a dish saved earlier with only its link is filled in, keeping what it has', async ({
+  page,
+}, testInfo) => {
+  await signIn(page);
+  const program = await bookmark(page);
+  // As from the phone: the site's app shares a link the server cannot read.
+  const shared = `${SITE}/gratin?b=2&a=1&smid=ck-recipe-iOS-share`;
+  await page.goto(`/dishes/new?link=${encodeURIComponent(shared)}`);
+  await expect(page.getByText(/^This page could not be read\./)).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('form-unread.png') });
+  await page.getByLabel('Name').fill('Our potato gratin');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  const title = { name: 'Our potato gratin', level: 1 };
+  await expect(page.getByRole('heading', title)).toBeVisible();
+  const dishUrl = page.url();
+
+  const form = await press(page, program, head);
+  await expect(form.getByText('Edit dish')).toBeVisible();
+  await expect(form.getByLabel('Name')).toHaveValue('Our potato gratin');
+  await expect(form.getByLabel('Link', { exact: true })).toHaveValue(shared);
+  await expect(form.getByRole('textbox', { name: 'Recipe' })).toHaveValue(/3 cups cream/);
+  await expect(form.getByText(/^Imported the photo, recipe and details/)).toBeVisible();
+  await form.screenshot({ path: testInfo.outputPath('form-filled-in.png'), fullPage: true });
+  await form.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(form).toHaveURL(dishUrl);
+  await expect(form.getByText('3 cups cream')).toBeVisible();
+
+  // Pressed again: nothing left to fill in, and Cancel goes to the dish.
+  const again = await press(page, program, head);
+  await expect(again.getByText(/^This dish already has everything the page gives/)).toBeVisible();
+  await again.getByRole('button', { name: 'Cancel' }).click();
+  await expect(again.getByRole('heading', title)).toBeVisible();
+});
+
+test('Cancel on a new dish from the bookmark goes to the Dishes list', async ({ page }) => {
+  await signIn(page);
+  const form = await press(page, await bookmark(page), head);
+  await expect(form.getByLabel('Name')).toHaveValue('Hasselback Gratin');
+  await form.getByRole('button', { name: 'Cancel' }).click();
+  await expect(form).toHaveURL(/\/dishes$/);
+});

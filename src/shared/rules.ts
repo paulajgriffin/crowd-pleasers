@@ -202,6 +202,41 @@ export function siteKey(link: string | null | undefined): string | null {
   }
 }
 
+/** Query parameters that sharing a page adds to its address, which do not say which page it is. */
+const SHARING_PARAM =
+  /^(?:utm_.*|smid|smtyp|unlocked_article_code|referringsource|fbclid|gclid|igshid|mc_cid|mc_eid)$/i;
+
+/**
+ * Which page a link goes to (design 6.6, From the browser bookmark): links
+ * with the same key are the same page. Null when it is not a web address.
+ */
+export function pageKey(link: string | null | undefined): string | null {
+  const site = siteKey(link);
+  if (!site) return null;
+  const url = new URL(link!.trim());
+  const params = [...url.searchParams]
+    .filter(([name]) => !SHARING_PARAM.test(name))
+    .map((pair) => JSON.stringify(pair))
+    .sort();
+  return [site, url.port, url.pathname.replace(/\/+$/, ''), ...params].join(' ');
+}
+
+/**
+ * The dish that has this page's link, or null. Of several, one without a
+ * recipe comes first, then one that is not archived.
+ */
+export function dishWithLink<D extends Pick<DishRow, 'linkUrl' | 'recipe' | 'archivedAt'>>(
+  dishes: readonly D[],
+  link: string,
+): D | null {
+  const key = pageKey(link);
+  if (!key) return null;
+  const rank = (d: D) => (hasRecipeText(d.recipe) ? 2 : 0) + (d.archivedAt ? 1 : 0);
+  return (
+    dishes.filter((d) => pageKey(d.linkUrl) === key).sort((a, b) => rank(a) - rank(b))[0] ?? null
+  );
+}
+
 /** Name contains the query, ignoring case. An empty query matches everything. */
 export function matchesQuery(name: string, q: string): boolean {
   const needle = q.trim().toLocaleLowerCase();

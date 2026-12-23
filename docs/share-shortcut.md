@@ -65,5 +65,6 @@ Shortcut**. Then do step 3's "first time" part on each phone.
   or has a typo.
 - **The link is there but nothing is imported.** The site refuses the app's server (design
   section 9, **Sites that refuse the server**: NYT Cooking, Serious Eats and a few others).
-  Copy the recipe's text from the page into the recipe box, or add it on a computer with
-  the bookmark on the Household page.
+  Type the name and save; the link is kept. Later, on a computer, open the link from the
+  dish's page and press the bookmark from the Household page: it fills in that same dish.
+  Or copy the recipe's text from the page into the recipe box.
