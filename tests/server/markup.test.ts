@@ -181,7 +181,7 @@ describe('choosing among JSON-LD, microdata and h-recipe', () => {
 
   it('takes h-recipe when it is the only one with steps', () => {
     expect(recipeText(jetpack)).toBe(
-      'Serves 4 to 6 as a main\n\nIngredients\n- 1 1/4 cups (160 grams) flour\n- 3 cups cherry tomatoes\n\nSteps\n1. Make dough: Whisk the flour.\n2. Make filling: Burst the tomatoes.',
+      'Serves 4 to 6 as a main\n\nIngredients\n- Pastry:\n- 1 1/4 cups (160 grams) flour\n- Filling:\n- 3 cups cherry tomatoes\n\nSteps\n1. Make dough: Whisk the flour.\n2. Make filling: Burst the tomatoes.',
     );
   });
 

@@ -8,6 +8,7 @@
  */
 import type { LinkPreview, Recipe } from '../shared/types';
 import { attributes, decodeEntities } from '../shared/html';
+import { pageLines, withPageHeadings } from '../shared/headings';
 import { absoluteUrl, clean, dishName, textOf } from '../shared/page';
 import { findRecipe, nodesById, normalizeRecipe } from '../shared/recipe';
 import { safeFetch } from './fetch-guard';
@@ -109,7 +110,8 @@ export function parsePreview(html: string, pageUrl: URL): LinkPreview {
     imageUrl = absoluteUrl(clean(meta.get(key)), base);
     if (imageUrl) break;
   }
-  return { title, imageUrl, recipe: found?.recipe ?? null };
+  const recipe = found && withPageHeadings(found.recipe, pageLines(text));
+  return { title, imageUrl, recipe };
 }
 
 /** A fetched body as text, in its declared charset (else UTF-8). */

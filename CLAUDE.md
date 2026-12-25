@@ -59,6 +59,10 @@ seems wrong, stop and say so; change it first, then the code.
   (design 6.6, From the browser bookmark): `bookmarkAddress(origin)` is its program, which
   runs on the recipe site and must stand alone, and `readSentPage(hash, link)` reads what
   it sent in the form's address after the `#`, which reaches no server.
+- `src/shared/headings.ts` — the headings among a page's ingredients (design section 5,
+  Parts of a recipe): recipe data lists ingredients flat, so `withPageHeadings(recipe, lines)`
+  finds them in the page's text (`pageLines(html)` on the server; the bookmark sends its
+  own) and adds only the headings, as lines ending in a colon, or nothing at all.
 - `src/shared/suggestions.ts` — suggested dishes (design section 5, Suggestions), built on
   the grocery reader: `suggestDishes(dishes, cooks, today)` scores every dish by three parts
   (never had, shares a fresh food with the plan, liked and rested; the numbers are named

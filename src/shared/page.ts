@@ -7,6 +7,7 @@
  */
 import { z } from 'zod';
 import { decodeEntities } from './html';
+import { LINE_ELEMENTS, withPageHeadings } from './headings';
 import { findRecipe, nodesById, normalizeRecipe } from './recipe';
 import type { LinkPreview } from './types';
 
@@ -83,6 +84,8 @@ const SentPage = z.object({
   image: z.string().optional(),
   /** The page's JSON-LD blocks, parsed, without reviews and comments. */
   data: z.array(z.unknown()),
+  /** The lines of the page's ingredient list, for its headings (headings.ts). */
+  lines: z.array(z.tuple([z.string(), z.string()])).optional(),
 });
 
 /** The most the bookmark puts in an address (browsers limit its length); over it, no recipe data. */
@@ -108,16 +111,64 @@ const program = (appOrigin: string) => `(function () {
       data.push(JSON.parse(s.textContent.replace(/[\\r\\n\\t]+/g, ' '), skip));
     } catch (e) {}
   });
-  var pack = function (data) {
+  /* The lines in and just around the ingredient list, for its headings. */
+  var lines = [];
+  try {
+    var key = function (t) {
+      return String(t).replace(/<[^>]*>/g, '').normalize('NFKC').replace(/[^\\p{L}\\p{N}]/gu, '').toLowerCase();
+    };
+    var foods = {};
+    JSON.stringify(data, function (name, value) {
+      if (name === 'recipeIngredient') [].concat(value).forEach(function (i) { foods[key(i)] = 1; });
+      return value;
+    });
+    var breaks = ${JSON.stringify(` ${LINE_ELEMENTS.join(' ')} `)};
+    var kind = '', line = '';
+    var flush = function () {
+      line = line.replace(/\\s+/g, ' ').trim();
+      if (line) lines.push([line, kind]);
+      line = '';
+    };
+    var walk = function (node) {
+      if (node.nodeType === 3) line += node.data;
+      if (node.nodeType !== 1) return;
+      var tag = node.localName;
+      if (/^(script|style|template|noscript|svg)$/.test(tag)) return;
+      var breaking = breaks.indexOf(' ' + tag + ' ') >= 0;
+      if (breaking) {
+        flush();
+        kind = [tag].concat(Array.from(node.classList)).join('.');
+      }
+      node.childNodes.forEach(walk);
+      if (breaking) {
+        flush();
+        kind = '';
+      }
+    };
+    walk(document.body);
+    var near = {};
+    lines.forEach(function (l, i) {
+      var joined = '';
+      for (var n = i; n < i + 3 && n < lines.length; n++) {
+        joined += key(lines[n][0]);
+        if (foods[joined] === 1) for (var j = i - 6; j <= n + 6; j++) near[j] = 1;
+      }
+    });
+    lines = lines.filter(function (l, i) { return near[i]; });
+  } catch (e) {
+    lines = [];
+  }
+  var pack = function (data, lines) {
     return encodeURIComponent(JSON.stringify({
       title: meta(['og:title']) || document.title,
       site: meta(['og:site_name']),
       image: meta(['og:image', 'twitter:image']),
-      data: data
+      data: data,
+      lines: lines
     }));
   };
-  var sent = pack(data);
-  if (sent.length > ${MAX_SENT}) sent = pack([]);
+  var sent = pack(data, lines);
+  if (sent.length > ${MAX_SENT}) sent = pack([], []);
   var url = ${JSON.stringify(appOrigin)} + '/dishes/new?link=' +
     encodeURIComponent(location.href.split('#')[0]) + '&from=page#page=' + sent;
   if (!window.open(url, '_blank')) location.href = url;
@@ -140,11 +191,12 @@ export function readSentPage(hash: string, link: string): LinkPreview | null {
     const page = SentPage.parse(JSON.parse(decodeURIComponent(sent)));
     const url = new URL(link);
     const node = findRecipe(page.data);
+    const recipe = node && normalizeRecipe(node, nodesById(page.data));
     const name = (node && textOf(node.name)) ?? clean(page.title);
     return {
       title: name && dishName(name, clean(page.site), url.hostname),
       imageUrl: absoluteUrl(clean(page.image), url),
-      recipe: node && normalizeRecipe(node, nodesById(page.data)),
+      recipe: recipe && withPageHeadings(recipe, page.lines ?? []),
     };
   } catch {
     return null;

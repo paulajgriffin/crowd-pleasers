@@ -13,7 +13,8 @@
  *
  * This module converts between the two, and turns a recipe page's own Recipe
  * data, in whatever shape the site publishes it, into the stored shape. Only
- * structured data is read; nothing is guessed from a page's visible text.
+ * structured data is read here; the headings among a page's ingredients, which
+ * that data has no place for, are added by headings.ts.
  * Pure, so the server, the fake Api and the form always agree.
  */
 import { decodeEntities } from './html';
@@ -183,6 +184,26 @@ function instructions(value: unknown, out: Entry[], depth = 0): void {
   }
 }
 
+/** A step that opens by naming the part it starts: "To make the dough: Weigh your flour…". */
+const PART_OPENING =
+  /^((?:to\s+(?:make|prepare|assemble|finish|bake|cook|shape|fill|frost|ice|glaze|decorate|serve|store|freeze)|for\s+the)\b[^.:;!?]{0,50}):\s+(\S.*)$/i;
+
+/**
+ * Sections from the steps' own opening words, for a page that gives none
+ * (design section 5, Parts of a recipe). One such step alone is left as it is.
+ */
+function withPartOpenings(entries: Entry[]): Entry[] {
+  if (entries.some((e) => 'heading' in e)) return entries;
+  const openings = entries.map((e) => ('step' in e ? PART_OPENING.exec(e.step) : null));
+  if (openings.filter(Boolean).length < 2) return entries;
+  return entries.flatMap((e, i): Entry[] => {
+    const opening = openings[i];
+    if (!opening) return [e];
+    const step = opening[2]!;
+    return [{ heading: opening[1]!.trim() }, { step: step[0]!.toUpperCase() + step.slice(1) }];
+  });
+}
+
 /** Nodes of a page's JSON-LD by their `@id`, for resolving references to them. */
 export type NodesById = ReadonlyMap<string, Node>;
 
@@ -276,7 +297,7 @@ export function normalizeRecipe(node: Node, refs: NodesById = new Map()): Recipe
   const recipe = buildRecipe(
     yieldLine(node.recipeYield ?? node.yield),
     ingredients(node.recipeIngredient ?? node.ingredients),
-    entries,
+    withPartOpenings(entries),
   );
   return recipe && withExtras(recipe, otherProperties(node, refs));
 }

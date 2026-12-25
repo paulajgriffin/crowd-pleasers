@@ -40,6 +40,18 @@ describe('readSentPage', () => {
     ).toEqual({ title: 'Gratin', imageUrl: null, recipe: null });
   });
 
+  it('puts the headings of the page among the ingredients', () => {
+    const lines = [
+      ['Sauce', 'h4'],
+      ['3 cups cream', 'li'],
+      ['Layers', 'h4'],
+      ['4 pounds potatoes', 'li'],
+    ];
+    expect(readSentPage(hashOf({ data: [recipe], lines }), LINK)?.recipe?.recipeIngredient).toEqual(
+      ['Sauce:', '3 cups cream', 'Layers:', '4 pounds potatoes'],
+    );
+  });
+
   it('refuses anything not in its shape', () => {
     for (const hash of [
       '',

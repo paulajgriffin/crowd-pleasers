@@ -35,14 +35,14 @@ async function bookmark(page: Page): Promise<string> {
 }
 
 /** Open a recipe page with a strict content policy and press the bookmark on it. */
-async function press(page: Page, program: string, head: string): Promise<Page> {
+async function press(page: Page, program: string, head: string, body = 'Gratin'): Promise<Page> {
   const asked: string[] = [];
   await page.context().route(`${SITE}/**`, (route) => {
     asked.push(route.request().url());
     return route.fulfill({
       contentType: 'text/html; charset=utf-8',
       headers: { 'content-security-policy': "default-src 'none'; script-src 'self'" },
-      body: `<!doctype html><html><head>${head}</head><body>Gratin</body></html>`,
+      body: `<!doctype html><html><head>${head}</head><body>${body}</body></html>`,
     });
   });
   await page.goto(`${SITE}/gratin?a=1&b=2#comments`);
@@ -93,6 +93,20 @@ test('the bookmark opens the open page as a new dish, ready to save', async ({
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form.getByRole('heading', { name: 'Hasselback Gratin', level: 1 })).toBeVisible();
   await expect(form.getByText('3 cups cream')).toBeVisible();
+});
+
+test('the headings among the ingredients on the page come along', async ({ page }) => {
+  await signIn(page);
+  const form = await press(
+    page,
+    await bookmark(page),
+    head,
+    `<h2>Ingredients</h2><h4 class="part">Sauce</h4><ul><li><span>3 cups</span> <b>cream</b></li></ul>
+     <h4 class="part">Layers</h4><ul><li>4 pounds potatoes &amp; 1 crème fraîche</li></ul>`,
+  );
+  await expect(form.getByRole('textbox', { name: 'Recipe' })).toHaveValue(
+    /- Sauce:\n- 3 cups cream\n- Layers:\n- 4 pounds potatoes & 1 crème fraîche/,
+  );
 });
 
 test('a page without recipe data gives its name and image', async ({ page }) => {
