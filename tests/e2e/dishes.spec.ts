@@ -925,9 +925,7 @@ test('Re-fetch recipe puts the page’s recipe back over an edited one, with Und
   await recipe.fill('Ingredients\n- 1 onion');
   const refetch = page.getByRole('button', { name: 'Re-fetch recipe' });
   await refetch.click();
-  await expect(
-    page.getByText('The recipe below is now the page’s. Save to keep it.'),
-  ).toBeVisible();
+  await expect(page.getByText('Recipe re-fetched. Save to keep it.')).toBeVisible();
   await expect(recipe).not.toHaveValue('Ingredients\n- 1 onion');
   await expect(recipe).toHaveValue(/Steps\n/);
   await expect(name).toHaveValue('Our risotto');

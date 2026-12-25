@@ -852,7 +852,7 @@ function DishForm({
               </Button>
             }
           >
-            The recipe below is now the page’s. Save to keep it.
+            Recipe re-fetched. Save to keep it.
           </StatusLine>
         ) : (
           refetch.kind !== 'idle' &&
