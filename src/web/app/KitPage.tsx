@@ -639,7 +639,7 @@ export function KitPage() {
   const tonight = views.plan(today, today, today).days[0]!;
   const tacos = views.cookSummary('c-05')!;
   const soup = tonight.cooks[0]!;
-  const dishes = views.dishList({});
+  const dishes = views.dishList({}, today);
 
   const [stars, setStars] = useState<Record<string, number | null>>({
     'p-penny': 4,
@@ -1176,7 +1176,7 @@ export function KitPage() {
       <GroceryKit />
       <MenuKit />
       <WorktopKit cooks={tonight.cooks} />
-      <RecipeBoxKit dishes={views.dishList({ sort: 'added' })} />
+      <RecipeBoxKit dishes={views.dishList({ sort: 'added' }, today)} />
       <Specimen title="States">
         <Section
           title="A section"

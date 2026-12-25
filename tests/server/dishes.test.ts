@@ -47,7 +47,9 @@ function fakeFor(server: TestServer) {
   setFakeDelay(0);
   vi.useFakeTimers({ now: server.clock.now, toFake: ['Date'] });
   try {
-    return createFakeApi(createFakeStore(server.household.timezone));
+    const store = createFakeStore(server.household.timezone);
+    // Its views are read after the clock is real again: keep the server's day.
+    return createFakeApi({ ...store, today: () => server.today });
   } finally {
     vi.useRealTimers();
   }
@@ -151,7 +153,8 @@ describe('GET /api/dishes/:id', () => {
     const theo = t.make.person({ name: 'Theo' });
     const older = t.make.cook({ dishId: d.id, date: addDays(t.today, -7) });
     const newer = t.make.cook({ dishId: d.id, date: addDays(t.today, -1) });
-    t.make.cook({ dishId: d.id, date: addDays(t.today, -3) }); // untouched: not counted
+    const unrated = t.make.cook({ dishId: d.id, date: addDays(t.today, -3) }); // counted too
+    t.make.cook({ dishId: d.id, date: t.today }); // tonight, not rated yet: not counted
     t.make.feedback({ cookId: older.id, personId: penny.id, stars: 5 });
     t.make.feedback({ cookId: older.id, personId: theo.id, stars: 2, comment: 'dry' });
     t.make.feedback({ cookId: newer.id, personId: penny.id, stars: 4, madeIt: true });
@@ -161,14 +164,14 @@ describe('GET /api/dishes/:id', () => {
     expect(detail.stats).toEqual({
       average: 3.7,
       ratingCount: 3,
-      timesCooked: 2,
+      timesCooked: 3,
       lastCooked: addDays(t.today, -1),
     });
     expect(detail.perPerson.map((p) => [p.person.name, p.average])).toEqual([
       ['Penny', 4.5],
       ['Theo', 2],
     ]);
-    expect(detail.history.map((h) => h.id)).toEqual([newer.id, older.id]);
+    expect(detail.history.map((h) => h.id)).toEqual([newer.id, unrated.id, older.id]);
     expect(detail.notes).toBe('a\nb');
     expect(detail.canDelete).toBe(false);
   });
@@ -599,7 +602,7 @@ describe('DELETE /api/dishes/:id', () => {
     t = await createTestServer();
     const d = t.make.dish();
     const planned = t.make.cook({ dishId: d.id, date: addDays(t.today, 2) });
-    const skipped = t.make.cook({ dishId: d.id, date: addDays(t.today, -2) }); // no feedback
+    const tonight = t.make.cook({ dishId: d.id, date: t.today }); // no feedback yet
     const own = await t.make.photo({ dishId: d.id });
     const other = t.make.cook(); // another dish, untouched by this
     const detail = DishDetail.parse((await t.api('GET', `/dishes/${d.id}`)).body);
@@ -615,7 +618,7 @@ describe('DELETE /api/dishes/:id', () => {
       .all()
       .map((c) => c.id);
     expect(cookIds).not.toContain(planned.id);
-    expect(cookIds).not.toContain(skipped.id);
+    expect(cookIds).not.toContain(tonight.id);
     expect(cookIds).toContain(other.id);
     expect(t.db.select().from(photo).all()).toEqual([]);
     expect(await t.photoFilesExist(own.id)).toBe(false);
@@ -625,7 +628,7 @@ describe('DELETE /api/dishes/:id', () => {
   it('also clears any empty leftovers on its cooks', async () => {
     t = await createTestServer();
     const d = t.make.dish();
-    const c = t.make.cook({ dishId: d.id, date: addDays(t.today, -1) });
+    const c = t.make.cook({ dishId: d.id, date: t.today });
     const p = t.make.person();
     // An empty row should never be stored, but must not block the delete if it is.
     t.make.feedback({ cookId: c.id, personId: p.id });
@@ -650,6 +653,18 @@ describe('DELETE /api/dishes/:id', () => {
       message: 'A dish that has been cooked cannot be deleted. You can rename it instead.',
     });
     expect(t.db.select().from(dish).all()).toHaveLength(1);
+  });
+
+  it('refuses a dish with a past day nobody rated, until it is taken off that day', async () => {
+    t = await createTestServer();
+    const d = t.make.dish();
+    const c = t.make.cook({ dishId: d.id, date: addDays(t.today, -1) });
+    const detail = DishDetail.parse((await t.api('GET', `/dishes/${d.id}`)).body);
+    expect(detail.stats).toMatchObject({ timesCooked: 1, lastCooked: c.date, average: null });
+    expect(detail.history.map((h) => h.id)).toEqual([c.id]);
+    expect((await t.api('DELETE', `/dishes/${d.id}`)).status).toBe(422);
+    expect((await t.api('DELETE', `/cooks/${c.id}`)).status).toBe(204);
+    expect((await t.api('DELETE', `/dishes/${d.id}`)).status).toBe(204);
   });
 
   it('refuses when its only activity is a cook photo', async () => {

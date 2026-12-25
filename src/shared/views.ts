@@ -17,6 +17,7 @@ import {
   cookStats,
   dishStats,
   householdOrder,
+  isCounted,
   perPersonAverages,
   pickCover,
   checkDeleteDish,
@@ -164,8 +165,8 @@ export function createViews(
     return { id: dish.id, name: dish.name, cover: cover(dish.id), siteIcon: siteIconOf(dish) };
   }
 
-  function statsOfDish(dishId: string): DishStats {
-    return dishStats(cooksByDish.get(dishId) ?? [], feedbackFor, photoCountFor);
+  function statsOfDish(dishId: string, today: IsoDate): DishStats {
+    return dishStats(cooksByDish.get(dishId) ?? [], feedbackFor, photoCountFor, today);
   }
 
   function person(p: PersonRow): Person {
@@ -294,7 +295,7 @@ export function createViews(
       };
     },
 
-    dishList(query: DishQuery): DishListItem[] {
+    dishList(query: DishQuery, today: IsoDate): DishListItem[] {
       const q = query.q ?? '';
       const sort = query.sort ?? (q.trim() ? 'relevance' : 'name');
       const archived = query.archived ?? 'hide';
@@ -342,7 +343,7 @@ export function createViews(
               name: d.name,
               cover: cover(d.id),
               siteIcon: siteIconOf(d),
-              stats: statsOfDish(d.id),
+              stats: statsOfDish(d.id, today),
               archived: d.archivedAt !== null,
               createdAt: d.createdAt,
               found,
@@ -388,7 +389,7 @@ export function createViews(
           id: d.id,
           name: d.name,
           createdAt: d.createdAt,
-          stats: statsOfDish(d.id),
+          stats: statsOfDish(d.id, today),
           hasRecipe: hasRecipeSource(d),
           planned: (cooksByDish.get(d.id) ?? []).some((c) => c.date >= today),
         }));
@@ -414,7 +415,7 @@ export function createViews(
     suggestions(today: IsoDate): SuggestionsView {
       const { timezone } = rows.household;
       const candidates = rows.dishes.map((d) => {
-        const stats = statsOfDish(d.id);
+        const stats = statsOfDish(d.id, today);
         return {
           id: d.id,
           name: d.name,
@@ -452,14 +453,14 @@ export function createViews(
       return { dishId: dishWithLink(rows.dishes, link)?.id ?? null };
     },
 
-    dishDetail(dishId: string): DishDetail | null {
+    dishDetail(dishId: string, today: IsoDate): DishDetail | null {
       const row = dishesById.get(dishId);
       if (!row) return null;
       const cooks = cooksByDish.get(dishId) ?? [];
-      const stats = statsOfDish(dishId);
+      const stats = statsOfDish(dishId, today);
       const counted = cooks
         .map(cookSummary)
-        .filter((c) => c.stats.hasActivity)
+        .filter((c) => isCounted(c.date, c.stats.hasActivity, today))
         .sort((a, b) => b.date.localeCompare(a.date));
       const dishFeedback = cooks.flatMap((c) => feedbackFor(c.id));
       return {

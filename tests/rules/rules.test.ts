@@ -120,7 +120,7 @@ describe('cookStats', () => {
 describe('dishStats', () => {
   const feedback: Record<string, FeedbackRow[]> = {
     a: [fb('a', 'p1', 5), fb('a', 'p2', 4)],
-    b: [], // planned, never made
+    b: [], // past, nobody left feedback
     c: [fb('c', 'p1', null, '', true)], // made, not rated
     d: [fb('d', 'p1', 3)],
   };
@@ -132,20 +132,36 @@ describe('dishStats', () => {
     cook('d', '2026-09-01'),
   ];
 
-  it('counts only cooks with activity and averages every rating', () => {
+  it('counts every past cook, rated or not, and averages every rating', () => {
     const s = dishStats(
       cooks,
       (id) => feedback[id] ?? [],
       (id) => photos[id] ?? 0,
+      '2026-11-10',
     );
-    expect(s).toEqual({ average: 4, ratingCount: 3, timesCooked: 3, lastCooked: '2026-10-20' });
+    expect(s).toEqual({ average: 4, ratingCount: 3, timesCooked: 4, lastCooked: '2026-11-01' });
   });
 
-  it('a photo alone makes a cook count', () => {
+  it("counts today's cook only once it has activity, and never a day to come", () => {
+    const stats = (date: string, photoCount = 0) =>
+      dishStats(
+        [cook('b', date)],
+        () => [],
+        () => photoCount,
+        '2026-11-10',
+      );
+    expect(stats('2026-11-09')).toMatchObject({ timesCooked: 1, lastCooked: '2026-11-09' });
+    expect(stats('2026-11-10')).toMatchObject({ timesCooked: 0, lastCooked: null });
+    expect(stats('2026-11-10', 1)).toMatchObject({ timesCooked: 1, lastCooked: '2026-11-10' });
+    expect(stats('2026-11-11')).toMatchObject({ timesCooked: 0, lastCooked: null });
+  });
+
+  it('a photo alone makes today count', () => {
     const s = dishStats(
       [cook('b', '2026-11-01')],
       () => [],
       () => 1,
+      '2026-11-01',
     );
     expect(s.timesCooked).toBe(1);
     expect(s.lastCooked).toBe('2026-11-01');
@@ -158,6 +174,7 @@ describe('dishStats', () => {
         [],
         () => [],
         () => 0,
+        '2026-11-10',
       ),
     ).toEqual({
       average: null,

@@ -66,7 +66,8 @@ seems wrong, stop and say so; change it first, then the code.
   that gave it the most points as its reason; `suggestionLine(reason, today, average)` writes
   that reason's words as parts a page can draw. `views.suggestions(today)` gives each as the
   Dishes list does, with its reason and never its score. A dish is "had" there on any past
-  day it was on the Plan, rated or not: for suggestions only.
+  day it was on the Plan, rated or not. "Cooked" (`isCounted` in `rules.ts`) is the same, plus
+  today once it has feedback or a photo.
 - `src/shared/usage.ts` — the usage log's contract (design section 5, Usage log),
   exported through `types.ts`: `USAGE_EVENTS` (every event, who records it, and a strict
   shape of what its detail may hold: never typed text), the input of `POST /api/usage`,

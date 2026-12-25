@@ -20,9 +20,9 @@ describe('fixtures through the views', () => {
   it('every view validates against the contract', () => {
     PlanView.parse(views.plan(addDays(today, -14), addDays(today, 6), today));
     DaySheet.parse(views.daySheet(today, today));
-    for (const d of rows.dishes) DishDetail.parse(views.dishDetail(d.id));
+    for (const d of rows.dishes) DishDetail.parse(views.dishDetail(d.id, today));
     for (const c of rows.cooks) CookSummary.parse(views.cookSummary(c.id));
-    DishListItem.array().parse(views.dishList({}));
+    DishListItem.array().parse(views.dishList({}, today));
     IdeasView.parse(views.ideas(today));
     SuggestionsView.parse(views.suggestions(today));
   });
@@ -38,17 +38,22 @@ describe('fixtures through the views', () => {
     expect(plan.days[2]!.cooks).toEqual([]);
   });
 
-  it('a planned dish that was never made has no activity and does not count', () => {
+  it('a past dish nobody rated has no activity, and counts as cooked', () => {
     const shakshuka = views.cookCard('c-07')!;
     expect(shakshuka.stats.hasActivity).toBe(false);
-    const detail = views.dishDetail('d-shakshuka')!;
-    expect(detail.stats.timesCooked).toBe(0);
-    expect(detail.history).toEqual([]);
-    expect(detail.canDelete).toBe(true);
+    const detail = views.dishDetail('d-shakshuka', today)!;
+    expect(detail.stats).toEqual({
+      average: null,
+      ratingCount: 0,
+      timesCooked: 1,
+      lastCooked: addDays(today, -8),
+    });
+    expect(detail.history.map((h) => h.id)).toEqual(['c-07']);
+    expect(detail.canDelete).toBe(false);
   });
 
   it('a split verdict shows in per-person averages', () => {
-    const tacos = views.dishDetail('d-tacos')!;
+    const tacos = views.dishDetail('d-tacos', today)!;
     expect(tacos.stats.average).toBe(4);
     expect(tacos.perPerson.map((p) => [p.person.name, p.average])).toEqual([
       ['Penny', 5],
@@ -58,7 +63,7 @@ describe('fixtures through the views', () => {
   });
 
   it('dish stats count cooks, average every rating, and find the last cooked date', () => {
-    const risotto = views.dishDetail('d-risotto')!;
+    const risotto = views.dishDetail('d-risotto', today)!;
     expect(risotto.stats).toEqual({
       average: 4.3, // 4,5,3,5,5,4
       ratingCount: 6,
@@ -72,9 +77,9 @@ describe('fixtures through the views', () => {
   });
 
   it('cover falls back from dish photo to latest cook photo to none', () => {
-    expect(views.dishDetail('d-soup')!.cover?.id).toBe('ph-d-soup');
-    expect(views.dishDetail('d-risotto')!.cover?.id).toBe('ph-c-11-0');
-    expect(views.dishDetail('d-galette')!.cover).toBeNull();
+    expect(views.dishDetail('d-soup', today)!.cover?.id).toBe('ph-d-soup');
+    expect(views.dishDetail('d-risotto', today)!.cover?.id).toBe('ph-c-11-0');
+    expect(views.dishDetail('d-galette', today)!.cover).toBeNull();
   });
 
   it('the day sheet lists every household member and only existing feedback', () => {
@@ -94,21 +99,21 @@ describe('fixtures through the views', () => {
   });
 
   it('dish search ranks prefix matches first, then most recently cooked', () => {
-    const names = views.dishList({ q: 'chi' }).map((d) => d.name);
+    const names = views.dishList({ q: 'chi' }, today).map((d) => d.name);
     expect(names).toEqual([
       'Chicken makhani', // starts with "chi"
       'Sheet-pan gnocchi with sausage', // cooked yesterday
       'Grilled chicken thighs', // 3 days ago
       'Burst tomato galette with corn and zucchini', // 7 days ago (tonight's has no feedback yet)
     ]);
-    const byName = views.dishList({}).map((d) => d.name);
+    const byName = views.dishList({}, today).map((d) => d.name);
     expect(byName[0]).toBe('Black bean soup with toasted cumin seed crema');
     // Newest first: Lemon pasta was added last in the fixtures, Black bean soup first.
-    const byAdded = views.dishList({ sort: 'added' }).map((d) => d.name);
+    const byAdded = views.dishList({ sort: 'added' }, today).map((d) => d.name);
     expect(byAdded[0]).toBe('Lemon pasta');
     expect(byAdded.at(-1)).toBe('Black bean soup with toasted cumin seed crema');
-    expect(views.dishList({ sort: 'added' })[0]).not.toHaveProperty('createdAt');
-    const byAverage = views.dishList({ sort: 'average' });
+    expect(views.dishList({ sort: 'added' }, today)[0]).not.toHaveProperty('createdAt');
+    const byAverage = views.dishList({ sort: 'average' }, today);
     expect(byAverage[0]!.name).toBe('Ravioli');
     expect(byAverage.at(-1)!.stats.average).toBeNull();
   });
@@ -149,7 +154,7 @@ describe('the suggestions view on the fixtures (design section 5, Suggestions)',
   it('gives each suggested dish as the Dishes list does, with its reason', () => {
     expect(suggested.today).toBe(today);
     expect(suggested.dishes.length).toBeGreaterThanOrEqual(7);
-    const listed = new Map(views.dishList({}).map((d) => [d.id, d]));
+    const listed = new Map(views.dishList({}, today).map((d) => [d.id, d]));
     for (const { reason, ...dish } of suggested.dishes) {
       expect(dish).toEqual(listed.get(dish.id));
       expect(['never', 'shares', 'rested']).toContain(reason.part);
