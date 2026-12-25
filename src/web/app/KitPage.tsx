@@ -1028,6 +1028,12 @@ export function KitPage() {
           <TextField label="Name" defaultValue="Classic risotto" />
           <TextField
             label="Link"
+            defaultValue="https://example.com/risotto"
+            hint="With an action beside it"
+            action={<Button>Re-fetch recipe</Button>}
+          />
+          <TextField
+            label="Link"
             placeholder="https://"
             hint="We'll look for a photo on the page."
           />
