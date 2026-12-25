@@ -17,6 +17,8 @@
   padding-top: var(--space-4);
   border-bottom: 0;
   font-weight: 700;
+  /* Never left at the foot of a column, away from its ingredients. */
+  break-after: avoid;
 }
 /* A list to measure from at arm's length: the steps' reading size on a phone. */
 .cp-ingredient-lines--read {
