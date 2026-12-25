@@ -914,3 +914,39 @@ test('a recipe stored as plain text can be read as a recipe from its form', asyn
   await expect(main.getByRole('heading', { name: 'Ingredients' })).toBeVisible();
   await expect(main.getByRole('listitem').filter({ hasText: '1 lb cranberries' })).toBeVisible();
 });
+
+test('Re-fetch recipe puts the page’s recipe back over an edited one, with Undo', async ({
+  page,
+}, testInfo) => {
+  await start(page, '/dishes/d-risotto/edit');
+  const recipe = page.getByRole('textbox', { name: 'Recipe' });
+  const name = page.getByLabel('Name');
+  await name.fill('Our risotto');
+  await recipe.fill('Ingredients\n- 1 onion');
+  const refetch = page.getByRole('button', { name: 'Re-fetch recipe' });
+  await refetch.click();
+  await expect(
+    page.getByText('The recipe below is now the page’s. Save to keep it.'),
+  ).toBeVisible();
+  await expect(recipe).not.toHaveValue('Ingredients\n- 1 onion');
+  await expect(recipe).toHaveValue(/Steps\n/);
+  await expect(name).toHaveValue('Our risotto');
+  await page.screenshot({ path: testInfo.outputPath('refetched.png') });
+  const fetched = await recipe.inputValue();
+
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(recipe).toHaveValue('Ingredients\n- 1 onion');
+  await refetch.click();
+  await expect(recipe).toHaveValue(fetched);
+  await refetch.click();
+  await expect(page.getByText('The recipe is already the same as on the page.')).toBeVisible();
+
+  // Another page, which cannot be read: nothing changes.
+  await page.getByLabel('Link', { exact: true }).fill('https://nowhere.example/risotto');
+  await refetch.click();
+  await expect(page.getByText('The page could not be read, so nothing was changed.')).toBeVisible();
+  await expect(recipe).toHaveValue(fetched);
+  // Without a link there is nothing to read again.
+  await page.getByLabel('Link', { exact: true }).fill('');
+  await expect(refetch).toHaveCount(0);
+});
