@@ -282,8 +282,9 @@ describe('a dish’s tags', () => {
     expect(await tagsOf('Black bean soup with toasted cumin seed crema')).toEqual([
       'Beans and lentils',
       'Soup or stew',
-      // From its ingredient list: no meat or fish, and sour cream.
+      // From its ingredient list: no meat or fish, sour cream, and no gluten.
       'Vegetarian',
+      'Gluten-free',
       'Freezes well',
       'Make-ahead',
     ]);
@@ -437,9 +438,10 @@ describe('diets (design section 5, Tags, Diet)', () => {
 
   it('are given from the ingredient list when a dish is added, the strictest that fits', async () => {
     await dishes();
-    expect(await diets('Cranberry relish')).toEqual(['Vegan']);
-    expect(await diets('Potato gratin')).toEqual(['Vegetarian']);
-    expect(await diets('Lemon salmon')).toEqual(['Pescatarian', 'Dairy-free']);
+    expect(await diets('Cranberry relish')).toEqual(['Vegan', 'Gluten-free']);
+    expect(await diets('Potato gratin')).toEqual(['Vegetarian', 'Gluten-free']);
+    expect(await diets('Lemon salmon')).toEqual(['Pescatarian', 'Dairy-free', 'Gluten-free']);
+    // A stock has gluten in some brands: not Gluten-free.
     expect(await diets('Beef stew')).toEqual(['Dairy-free']);
     // Never from the name.
     expect(await diets('Ravioli')).toEqual([]);
@@ -482,7 +484,7 @@ describe('diets (design section 5, Tags, Diet)', () => {
     expect(await counts('Vegetarian')).toEqual([1, 2]);
     expect(await counts('Pescatarian')).toEqual([1, 3]);
     expect(await counts('Dairy-free')).toEqual([2, 3]);
-    expect(await counts('Gluten-free')).toEqual([0, 0]);
+    expect(await counts('Gluten-free')).toEqual([3, 3]);
     expect(await counts('Beef')).toEqual([1, 1]);
   });
 
@@ -535,7 +537,7 @@ describe('dishes given tags before there were diets (pnpm db:assign-tags)', () =
     expect(listed.map((d) => [d.name, d.tags.map((x) => x.name)])).toEqual([
       ['Beef stew', []],
       ['Chicken noodle soup', ['Dairy-free']],
-      ['Cranberry relish', ['Vegan']],
+      ['Cranberry relish', ['Vegan', 'Gluten-free']],
       ['Toast', []],
     ]);
     expect(unassignedDishes(t.db).map((d) => d.name)).toEqual(['Lamb kofta']);
@@ -546,7 +548,7 @@ describe('dishes given tags before there were diets (pnpm db:assign-tags)', () =
       names(Dish.parse((await t.api('GET', `/dishes/${id}`)).body));
     // What a dish had is kept, and its diets added.
     expect(await tagsOf(soup.id)).toEqual(['Chicken', 'Dairy-free']);
-    expect(await tagsOf(relish.id)).toEqual(['Vegan']);
+    expect(await tagsOf(relish.id)).toEqual(['Vegan', 'Gluten-free']);
     expect(await tagsOf(stew.id)).toEqual(['Dairy-free']);
     expect(await tagsOf(toast.id)).toEqual([]);
 
@@ -554,6 +556,75 @@ describe('dishes given tags before there were diets (pnpm db:assign-tags)', () =
     await t.api('PATCH', `/dishes/${relish.id}`, { tagIds: [] });
     expect(dishesBeforeDiets(t.db)).toEqual([]);
     expect(assignDietsIfBefore(t.db, relish.id, '2031-01-01T00:00:00.000Z')).toBe(false);
+    expect(await tagsOf(relish.id)).toEqual([]);
+  });
+});
+
+describe('dishes given tags before Gluten-free was read from the ingredients (pnpm db:assign-tags)', () => {
+  it('lists them, and adds that one tag once, whatever else the rules would give', async () => {
+    t = await createTestServer();
+    const glutenFree = await tagNamed('Gluten-free');
+    // As migration 0013 leaves it: the tag marked as made when the rule arrived.
+    t.db
+      .update(tag)
+      .set({ createdAt: '2031-01-01T00:00:00.000Z' })
+      .where(eq(tag.id, glutenFree.id))
+      .run();
+    const SINCE_DIETS = '2030-06-01T00:00:00.000Z';
+    // Given its diets already, and the household has taken Vegan off since.
+    const relish = t.make.dish({
+      name: 'Cranberry relish',
+      recipe: withIngredients('1 pound cranberries', '2 cups sugar', '1 orange'),
+      tagsAssignedAt: SINCE_DIETS,
+    });
+    const pie = t.make.dish({
+      name: 'Apple pie',
+      recipe: withIngredients('2 cups flour', '6 apples', '1 cup sugar'),
+      tagsAssignedAt: SINCE_DIETS,
+    });
+    // One that has it by hand is not given it twice.
+    const gratin = t.make.dish({
+      name: 'Potato gratin',
+      recipe: withIngredients('4 pounds potatoes', '2 cups heavy cream', '2 cloves garlic'),
+      tagsAssignedAt: SINCE_DIETS,
+    });
+    t.db.insert(dishTag).values({ dishId: gratin.id, tagId: glutenFree.id }).run();
+    // Not these: one from before there were diets (the other list's, which gets every
+    // diet), and one given its tags since the rule arrived.
+    t.make.dish({
+      name: 'Lemon salmon',
+      recipe: withIngredients('2 salmon fillets', '1 lemon', '1 tablespoon olive oil'),
+      tagsAssignedAt: '2020-01-01T00:00:00.000Z',
+    });
+    t.make.dish({
+      name: 'Rice and peas',
+      recipe: withIngredients('2 cups rice', '1 cup peas', '1 onion'),
+      tagsAssignedAt: '2031-06-01T00:00:00.000Z',
+    });
+
+    const listed = dishesBeforeDiets(t.db, 'gluten-free');
+    expect(listed.map((d) => [d.name, d.tags.map((x) => x.name)])).toEqual([
+      ['Apple pie', []],
+      ['Cranberry relish', ['Gluten-free']],
+      ['Potato gratin', []],
+    ]);
+    expect(
+      dishesBeforeDiets(t.db, 'diets').map((d) => [d.name, d.tags.map((x) => x.name)]),
+    ).toEqual([['Lemon salmon', ['Pescatarian', 'Dairy-free', 'Gluten-free']]]);
+
+    for (const d of listed)
+      expect(assignDietsIfBefore(t.db, d.id, '2032-01-01T00:00:00.000Z')).toBe(true);
+    const tagsOf = async (id: string) =>
+      names(Dish.parse((await t.api('GET', `/dishes/${id}`)).body));
+    // Vegan, which the household took off, is not put back.
+    expect(await tagsOf(relish.id)).toEqual(['Gluten-free']);
+    expect(await tagsOf(pie.id)).toEqual([]);
+    expect(await tagsOf(gratin.id)).toEqual(['Gluten-free']);
+
+    // Done once: taken off afterwards, it stays off.
+    await t.api('PATCH', `/dishes/${relish.id}`, { tagIds: [] });
+    expect(dishesBeforeDiets(t.db, 'gluten-free')).toEqual([]);
+    expect(assignDietsIfBefore(t.db, relish.id, '2033-01-01T00:00:00.000Z')).toBe(false);
     expect(await tagsOf(relish.id)).toEqual([]);
   });
 });

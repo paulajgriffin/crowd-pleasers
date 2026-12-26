@@ -8,7 +8,10 @@ import {
 } from '../../src/shared/diets';
 import { Recipe } from '../../src/shared/types';
 
-const from = (...lines: string[]) => dietKeysFromIngredients(lines);
+/** What a list fits of Vegan, Vegetarian, Pescatarian and Dairy-free. Gluten-free has tests of its own. */
+const from = (...lines: string[]) =>
+  dietKeysFromIngredients(lines).filter((key) => key !== 'gluten-free');
+const glutenFree = (...lines: string[]) => dietKeysFromIngredients(lines).includes('gluten-free');
 const recipe = (more: Record<string, unknown>) =>
   Recipe.parse({ '@context': 'https://schema.org', '@type': 'Recipe', ...more });
 
@@ -34,8 +37,81 @@ describe('from an ingredient list', () => {
     expect(from('8 chicken thighs', '4 tablespoons butter', '1/2 cup miso')).toEqual([]);
   });
 
-  it('never calls a dish Gluten-free from its ingredients', () => {
-    expect(from('1 pound potatoes', '1 tablespoon olive oil', 'Salt')).toEqual(['vegan']);
+  it('gives Gluten-free beside the others, to a list that names no gluten', () => {
+    expect(dietKeysFromIngredients(['1 pound potatoes', '1 tablespoon olive oil', 'Salt'])).toEqual(
+      ['vegan', 'gluten-free'],
+    );
+    expect(
+      dietKeysFromIngredients(['2 pounds chicken thighs', '1 cup heavy cream', '1 onion']),
+    ).toEqual(['gluten-free']);
+    expect(dietKeysFromIngredients(['2 cups flour', '1 cup olive oil', '2 large eggs'])).toEqual([
+      'vegetarian',
+      'dairy-free',
+    ]);
+    // Too short to judge by, as for the others.
+    expect(glutenFree('1 potato', 'Salt')).toBe(false);
+  });
+
+  it('rules Gluten-free out for wheat, barley and rye and what is made of them', () => {
+    const rest = ['1 onion', '2 carrots'];
+    for (const line of [
+      '1 1/4 cups (160 grams) all-purpose flour',
+      'Crusty bread (optional), for serving',
+      '12 no-boil lasagna noodles',
+      '2 packages potato gnocchi',
+      '½ cup pearl barley',
+      '1 cup couscous',
+      '1/2 cup panko',
+      '1 sheet puff pastry',
+      '4 flour tortillas',
+      '1 bottle beer',
+      '2 tablespoons malt vinegar',
+      '1 cup rye berries',
+      '8 ounces soba',
+      '1 tablespoon vital wheat gluten',
+    ]) {
+      expect([line, glutenFree(line, ...rest)]).toEqual([line, false]);
+    }
+  });
+
+  it('rules Gluten-free out for a food that has gluten in some brands only', () => {
+    const rest = ['1 onion', '2 carrots'];
+    for (const line of [
+      '3 tablespoons soy sauce, tamari, or coconut aminos',
+      '2 tablespoons tamari',
+      '½ cup white miso',
+      '1 quart chicken stock',
+      '3 cups vegetable broth',
+      '1¼ cups old-fashioned oats',
+      '3/4 pound sweet Italian sausage',
+      '1 tablespoon Worcestershire sauce',
+      '2 tablespoons hoisin sauce',
+      '1 packet taco seasoning',
+      '1 can cream of mushroom soup',
+      '2 veggie burgers',
+    ]) {
+      expect([line, glutenFree(line, ...rest)]).toEqual([line, false]);
+    }
+  });
+
+  it('is not fooled by what says it is gluten-free or is made of something else', () => {
+    expect(
+      glutenFree(
+        '2 tablespoons gluten-free tamari',
+        '8 ounces rice noodles',
+        '6 corn tortillas',
+        '1 cup almond flour',
+        '1 cup certified gluten-free rolled oats',
+        '1/2 cup buckwheat flour',
+        '2 tablespoons cornstarch',
+        '1 can ginger ale',
+        '1 3/4 cups smooth peanut butter',
+        '1 cup rice',
+      ),
+    ).toBe(true);
+    // The words say it of one food, not of the one after "or".
+    expect(glutenFree('gluten-free pasta or spaghetti', '1 onion', '2 carrots')).toBe(false);
+    expect(glutenFree('soy sauce (gluten-free if needed)', '1 onion', '2 carrots')).toBe(false);
   });
 
   it('gives nothing for a list too short to judge by, headings not counted', () => {
@@ -158,7 +234,7 @@ describe('the diets a dish is given', () => {
       dietKeys(
         recipe({
           suitableForDiet: 'https://schema.org/VeganDiet',
-          recipeIngredient: ['1 cup rice', '1 onion', '1 carrot'],
+          recipeIngredient: ['1 cup rice', '1 onion', '1 cup vegetable stock'],
         }),
       ),
     ).toEqual(['vegan']);

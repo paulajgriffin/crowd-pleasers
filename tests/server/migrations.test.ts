@@ -143,7 +143,7 @@ describe('the usage log (0010)', () => {
   });
 });
 
-describe('tags (0011) and the Diet group (0012)', () => {
+describe('tags (0011), the Diet group (0012) and Gluten-free from the ingredients (0013)', () => {
   const all = readdirSync(new URL('../../src/server/db/migrations/', import.meta.url))
     .filter((f) => f.endsWith('.sql'))
     .sort()
@@ -160,7 +160,11 @@ describe('tags (0011) and the Diet group (0012)', () => {
   it('gives each household there already is the starter list, and leaves its dishes without tags', () => {
     const db = new Database(':memory:');
     db.pragma('foreign_keys = ON');
-    expect(all.filter((name) => name >= '0011')).toEqual(['0011_tags', '0012_diet_tags']);
+    expect(all.filter((name) => name >= '0011')).toEqual([
+      '0011_tags',
+      '0012_diet_tags',
+      '0013_gluten_free_from_ingredients',
+    ]);
     for (const name of all.filter((n) => n < '0011')) run(db, name);
     db.prepare("INSERT INTO household (id, name, timezone) VALUES ('h', 'Home', 'UTC')").run();
     db.prepare("INSERT INTO household (id, name, timezone) VALUES ('h2', 'Other', 'UTC')").run();
@@ -239,5 +243,35 @@ describe('tags (0011) and the Diet group (0012)', () => {
       ['ours', 'Vegetarian', null, 0],
     ]);
     expect(rows.find((r) => r.name === 'Vegan')!.id).toBe('t-vegan');
+  });
+
+  it('marks the Gluten-free tag as made now, and touches no other tag (0013)', () => {
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    for (const name of all.filter((n) => n < '0013')) run(db, name);
+    db.prepare("INSERT INTO household (id, name, timezone) VALUES ('h', 'Home', 'UTC')").run();
+    const add = db.prepare(
+      `INSERT INTO tag (id, household_id, tag_group, name, name_key, key, position, created_at)
+       VALUES (?, 'h', ?, ?, ?, ?, ?, '2026-12-22T00:00:00.000Z')`,
+    );
+    add.run('t-vegan', 'free', 'Vegan', 'vegan', 'vegan', 0);
+    // Renamed by the household: it is the starter tag still.
+    add.run('t-gluten', 'free', 'No gluten', 'no gluten', 'gluten-free', 4);
+    add.run('t-nuts', 'free', 'Nut-free', 'nut-free', null, 5);
+    const before = db.prepare("SELECT * FROM tag WHERE id != 't-gluten' ORDER BY id").all();
+
+    run(db, '0013_gluten_free_from_ingredients');
+
+    const made = db.prepare("SELECT created_at FROM tag WHERE id = 't-gluten'").pluck().get();
+    // In the form the app writes its times in, so the two compare as text.
+    expect(made).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+    expect((made as string) > '2026-12-26').toBe(true);
+    expect(db.prepare("SELECT * FROM tag WHERE id != 't-gluten' ORDER BY id").all()).toEqual(
+      before,
+    );
+    expect(db.prepare("SELECT name, position FROM tag WHERE id = 't-gluten'").get()).toEqual({
+      name: 'No gluten',
+      position: 4,
+    });
   });
 });

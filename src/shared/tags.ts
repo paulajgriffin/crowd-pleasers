@@ -74,7 +74,7 @@ export const STARTER_TAGS: readonly StarterTag[] = [
     ['project', 'Project'],
     ['ahead', 'Start the day before'],
   ]),
-  // Diet (shared/diets.ts). Gluten-free is given only when the recipe's page says so.
+  // Diet (shared/diets.ts).
   ...starter('free', true, [
     ['vegan', 'Vegan'],
     ['vegetarian', 'Vegetarian'],

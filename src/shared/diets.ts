@@ -7,8 +7,10 @@
  * - only from an ingredient list of three lines or more, never from the name;
  * - a line rules a diet out when anything it names could be what the diet
  *   leaves out ("chicken or vegetable broth" rules out Vegetarian);
- * - Gluten-free is never read from the ingredients, only from what the
- *   recipe's own page says (`suitableForDiet`).
+ * - Gluten-free is ruled out by anything whose gluten depends on the brand too
+ *   (a soy sauce, a stock, oats, a sausage), since the list does not say which.
+ *
+ * What the recipe's own page says it suits (`suitableForDiet`) counts as well.
  *
  * The fake Api and the server both use these, so they cannot disagree.
  */
@@ -108,6 +110,46 @@ const EGG = w(
   'egg noodles|fresh pasta|ravioli|tortellini|gnocchi|brioche|challah|cake mix',
 );
 const HONEY = w('honey');
+
+// What a line may say that sounds like gluten and is not.
+const NOT_GLUTEN = strip(
+  // "gluten-free tamari", "certified gluten-free rolled oats": the words it is said of.
+  'gluten[- ]free(?: (?!or\\b|and\\b)[a-z-]+){1,3}',
+  '(?:almond|rice|brown rice|white rice|sweet rice|glutinous rice|coconut|chickpea|gram|corn|tapioca|potato|cassava|buckwheat|sorghum|millet|teff|quinoa|arrowroot|chestnut|hazelnut|nut|soy|masa) flour',
+  'rice (?:noodles?|vermicelli|sticks?|pasta|cakes?|crackers?|paper(?: wrappers?| rolls?)?)',
+  '(?:glass|cellophane|mung bean|bean thread|kelp|shirataki|konjac|sweet potato|zucchini|squash) noodles?',
+  'corn tortillas?(?: chips)?',
+  'ginger ale',
+);
+/** Wheat, barley and rye, and what is made of them. */
+const GLUTEN = w(
+  'gluten|wheat|flour|barley|rye|spelt|farro|kamut|einkorn|freekeh|triticale|durum|semolina|bulgh?ur',
+  'couscous|seitan|malt(?:ed)?|beer|ale|lager|stout|brewer.s yeast',
+  'bread|breads|breadcrumbs?|bread crumbs|crumbs|panko|croutons?|stuffing|breading|toasts?',
+  'cornbread|shortbread|gingerbread|flatbreads?|baguettes?|ciabatta|brioche|challah|sourdough|focaccia',
+  'bagels?|buns?|rolls?|english muffins?|crumpets?|pitt?as?|naan|roti|chapati|paratha|lavash|tortillas?|wraps?',
+  'pasta|spaghetti|noodles?|macaroni|orzo|penne|lasagn[ae]|linguine|fettuccine|rigatoni|ziti|fusilli',
+  'farfalle|bucatini|tagliatelle|pappardelle|cannelloni|vermicelli|shells|tortellini|ravioli|gnocchi',
+  'udon|ramen|soba|wontons?|wrappers?|dumplings?|gyoza|potstickers?|tempura',
+  'pastry|phyllo|filo|dough|crusts?|crackers?|graham|pretzels?|matzoh?|matzah',
+  'cookies?|biscuits?|cakes?|cupcakes?|muffins?|brownies?|waffles?|pancakes?|crepes?|croissants?|scones?',
+  'doughnuts?|donuts?|ladyfingers|wafers?|oreos?|cake mix|baking mix|pancake mix|bisquick',
+  'roux|b[eé]chamel|gravy',
+);
+/** What has gluten in some brands and not in others: enough to rule out Gluten-free. */
+const MAYBE_GLUTEN = w(
+  'soy sauce|shoyu|tamari|miso|hoisin|teriyaki|worcestershire|oyster sauce|ponzu|gochujang|doubanjiang',
+  'black bean sauce|kecap manis|tonkatsu sauce|eel sauce|stir[- ]fry sauce|bulgogi sauce|marmite|vegemite',
+  'barbecue sauce|bbq sauce',
+  'stock|broth|bouillon|soup mix|condensed (?:[a-z]+ ){0,3}soup|cream of [a-z]+ soup',
+  'seasoning (?:mix|packet|blend)|(?:taco|fajita|ranch|chili) seasoning',
+  'oats?|oatmeal|granola|muesli|cereal|corn ?flakes|crisped rice|rice krispies',
+  'sausages?|hot dogs?|bratwurst|kielbasa|chorizo|andouille|salami|pepperoni|mortadella|meatballs?',
+  'burgers?|patties|nuggets|fish sticks|fish fingers|imitation crab|surimi|crab sticks|soyrizo',
+  '(?:veggie|vegetarian|vegan|meatless|plant-based) (?:[a-z-]+ ){0,2}(?:bacon|mince|ground|crumbles?|chicken|beef)',
+  'mock (?:duck|chicken|meat)|fried onions|crispy onions|fried shallots|onion rings|french fries|tater tots',
+  'licorice|liquorice|asafoetida|hing',
+);
 /** A meat substitute that says vegetarian, not vegan: it may hold egg or dairy. */
 const VEGETARIAN_SUBSTITUTE = /\b(?:veggie|vegetarian|meatless)\b/i;
 
@@ -124,8 +166,8 @@ function surelyFish(line: string): boolean {
 
 /**
  * The diets an ingredient list fits, by key: the strictest of Vegan,
- * Vegetarian and Pescatarian, and Dairy-free beside it unless it is Vegan.
- * None for a list too short to judge by.
+ * Vegetarian and Pescatarian, Dairy-free beside it unless it is Vegan, and
+ * Gluten-free. None for a list too short to judge by.
  */
 export function dietKeysFromIngredients(lines: readonly string[]): DietKey[] {
   // Headings ("For the crust:") are not ingredients.
@@ -139,11 +181,13 @@ export function dietKeysFromIngredients(lines: readonly string[]): DietKey[] {
   const dairy = any((l) => names(l, DAIRY, NOT_DAIRY));
   const egg = any((l) => names(l, EGG, NOT_EGG) || VEGETARIAN_SUBSTITUTE.test(l));
   const honey = any((l) => HONEY.test(l));
+  const gluten = any((l) => names(l, GLUTEN, NOT_GLUTEN) || names(l, MAYBE_GLUTEN, NOT_GLUTEN));
 
   const out: DietKey[] = [];
   if (!meat && !fish && !unsure) out.push(!dairy && !egg && !honey ? 'vegan' : 'vegetarian');
   else if (!meat && !unsure && any(surelyFish)) out.push('pescatarian');
   if (!dairy && !out.includes('vegan')) out.push('dairy-free');
+  if (!gluten) out.push('gluten-free');
   return out;
 }
 

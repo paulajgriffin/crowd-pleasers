@@ -3,11 +3,13 @@
  * pnpm db:assign-tags --write   give them
  *
  * For dishes from before the app gave tags (design section 5, Tags, Dishes
- * added before tags), of two kinds:
+ * added before tags), of three kinds:
  *
  * - those never given tags at all, which get every tag the rules give;
  * - those given their tags before there were diets (2026-12-22), which keep
- *   what they have and get the diets the rules give.
+ *   what they have and get the diets the rules give;
+ * - those given their tags since, before the app read Gluten-free from the
+ *   ingredients (2026-12-26), which keep what they have and get that one tag.
  *
  * A dish it has done is not done again. Best run after
  * `pnpm db:reread-links --write`, so that Effort has times to read and a diet
@@ -28,7 +30,9 @@ const write = process.argv.slice(2).includes('--write');
 const config = loadConfig();
 const db = openDb(config.dbPath);
 const never = unassignedDishes(db);
-const beforeDiets = dishesBeforeDiets(db);
+const beforeDiets = dishesBeforeDiets(db, 'diets');
+const beforeGlutenFree = dishesBeforeDiets(db, 'gluten-free');
+const total = never.length + beforeDiets.length + beforeGlutenFree.length;
 
 function show(list: Unassigned[]) {
   const width = Math.min(48, Math.max(...list.map((d) => d.name.length)));
@@ -44,20 +48,24 @@ const noneNote = (list: Unassigned[], what: string) => {
   return none > 0 ? ` (${none} with no ${what} to give)` : '';
 };
 
-if (never.length === 0 && beforeDiets.length === 0) {
+let shown = 0;
+const list = (title: string, dishes: Unassigned[], what: string) => {
+  if (dishes.length === 0) return;
+  if (shown++ > 0) console.log('');
+  console.log(`${title}: ${dishes.length} dishes${noneNote(dishes, what)}`);
+  show(dishes);
+};
+
+if (total === 0) {
   console.log('Every dish has been given its tags.');
 } else {
-  if (never.length > 0) {
-    console.log(`Never given tags: ${never.length} dishes${noneNote(never, 'tag')}`);
-    show(never);
-  }
-  if (beforeDiets.length > 0) {
-    if (never.length > 0) console.log('');
-    console.log(
-      `Given tags before there were diets: ${beforeDiets.length} dishes${noneNote(beforeDiets, 'diet')}`,
-    );
-    show(beforeDiets);
-  }
+  list('Never given tags', never, 'tag');
+  list('Given tags before there were diets', beforeDiets, 'diet');
+  list(
+    'Given tags before Gluten-free was read from the ingredients',
+    beforeGlutenFree,
+    'Gluten-free',
+  );
   if (!write) {
     console.log('\nNothing was changed. To give them these tags:\n  pnpm db:assign-tags --write');
   } else {
@@ -65,10 +73,10 @@ if (never.length === 0 && beforeDiets.length === 0) {
     const snapshot = takeSnapshot(db.$client, config, 'before-assign-tags');
     if (snapshot) console.log(`\n(saved the data first as snapshot ${snapshot.name})`);
     const now = new Date().toISOString();
-    const total = never.length + beforeDiets.length;
     const done =
       never.filter((d) => assignIfUnassigned(db, d.id, now)).length +
-      beforeDiets.filter((d) => assignDietsIfBefore(db, d.id, now)).length;
+      [...beforeDiets, ...beforeGlutenFree].filter((d) => assignDietsIfBefore(db, d.id, now))
+        .length;
     console.log(`\nGave ${done} of ${total} dishes their tags.`);
     if (done < total) {
       console.log(`${total - done} were saved in the app meanwhile and left alone.`);

@@ -592,7 +592,8 @@ export const fixtureTagId = (tag: string | { key: string }) =>
 const handTagSeeds: Record<string, string[]> = {
   'd-mac': ['kids-pick'],
   'd-soup': ['freezes-well', 'make-ahead'],
-  // Gluten-free is by hand unless the recipe's page says so (shared/diets.ts).
+  // Its miso has gluten in some brands, so the app does not say Gluten-free (shared/diets.ts):
+  // given by hand, by someone who knows theirs.
   'd-salmon': ['gluten-free'],
   'd-cheesecake': ['company-worthy'],
 };
