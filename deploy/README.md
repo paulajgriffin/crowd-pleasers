@@ -245,15 +245,19 @@ site's.
 
 ## Giving old dishes their tags
 
-A dish gets its tags when it is added (design section 5, Tags). Two kinds of
+A dish gets its tags when it is added (design section 5, Tags). Three kinds of
 older dish are without some until this is run:
 
 - dishes added before there were tags have none;
 - dishes given their tags before 2026-12-22 have no diets (Vegan, Vegetarian,
-  Pescatarian, Dairy-free, Gluten-free), which the app has given since then.
+  Pescatarian, Dairy-free, Gluten-free), which the app has given since then;
+- dishes given their tags before the update of 2026-12-26 have Gluten-free only
+  if their recipe's page said so: since then the app reads it from the
+  ingredient list, and this gives them that one tag.
 
-Run it once after updating to a version that has diets, even if it was run
-before. Run it after reading old links again (above), so that the Effort tags
+Run it once after updating to a version that has diets, and once more after
+updating to one that reads Gluten-free from the ingredients, even if it was
+run before. It lists each kind apart, and a dish it has done is not done again. Run it after reading old links again (above), so that the Effort tags
 have times to read and a diet has what the recipe's page says. The app stays
 running. First see what each dish would get, which changes nothing:
 

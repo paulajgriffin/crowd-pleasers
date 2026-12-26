@@ -94,8 +94,9 @@ seems wrong, stop and say so; change it first, then the code.
   Vegetarian, Pescatarian, Dairy-free and Gluten-free. A diet is a tag and not a dish
   detail. `dietKeys(recipe)` is what the app gives: from the ingredient list (three lines
   or more, never the name), the strictest of Vegan, Vegetarian and Pescatarian with
-  Dairy-free beside it, and from what the recipe's page says (`suitableForDiet`), which is
-  the only way it gives Gluten-free. A wrong diet tells someone a dish is safe for them, so
+  Dairy-free beside it, and Gluten-free (ruled out by a food that has gluten in some brands
+  only, such as soy sauce or stock), and from what the recipe's page says
+  (`suitableForDiet`). A wrong diet tells someone a dish is safe for them, so
   **a rule here must give nothing when in doubt**. `answersFor` lets a stricter diet answer
   for a looser one in the filter and in search. The group's stored name is still `free`.
 - `src/shared/fixtures.ts` — the dev dataset (design section 10), relative to today.
