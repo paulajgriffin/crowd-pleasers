@@ -38,6 +38,7 @@ test('a dish page shows its tags, and the form changes them', async ({ page }, t
     'Beans and lentils',
     'Soup or stew',
     'Vegetarian',
+    'Gluten-free',
     'Freezes well',
     'Make-ahead',
   ]);
@@ -46,18 +47,19 @@ test('a dish page shows its tags, and the form changes them', async ({ page }, t
   await page.goto('/dishes/d-soup/edit');
   // One line, closed, showing them in brief; nothing is a switch until it is opened.
   await expect(tagsLine(page)).toContainText(
-    'Beans and lentils · Soup or stew · Vegetarian · Freezes well · Make-ahead',
+    'Beans and lentils · Soup or stew · Vegetarian · Gluten-free · Freezes well · Make-ahead',
   );
-  await expect(chip(page, 'Gluten-free')).toHaveCount(0);
+  await expect(chip(page, 'Dairy-free')).toHaveCount(0);
   await tagsLine(page).click();
   await expect(chip(page, 'Soup or stew')).toHaveAttribute('aria-pressed', 'true');
   await expect(chip(page, 'Chicken')).toHaveAttribute('aria-pressed', 'false');
-  // A diet the app does not read from the ingredients is given by hand, like any tag.
+  // A diet the app did not give is given by hand, like any tag.
   await expect(chip(page, 'Vegetarian')).toHaveAttribute('aria-pressed', 'true');
-  await chip(page, 'Gluten-free').click();
+  await expect(chip(page, 'Gluten-free')).toHaveAttribute('aria-pressed', 'true');
+  await chip(page, 'Dairy-free').click();
   await chip(page, 'Make-ahead').click();
   await expect(tagsLine(page)).toContainText(
-    'Beans and lentils · Soup or stew · Vegetarian · Gluten-free · Freezes well',
+    'Beans and lentils · Soup or stew · Vegetarian · Dairy-free · Gluten-free · Freezes well',
   );
   await look(page, testInfo.outputPath('dish-form-tags.png'));
 
@@ -66,6 +68,7 @@ test('a dish page shows its tags, and the form changes them', async ({ page }, t
     'Beans and lentils',
     'Soup or stew',
     'Vegetarian',
+    'Dairy-free',
     'Gluten-free',
     'Freezes well',
   ]);
@@ -80,6 +83,7 @@ test('editing a dish never changes its tags unless a switch is pressed', async (
     'Beans and lentils',
     'Soup or stew',
     'Vegetarian',
+    'Gluten-free',
     'Freezes well',
     'Make-ahead',
   ]);
@@ -128,6 +132,7 @@ test('a new dish gets its diet from its ingredient list, never from its name', a
     'Ingredients\n- 2 cans black beans\n- 1 onion\n- 2 tablespoons olive oil\n\nSteps\n1. Simmer.',
   );
   await expect(tagsLine(page)).toContainText('Vegan');
+  await expect(tagsLine(page)).toContainText('Gluten-free');
   // Sour cream makes it Vegetarian; chicken stock leaves it with no diet but Dairy-free.
   await recipe.fill(
     'Ingredients\n- 2 cans black beans\n- 1 onion\n- 1 cup sour cream\n\nSteps\n1. Simmer.',
@@ -139,8 +144,10 @@ test('a new dish gets its diet from its ingredient list, never from its name', a
   );
   await expect(tagsLine(page)).toContainText('Dairy-free');
   await expect(tagsLine(page)).not.toContainText('Vegetarian');
+  // A stock has gluten in some brands, so Gluten-free goes too.
+  await expect(tagsLine(page)).not.toContainText('Gluten-free');
 
-  // The group is Diet, with its five; Gluten-free is never the app's guess.
+  // The group is Diet, with its five.
   await tagsLine(page).click();
   const diet = page.getByRole('group', { name: 'Diet' });
   await expect(diet.locator('button[aria-pressed]')).toHaveText([
@@ -416,6 +423,7 @@ test('the household’s tags: add one, rename one, remove one', async ({ page },
     'Beans and lentils',
     'Soup or stew',
     'Vegetarian',
+    'Gluten-free',
     'Make-ahead',
   ]);
   await page.getByRole('navigation').getByRole('link', { name: 'Dishes' }).click();
