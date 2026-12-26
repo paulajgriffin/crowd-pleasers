@@ -122,7 +122,7 @@ test('rules across screens: unmade plans, moves and removals', async ({ page }) 
   await page.getByRole('button', { name: 'Penny' }).click();
   const today = await browserToday(page);
 
-  // A dish planned but never made shows greyed "No feedback" and counts for nothing.
+  // A past dish nobody rated shows greyed "No feedback" on the Plan, and counts as cooked.
   // Shakshuka was planned 8 days ago: two "Earlier" weeks back.
   await page.getByRole('button', { name: /Earlier/ }).click();
   await expect(day(page, addDays(today, -7))).toBeVisible();
@@ -133,7 +133,7 @@ test('rules across screens: unmade plans, moves and removals', async ({ page }) 
   // (The desktop Plan has Shakshuka in its recipe box too: wait for the Dishes list.)
   await expect(page.getByRole('heading', { level: 1, name: 'Dishes' })).toBeVisible();
   await expect(page.getByRole('article').filter({ hasText: 'Shakshuka' })).toContainText(
-    'Never cooked',
+    'Cooked 1×',
   );
 
   // A rated cook cannot move into the future.

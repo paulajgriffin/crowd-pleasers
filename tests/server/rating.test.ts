@@ -334,7 +334,7 @@ describe('PUT /cooks/:id/feedback/:personId', () => {
       ['A', 5, ''],
       ['B', 2, 'Dry'],
     ]);
-    expect(views.dishStatsOf(c.dishId)).toEqual({
+    expect(views.dishStatsOf(c.dishId, t.today)).toEqual({
       average: 3.5,
       ratingCount: 2,
       timesCooked: 1,
@@ -346,7 +346,7 @@ describe('PUT /cooks/:id/feedback/:personId', () => {
     await t.api('PUT', `/cooks/${c.id}/feedback/${b.id}`, { stars: null, comment: '' });
     const after = viewsFor(t.db, t.household);
     expect(after.cookStatsOf(c.id).hasActivity).toBe(false);
-    expect(after.dishStatsOf(c.dishId).timesCooked).toBe(0);
+    expect(after.dishStatsOf(c.dishId, t.today).timesCooked).toBe(0);
   });
 });
 
@@ -392,12 +392,12 @@ describe('POST /cooks/:id/photos', () => {
     const views = viewsFor(t.db, t.household);
     expect(views.cookStatsOf(c.id)).toMatchObject({ hasActivity: true, photoCount: 1 });
     expect(views.cookSummary(c.id)!.photos).toEqual([body]);
-    expect(views.dishStatsOf(c.dishId)).toMatchObject({
+    expect(views.dishStatsOf(c.dishId, t.today)).toMatchObject({
       timesCooked: 1,
       lastCooked: c.date,
       average: null,
     });
-    expect(views.dishDetail(c.dishId)!.cover).toEqual(body);
+    expect(views.dishDetail(c.dishId, t.today)!.cover).toEqual(body);
   });
 
   it('a cook can have several photos, listed oldest first', async () => {

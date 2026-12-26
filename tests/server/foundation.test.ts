@@ -209,9 +209,11 @@ describe('seed and the shared views', () => {
       fake.plan(addDays(today, -14), addDays(today, 6), today),
     );
     expect(server.daySheet(today, today)).toEqual(fake.daySheet(today, today));
-    expect(server.dishList({ sort: 'average' })).toEqual(fake.dishList({ sort: 'average' }));
+    expect(server.dishList({ sort: 'average' }, today)).toEqual(
+      fake.dishList({ sort: 'average' }, today),
+    );
     for (const d of fixtures.dishes) {
-      expect(server.dishDetail(d.id)).toEqual(fake.dishDetail(d.id));
+      expect(server.dishDetail(d.id, today)).toEqual(fake.dishDetail(d.id, today));
     }
     expect(server.bootstrap(today)).toEqual(fake.bootstrap(today));
   });

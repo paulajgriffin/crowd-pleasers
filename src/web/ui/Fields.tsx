@@ -53,19 +53,33 @@ export function TextField({
   error,
   id: idProp,
   className,
+  action,
   ...rest
-}: ShellProps & InputHTMLAttributes<HTMLInputElement>) {
+}: ShellProps & {
+  /** A Button beside the field, for what it does with the field's value. */
+  action?: ReactNode;
+} & InputHTMLAttributes<HTMLInputElement>) {
   const auto = useId();
   const id = idProp ?? auto;
+  const input = (
+    <input
+      id={id}
+      className={['cp-input', className].filter(Boolean).join(' ')}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={describedBy(id, { label, hint, error })}
+      {...rest}
+    />
+  );
   return (
     <Shell id={id} label={label} hideLabel={hideLabel} hint={hint} error={error}>
-      <input
-        id={id}
-        className={['cp-input', className].filter(Boolean).join(' ')}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={describedBy(id, { label, hint, error })}
-        {...rest}
-      />
+      {action ? (
+        <div className="cp-field__row">
+          {input}
+          {action}
+        </div>
+      ) : (
+        input
+      )}
     </Shell>
   );
 }

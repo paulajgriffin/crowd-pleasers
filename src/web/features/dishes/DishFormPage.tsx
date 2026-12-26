@@ -212,6 +212,24 @@ function PastedLine({
   );
 }
 
+/** What Undo puts back after Re-fetch recipe. */
+interface BeforeRefetch {
+  recipeText: string;
+  recipeExtras: Record<string, JsonValue>;
+  linkDetails: Partial<Record<RecipeDetailKey, JsonValue>>;
+}
+
+/** Re-fetch recipe (design 6.6): `same` and the two after it changed nothing. */
+type Refetch =
+  | { kind: 'idle' | 'busy' | 'same' | 'no-recipe' | 'unread' }
+  | { kind: 'done'; before: BeforeRefetch };
+
+const REFETCH_NOTHING = {
+  same: 'The recipe is already the same as on the page.',
+  'no-recipe': 'The page gives no recipe that can be read, so nothing was changed.',
+  unread: 'The page could not be read, so nothing was changed.',
+};
+
 /** The fields Save can refuse, by id, so the form can move to the one to fix. */
 const NAME_FIELD = 'dish-form-name';
 const LINK_FIELD = 'dish-form-link';
@@ -362,6 +380,11 @@ function DishForm({
     { ...linkDetails, ...storedDetails },
     detailChangesOf(detailEdits),
   );
+  /** What is in the form now, for an answer that comes later (Re-fetch recipe). */
+  const latest = useRef({ fields, linkDetails });
+  useEffect(() => {
+    latest.current = { fields, linkDetails };
+  });
   /** The recipe Save will store: the text, its other properties, and the details. */
   const recipeOf = (f: Fields) =>
     withDetails(withExtras(recipeFromText(f.recipeText), f.recipeExtras), detailProps);
@@ -526,6 +549,53 @@ function DishForm({
         if (lastLookedUp.current === url) setLinkStatus(nothingFound(url));
       });
   };
+  // --- Re-fetch recipe: the link's page read again, over the recipe in the box (design 6.6) ---
+  const [refetch, setRefetch] = useState<Refetch>({ kind: 'idle' });
+  /** The link being read again; null once the link changes, so its answer is dropped. */
+  const refetching = useRef<string | null>(null);
+  const refetchRecipe = async () => {
+    const url = fields.linkUrl.trim();
+    refetching.current = url;
+    setRefetch({ kind: 'busy' });
+    // Asked anew, not from an earlier lookup of the same link.
+    const preview = await api.linkPreview(url).catch(() => null);
+    if (refetching.current !== url) return;
+    refetching.current = null;
+    if (!preview?.recipe) {
+      setRefetch({ kind: preview?.title ? 'no-recipe' : 'unread' });
+      return;
+    }
+    const text = recipeToText(preview.recipe);
+    const now = latest.current;
+    if (text === now.fields.recipeText.trim()) {
+      setRefetch({ kind: 'same' });
+      return;
+    }
+    setRefetch({
+      kind: 'done',
+      before: {
+        recipeText: now.fields.recipeText,
+        recipeExtras: now.fields.recipeExtras,
+        linkDetails: now.linkDetails,
+      },
+    });
+    const extras = recipeExtras(preview.recipe);
+    setFields((f) => ({ ...f, recipeText: text, recipeExtras: extras }));
+    setLinkDetails(detailProperties(preview.recipe));
+    setPasteRead(null);
+  };
+  const undoRefetch = (before: BeforeRefetch) => {
+    const { recipeText, recipeExtras: extras } = before;
+    setFields((f) => ({ ...f, recipeText, recipeExtras: extras }));
+    setLinkDetails(before.linkDetails);
+    setRefetch({ kind: 'idle' });
+  };
+  /** What a re-fetch said was about the link as it was. */
+  const forgetRefetch = () => {
+    refetching.current = null;
+    setRefetch({ kind: 'idle' });
+  };
+
   const lookUpSoon = useDebouncedCallback(lookUp, 700);
   // A shared link is imported on opening, as if it had just been pasted.
   useEffect(() => {
@@ -750,6 +820,7 @@ function DishForm({
           value={fields.linkUrl}
           onChange={(e) => {
             set('linkUrl')(e.target.value);
+            forgetRefetch();
             lookUpSoon.call(e.target.value);
           }}
           onPaste={(e) => {
@@ -764,7 +835,33 @@ function DishForm({
             lookUpSoon.cancel();
             lookUp(e.target.value);
           }}
+          action={
+            dish &&
+            isWebLink(fields.linkUrl.trim()) && (
+              <Button busy={refetch.kind === 'busy'} onClick={refetchRecipe}>
+                Re-fetch recipe
+              </Button>
+            )
+          }
         />
+        {refetch.kind === 'done' ? (
+          <StatusLine
+            action={
+              <Button size="sm" variant="quiet" onClick={() => undoRefetch(refetch.before)}>
+                Undo
+              </Button>
+            }
+          >
+            Recipe re-fetched. Save to keep it.
+          </StatusLine>
+        ) : (
+          refetch.kind !== 'idle' &&
+          refetch.kind !== 'busy' && (
+            <StatusLine tone="plain" icon={null}>
+              {REFETCH_NOTHING[refetch.kind]}
+            </StatusLine>
+          )
+        )}
         <div className="dish-form__pair">
           <TextField
             label="Cookbook"

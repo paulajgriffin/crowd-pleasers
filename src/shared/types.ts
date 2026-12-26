@@ -323,7 +323,7 @@ export const DishStats = z.object({
   /** Mean of every star rating across the dish's cooks, one decimal; null if none. */
   average: z.number().nullable(),
   ratingCount: z.number().int(),
-  /** Number of counted cooks (cooks with activity). */
+  /** Number of counted cooks: days before today, and today once it has activity. */
   timesCooked: z.number().int(),
   /** Latest date among counted cooks. */
   lastCooked: IsoDate.nullable(),

@@ -44,10 +44,19 @@ export function isFeedbackEmpty(f: FeedbackFields): boolean {
 
 /**
  * A cook has activity when it has any star rating, non-empty comment,
- * "I made it" tick or photo. Only cooks with activity are counted.
+ * "I made it" tick or photo.
  */
 export function hasActivity(cookFeedback: FeedbackFields[], photoCount: number): boolean {
   return photoCount > 0 || cookFeedback.some((f) => !isFeedbackEmpty(f));
+}
+
+/**
+ * Whether a cook counts as cooked (design section 5): any day before today,
+ * rated or not, since a dinner nobody rated was usually still cooked; today
+ * once it has activity.
+ */
+export function isCounted(cookDate: IsoDate, active: boolean, today: IsoDate): boolean {
+  return cookDate < today || active;
 }
 
 // ---------------------------------------------------------------------------
@@ -113,8 +122,11 @@ export function dishStats(
   cooks: CookRow[],
   feedbackFor: (cookId: string) => FeedbackRow[],
   photoCountFor: (cookId: string) => number,
+  today: IsoDate,
 ): DishStats {
-  const counted = cooks.filter((c) => hasActivity(feedbackFor(c.id), photoCountFor(c.id)));
+  const counted = cooks.filter((c) =>
+    isCounted(c.date, hasActivity(feedbackFor(c.id), photoCountFor(c.id)), today),
+  );
   const stars = counted.flatMap((c) =>
     feedbackFor(c.id).flatMap((f) => (f.stars == null ? [] : [f.stars])),
   );

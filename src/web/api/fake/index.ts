@@ -197,13 +197,13 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
 
     dishes: {
       async list(query = {}) {
-        return respond(store.views().dishList(query));
+        return respond(store.views().dishList(query, store.today()));
       },
       async linked(link) {
         return respond(store.views().linkedDish(link));
       },
       async get(id) {
-        return respond(store.views().dishDetail(id) ?? notFound('dish'));
+        return respond(store.views().dishDetail(id, store.today()) ?? notFound('dish'));
       },
       async create(input) {
         const data = parse(DishCreate, input);
@@ -243,7 +243,7 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
       },
       async remove(id) {
         findDish(id);
-        enforce(checkDeleteDish(store.views().dishStatsOf(id).timesCooked));
+        enforce(checkDeleteDish(store.views().dishStatsOf(id, store.today()).timesCooked));
         for (const c of rows.cooks.filter((c) => c.dishId === id)) removeCookRows(c.id);
         const photo = dishPhoto(id);
         if (photo) removePhotoRow(photo.id);
@@ -260,12 +260,12 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
           removeCookRows(c.id);
         }
         dish.archivedAt ??= store.now();
-        return respond(store.views().dishDetail(id)!);
+        return respond(store.views().dishDetail(id, store.today())!);
       },
       async restore(id) {
         const dish = findDish(id);
         dish.archivedAt = null;
-        return respond(store.views().dishDetail(id)!);
+        return respond(store.views().dishDetail(id, store.today())!);
       },
       async setPhoto(id, file) {
         findDish(id);

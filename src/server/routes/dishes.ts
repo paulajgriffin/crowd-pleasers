@@ -211,7 +211,7 @@ export function dishesRoutes() {
       cuisines: many('cuisine'),
       methods: many('method'),
     });
-    return c.json(c.var.views().dishList(query));
+    return c.json(c.var.views().dishList(query, c.var.today));
   });
 
   // Create: DishCreate (optional photoFromUrl) → Dish; conflict on duplicate name,
@@ -282,7 +282,7 @@ export function dishesRoutes() {
 
   // DishDetail.
   r.get('/dishes/:id', (c) => {
-    return c.json(c.var.views().dishDetail(c.req.param('id')) ?? notFound('dish'));
+    return c.json(c.var.views().dishDetail(c.req.param('id'), c.var.today) ?? notFound('dish'));
   });
 
   // Edit: DishUpdate → Dish; the same refusals as create.
@@ -313,7 +313,7 @@ export function dishesRoutes() {
   // Delete; refused (rule) once cooked; takes untouched cooks and its photo.
   r.delete('/dishes/:id', async (c) => {
     const row = findDish(c, c.req.param('id'));
-    enforce(checkDeleteDish(c.var.views().dishStatsOf(row.id).timesCooked));
+    enforce(checkDeleteDish(c.var.views().dishStatsOf(row.id, c.var.today).timesCooked));
     const { db } = c.var;
     const removed = db.transaction((tx) => {
       const cooks = tx
@@ -372,7 +372,7 @@ export function dishesRoutes() {
     for (const k of takenOff) {
       c.var.usage.record('cook_removed', { cookId: k.id, dishId: row.id, planDate: k.date });
     }
-    return c.json(c.var.views().dishDetail(row.id)!);
+    return c.json(c.var.views().dishDetail(row.id, c.var.today)!);
   });
 
   // Restore → DishDetail.
@@ -380,7 +380,7 @@ export function dishesRoutes() {
     const row = findDish(c, c.req.param('id'));
     c.var.db.update(dish).set({ archivedAt: null }).where(eq(dish.id, row.id)).run();
     c.var.usage.record('dish_restored', { dishId: row.id });
-    return c.json(c.var.views().dishDetail(row.id)!);
+    return c.json(c.var.views().dishDetail(row.id, c.var.today)!);
   });
 
   // Upload or replace the dish's own photo (multipart field `file`) → Photo.

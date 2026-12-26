@@ -107,9 +107,11 @@ describe('fake Api enforces design section 7', () => {
     const soup = await api.dishes.get('d-soup');
     expect(soup.history.some((h) => h.id === 'c-15')).toBe(false);
 
-    // Shakshuka was only planned, never made: deletable, and its cook goes with it.
+    // Shakshuka was on a past day, never rated: cooked, until it is taken off that day.
+    await expect(api.dishes.remove('d-shakshuka')).rejects.toMatchObject({ code: 'rule' });
+    await api.cooks.remove('c-07');
     await api.dishes.remove('d-shakshuka');
-    await expect(api.cooks.get('c-07')).rejects.toMatchObject({ code: 'not_found' });
+    await expect(api.dishes.get('d-shakshuka')).rejects.toMatchObject({ code: 'not_found' });
 
     const newbie = await api.people.create({ name: 'Guestless' });
     await api.people.remove(newbie.id);

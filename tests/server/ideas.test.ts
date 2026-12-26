@@ -41,12 +41,13 @@ describe('GET /api/ideas', () => {
     expect(view.shelves).toHaveLength(4);
   });
 
-  it('leaves off a dish planned for today or later, but not one planned and skipped', async () => {
+  it('leaves off a dish planned for today or later, and one had and never rated is not new', async () => {
     t = await createTestServer();
     const p = t.make.person();
     const link = 'https://example.com/recipe';
-    const skipped = t.make.dish({ name: 'Skipped', linkUrl: link });
-    t.make.cook({ dishId: skipped.id, date: addDays(t.today, -3) }); // no feedback: never cooked
+    t.make.dish({ name: 'New', linkUrl: link });
+    const unrated = t.make.dish({ name: 'Unrated', linkUrl: link });
+    t.make.cook({ dishId: unrated.id, date: addDays(t.today, -3) }); // no feedback: still cooked
     const tomorrow = t.make.dish({ name: 'Tomorrow', linkUrl: link });
     t.make.cook({ dishId: tomorrow.id, date: addDays(t.today, 1) });
     const tonight = t.make.dish({ name: 'Tonight', linkUrl: link });
@@ -54,7 +55,7 @@ describe('GET /api/ideas', () => {
     t.make.feedback({ cookId: c.id, personId: p.id, stars: 5 });
 
     const view = IdeasView.parse((await t.api('GET', '/ideas')).body);
-    expect(shelf(view, 'try-something-new')).toEqual(['Skipped']);
-    expect(view.shelves.flatMap((s) => s.dishes.map((d) => d.name))).toEqual(['Skipped']);
+    expect(shelf(view, 'try-something-new')).toEqual(['New']);
+    expect(view.shelves.flatMap((s) => s.dishes.map((d) => d.name))).toEqual(['New']);
   });
 });
