@@ -87,7 +87,13 @@
 .cp-day--row {
   display: grid;
   grid-template-columns: 96px minmax(0, 1fr) auto;
-  align-items: center;
+  /*
+   * The day and its "+" sit at the top, centred on the day's first item, however
+   * many follow: on a band as tall as that item, which is a dish in a meal card
+   * (54px), or a note line or the "Nothing planned" slot (44px).
+   */
+  align-items: start;
+  --day-first: 54px;
   gap: 10px;
   padding: 5px 0 5px 4px;
   border: 0;
@@ -99,8 +105,13 @@
     background var(--dur) var(--ease);
   border-top: 1px solid var(--line);
 }
-.cp-day--row .cp-day__head {
-  min-height: 0;
+.cp-day--row:has(> .cp-day__body > :first-child:not(.cp-meal-box)) {
+  --day-first: 44px;
+}
+.cp-day--row .cp-day__head,
+.cp-day--row .cp-day__end {
+  align-items: center;
+  min-height: var(--day-first);
 }
 .cp-day--row .cp-day__titleline {
   display: flex;
@@ -141,9 +152,6 @@
 }
 .cp-day--row .cp-day__end {
   margin: 0;
-}
-.cp-day--row.cp-day--past {
-  border-color: transparent;
 }
 .cp-day--row.cp-day--today {
   border-color: var(--accent);
