@@ -69,8 +69,6 @@ import {
   TextArea,
   TextField,
   ToggleChip,
-  ToRateList,
-  ToRateRow,
   CheckLine,
   Disclosure,
   Icon,
@@ -149,6 +147,16 @@ const MENU_ITEMS = [
   { label: 'Remove', icon: 'trash' as const, danger: true, onSelect: () => {} },
 ];
 
+const TO_RATE_ITEMS = [
+  { label: 'Yesterday', detail: 'Simple lasagna, Green salad', to: '#' },
+  {
+    label: 'Saturday, Dec 26',
+    detail: 'Roast turkey, Cranberry sauce, Dressing and 2 more',
+    to: '#',
+  },
+  { label: 'Friday, Dec 25', detail: 'Miso chicken', to: '#' },
+];
+
 /** Menu in a scrolling box: its list opens over the page, so the box cannot cut it off. */
 function MenuKit() {
   return (
@@ -164,6 +172,25 @@ function MenuKit() {
       <p className="cp-muted">
         The box scrolls and is shorter than a menu. Scroll this line to the bottom of the window and
         the menu opens upward.
+      </p>
+      <PageHeader
+        eyebrow={
+          <>
+            Plan
+            <Menu
+              label="Still to rate"
+              align="start"
+              button={{ text: '3 to rate', icon: 'star', size: 'sm' }}
+              items={TO_RATE_ITEMS}
+            />
+          </>
+        }
+        title="Dec 29 – Jan 4"
+      />
+      <p className="cp-muted">
+        With a button of its own, and items that are links with a second line: a count that opens a
+        short list of places to go. In a PageHeader&rsquo;s eyebrow the button is drawn short, so
+        the header is no taller for it.
       </p>
     </Specimen>
   );
@@ -1163,19 +1190,6 @@ export function KitPage() {
         <BookmarkButton address="javascript:void 0" onPress={() => {}}>
           Add to Crowd Pleasers
         </BookmarkButton>
-      </Specimen>
-      <Specimen title="ToRateList: a short list of things waiting, over a page, with a control that shows the rest">
-        <div style={{ maxWidth: 640 }}>
-          <ToRateList title="Still to rate" more={{ label: '2 more', onClick: () => {} }}>
-            <ToRateRow when="Yesterday" what="Simple lasagna, Green salad" to="#" />
-            <ToRateRow
-              when="Saturday, Dec 26"
-              what="Roast turkey, Cranberry sauce, Dressing and 2 more"
-              to="#"
-            />
-            <ToRateRow when="Friday, Dec 25" what="Miso chicken" to="#" />
-          </ToRateList>
-        </div>
       </Specimen>
       <Specimen title="StatusLine: a confirmation at the top of a page">
         <StatusLine>

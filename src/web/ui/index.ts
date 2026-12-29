@@ -38,7 +38,7 @@ export {
   Stack,
   type SaveState,
 } from './Layout';
-export { Menu, type MenuItem } from './Menu';
+export { Menu, type MenuButton, type MenuItem } from './Menu';
 export { initialOf, PhotoInput, PhotoThumbs, PhotoTile, Placeholder, tintFor } from './Photo';
 export { SearchBox, type SearchResult } from './SearchBox';
 export { SiteIcon } from './SiteIcon';

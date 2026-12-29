@@ -1,13 +1,30 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { IconButton } from './Button';
+import { Link, type LinkProps } from 'react-router';
+import { Button, IconButton, type ButtonSize, type ButtonVariant } from './Button';
 import { Icon, type IconName } from './icons';
 
 export interface MenuItem {
   label: string;
-  onSelect: () => void;
+  /** A second, quieter line under the label: "Yesterday" over that dinner's dishes. */
+  detail?: string;
+  /** What it does. On a link, it runs as the link is followed. */
+  onSelect?: () => void;
+  /** A place to go, in place of something to do: the item is a link. */
+  to?: LinkProps['to'];
+  /** Anything else the link needs (router state). */
+  link?: Omit<LinkProps, 'to' | 'className' | 'children' | 'role' | 'onClick'>;
   icon?: IconName;
   danger?: boolean;
+}
+
+/** A button with words, in place of the "more" button: "3 to rate". */
+export interface MenuButton {
+  text: ReactNode;
+  icon?: IconName;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
 }
 
 /** The gap between the button and its list. */
@@ -16,7 +33,9 @@ const GAP = 4;
 const EDGE = 8;
 
 /**
- * A "more" button that opens a short list of actions.
+ * A "more" button that opens a short list of actions. With `button` it is a
+ * button with words of its own, and an item with `to` is a link: a count that
+ * opens a short list of places to go (design 6.1, Still to rate).
  *
  * The list opens over the page, not inside whatever contains the button, so a
  * scrolling or clipping container never cuts it off. It opens under the
@@ -32,11 +51,14 @@ export function Menu({
   label = 'More actions',
   align = 'end',
   tone,
+  button,
 }: {
   items: MenuItem[];
+  /** Names the list, and the "more" button when that is the button. */
   label?: string;
   align?: 'start' | 'end';
   tone?: 'plain' | 'onphoto';
+  button?: MenuButton;
 }) {
   // Where the open list is drawn: the page, or the dialog the button is in. Null while closed.
   const [host, setHost] = useState<Element | null>(null);
@@ -116,6 +138,15 @@ export function Menu({
     next?.focus();
   };
 
+  const popup = {
+    'aria-haspopup': 'menu' as const,
+    'aria-expanded': open,
+    'aria-controls': open ? id : undefined,
+    onClick: (e: MouseEvent<HTMLButtonElement>) =>
+      setHost(open ? null : (e.currentTarget.closest('dialog') ?? document.body)),
+  };
+  const detailed = items.some((item) => item.detail);
+
   return (
     <div
       ref={anchor}
@@ -127,16 +158,13 @@ export function Menu({
         }
       }}
     >
-      <IconButton
-        icon="more"
-        label={label}
-        size="sm"
-        tone={tone}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={(e) => setHost(open ? null : (e.currentTarget.closest('dialog') ?? document.body))}
-      />
+      {button ? (
+        <Button variant={button.variant} size={button.size} icon={button.icon} {...popup}>
+          {button.text}
+        </Button>
+      ) : (
+        <IconButton icon="more" label={label} size="sm" tone={tone} {...popup} />
+      )}
       {open &&
         createPortal(
           <ul
@@ -144,25 +172,48 @@ export function Menu({
             ref={list}
             role="menu"
             aria-label={label}
-            className="cp-menu__list"
+            className={`cp-menu__list${detailed ? ' cp-menu__list--detailed' : ''}`}
             onKeyDown={onKeyDown}
           >
-            {items.map((item) => (
-              <li key={item.label} role="none">
-                <button
-                  type="button"
-                  role="menuitem"
-                  className={`cp-menu__item${item.danger ? ' cp-menu__item--danger' : ''}`}
-                  onClick={() => {
-                    close();
-                    item.onSelect();
-                  }}
-                >
+            {items.map((item) => {
+              const className = `cp-menu__item${item.danger ? ' cp-menu__item--danger' : ''}`;
+              const onClick = () => {
+                close();
+                item.onSelect?.();
+              };
+              const words = (
+                <>
                   {item.icon && <Icon name={item.icon} size={18} />}
-                  {item.label}
-                </button>
-              </li>
-            ))}
+                  {item.detail ? (
+                    <span className="cp-menu__words">
+                      <span className="cp-menu__label">{item.label}</span>
+                      <span className="cp-menu__detail">{item.detail}</span>
+                    </span>
+                  ) : (
+                    item.label
+                  )}
+                </>
+              );
+              return (
+                <li key={item.label} role="none">
+                  {item.to !== undefined ? (
+                    <Link
+                      role="menuitem"
+                      className={className}
+                      to={item.to}
+                      {...item.link}
+                      onClick={onClick}
+                    >
+                      {words}
+                    </Link>
+                  ) : (
+                    <button type="button" role="menuitem" className={className} onClick={onClick}>
+                      {words}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
           </ul>,
           host,
         )}

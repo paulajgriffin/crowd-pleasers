@@ -729,6 +729,34 @@ select.cp-input {
   text-align: left;
   cursor: pointer;
 }
+/* An item that is a link reads as the others do. */
+a.cp-menu__item {
+  color: inherit;
+  text-decoration: none;
+}
+/*
+ * Items with a second line: the list has a width of its own at every size, so
+ * the second line wraps inside it and the first is never cut.
+ */
+.cp-menu__list--detailed {
+  width: min(320px, calc(100vw - 16px));
+}
+.cp-menu__words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-2) 0;
+}
+.cp-menu__label {
+  font-weight: 600;
+}
+.cp-menu__detail {
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
 .cp-menu__item:hover,
 .cp-menu__item:focus-visible {
   background: var(--paper-sunk);
@@ -879,9 +907,41 @@ select.cp-input {
   color: inherit;
   text-decoration: none;
 }
-.cp-page-header__eyebrow a:hover {
+.cp-page-header__eyebrow a:not(.cp-btn):hover {
   text-decoration: underline;
   text-underline-offset: 0.2em;
+}
+/*
+ * A small button in the eyebrow: a count beside the page's name ("3 to rate",
+ * design 6.1). It is drawn short and overhangs the eyebrow's line, so the
+ * header is no taller for it, and it keeps a finger's room around it.
+ */
+.cp-page-header__eyebrow:has(.cp-btn) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.cp-page-header__eyebrow .cp-btn {
+  /* A button that is a link keeps the button's look, not the eyebrow link's. */
+  display: inline-flex;
+  color: var(--ink);
+  position: relative;
+  min-height: 26px;
+  margin-block: -5px;
+  padding: 0 10px;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* A Menu's button there: its wrapper adds no line of its own. */
+.cp-page-header__eyebrow .cp-menu {
+  display: flex;
+}
+.cp-page-header__eyebrow .cp-btn::after {
+  content: '';
+  position: absolute;
+  inset: -9px -6px;
 }
 .cp-page-header__title {
   font-size: 2.125rem;
