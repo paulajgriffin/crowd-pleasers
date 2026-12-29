@@ -71,3 +71,4 @@ export { Stepper } from './Stepper';
 export { CheckLine } from './CheckLine';
 export { Disclosure } from './Disclosure';
 export { ListGroup } from './ListGroup';
+export { ToRateList, ToRateRow } from './ToRateList';

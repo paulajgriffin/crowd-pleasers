@@ -69,6 +69,8 @@ import {
   TextArea,
   TextField,
   ToggleChip,
+  ToRateList,
+  ToRateRow,
   CheckLine,
   Disclosure,
   Icon,
@@ -1161,6 +1163,19 @@ export function KitPage() {
         <BookmarkButton address="javascript:void 0" onPress={() => {}}>
           Add to Crowd Pleasers
         </BookmarkButton>
+      </Specimen>
+      <Specimen title="ToRateList: a short list of things waiting, over a page, with a control that shows the rest">
+        <div style={{ maxWidth: 640 }}>
+          <ToRateList title="Still to rate" more={{ label: '2 more', onClick: () => {} }}>
+            <ToRateRow when="Yesterday" what="Simple lasagna, Green salad" to="#" />
+            <ToRateRow
+              when="Saturday, Dec 26"
+              what="Roast turkey, Cranberry sauce, Dressing and 2 more"
+              to="#"
+            />
+            <ToRateRow when="Friday, Dec 25" what="Miso chicken" to="#" />
+          </ToRateList>
+        </div>
       </Specimen>
       <Specimen title="StatusLine: a confirmation at the top of a page">
         <StatusLine>
