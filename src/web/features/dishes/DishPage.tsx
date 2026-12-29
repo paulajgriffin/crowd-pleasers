@@ -206,7 +206,22 @@ function DishView({
       <p className="cp-prose">{dish.notes}</p>
     </Section>
   );
-  const nothingYet = !hasText && !hasSource && (
+  // A dish that needs details says so where its recipe would be (design 6.5).
+  const needsDetails = dish.needsDetails && (
+    <Section title="No recipe yet">
+      <p className="cp-muted">
+        With a recipe, this dish gets a grocery list, its diets and amounts to cook from. If it
+        needs none, say so when you edit it.
+      </p>
+      <div>
+        <ButtonLink to={paths.dishEdit(dish.id)} state={FROM_DISH_PAGE} icon="edit" size="sm">
+          Add details
+        </ButtonLink>
+      </div>
+    </Section>
+  );
+  // Said by the line above for a dish that needs details, and not wanted for one that needs none.
+  const nothingYet = !hasText && !hasSource && !dish.needsDetails && !dish.noRecipeNeeded && (
     <p className="cp-muted">
       No recipe, notes or source yet.{' '}
       <Link to={paths.dishEdit(dish.id)} state={FROM_DISH_PAGE}>
@@ -442,6 +457,7 @@ function DishView({
             {cooks}
             {times && <p className="cp-muted">{times}</p>}
             {notes}
+            {needsDetails}
             {nothingYet}
             {facts}
             {source}

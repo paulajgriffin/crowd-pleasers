@@ -18,6 +18,8 @@ export const paths = {
   dishes: () => '/dishes',
   /** The Dishes list's view of archived dishes (design 6.4). */
   dishesArchived: () => '/dishes?archived=1',
+  /** The Dishes list's view of the dishes that need details (design 6.4). */
+  dishesNeedingDetails: () => '/dishes?needs=details',
   /** New dish form; `name` prefills the name field. */
   dishNew: (name?: string) => `/dishes/new${name ? `?name=${encodeURIComponent(name)}` : ''}`,
   dish: (id: string) => `/dishes/${encodeURIComponent(id)}`,

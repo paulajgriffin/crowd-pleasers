@@ -2,7 +2,9 @@
  * Design 6.4: a searchable, sortable list of every dish, filtered by any number
  * of its words at once: tags (diets among them), course, cuisines and methods
  * (design section 5, Tags). Archived dishes (design section 5) are in a view of their
- * own, `/dishes?archived=1`, which has no filter.
+ * own, `/dishes?archived=1`, which has no filter. So are the dishes that need
+ * details (design section 5), `/dishes?needs=details`, reached from the line
+ * that counts the list.
  */
 import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -53,6 +55,9 @@ const SORTS: { value: ListSort; label: string }[] = [
 /** The search field, to put the cursor back in once a tag is picked. */
 const SEARCH_ID = 'dishes-search';
 
+/** In a query's key, in the filter's place: the dishes that need details. */
+const NEEDS_KEY = 'needs:details';
+
 /** Newest dish first unless the address says otherwise (design 6.4). */
 const DEFAULT_SORT: ListSort = 'added';
 
@@ -67,27 +72,32 @@ export function DishesPage() {
   const q = params.get('q') ?? '';
   const sort = readSort(params.get('sort'));
   const archivedView = params.get('archived') === '1';
+  // The dishes that need details: a view of its own, like Archived (design 6.4).
+  const needsView = !archivedView && params.get('needs') === 'details';
+  /** A view of its own has no filter. */
+  const plainList = !archivedView && !needsView;
   const filter = archivedView ? 'only' : 'hide';
   const needle = q.trim();
   // The filter (design 6.4) is kept in the address, like the search and the sort.
-  const chosen = archivedView ? NO_FILTER : readFilter(params);
+  const chosen = plainList ? readFilter(params) : NO_FILTER;
   const filtering = filterCount(chosen) > 0;
   const chosenKey = filterKey(chosen);
   const [filterOpen, setFilterOpen] = useState(false);
   const tags = useQuery({
     queryKey: queryKeys.tags,
     queryFn: () => api.tags.list(),
-    enabled: !archivedView,
+    enabled: plainList,
   });
 
   const dishes = useQuery({
-    queryKey: queryKeys.dishes(needle, sort, filter, chosenKey),
+    queryKey: queryKeys.dishes(needle, sort, filter, needsView ? NEEDS_KEY : chosenKey),
     queryFn: () =>
       api.dishes.list({
         q: needle || undefined,
         sort,
         archived: filter,
         ...(filtering ? chosen : {}),
+        ...(needsView ? { needs: 'details' as const } : {}),
       }),
     placeholderData: keepPreviousData,
   });
@@ -126,17 +136,26 @@ export function DishesPage() {
   const archived = useQuery({
     queryKey: queryKeys.dishes('', DEFAULT_SORT, 'only'),
     queryFn: () => api.dishes.list({ sort: DEFAULT_SORT, archived: 'only' }),
-    enabled: !archivedView,
+    enabled: plainList,
   });
   const archivedCount = archived.data?.length ?? 0;
+  // For "7 need details" beside the list's count: every unarchived dish that
+  // needs them, whatever is searched for or filtered.
+  const needing = useQuery({
+    queryKey: queryKeys.dishes('', DEFAULT_SORT, 'hide', NEEDS_KEY),
+    queryFn: () => api.dishes.list({ sort: DEFAULT_SORT, needs: 'details' }),
+    enabled: plainList,
+  });
+  const needingCount = needing.data?.length ?? 0;
 
   const update = (next: { q?: string; sort?: ListSort; filter?: FilterChoice }) => {
     const merged = { q, sort, filter: chosen, ...next };
     const out = new URLSearchParams();
     if (archivedView) out.set('archived', '1');
+    if (needsView) out.set('needs', 'details');
     if (merged.q) out.set('q', merged.q);
     if (merged.sort !== DEFAULT_SORT) out.set('sort', merged.sort);
-    if (!archivedView) writeFilter(out, merged.filter);
+    if (plainList) writeFilter(out, merged.filter);
     setParams(out, { replace: true });
   };
 
@@ -144,7 +163,7 @@ export function DishesPage() {
   // Everything there is to pick; what the typed text could mean is offered
   // under the search field, and picking one empties it for the next.
   const rows = filterRows(tags.data, chosen);
-  const offered = archivedView ? [] : offeredFor(rows, q);
+  const offered = plainList ? offeredFor(rows, q) : [];
   const pick = (next: FilterChoice) => {
     update({ q: '', filter: next });
     document.getElementById(SEARCH_ID)?.focus();
@@ -153,16 +172,22 @@ export function DishesPage() {
   return (
     <div className="dishes">
       <PageHeader
-        title={archivedView ? 'Archived dishes' : 'Dishes'}
-        back={archivedView ? { to: paths.dishes(), label: 'All dishes' } : undefined}
+        title={archivedView ? 'Archived dishes' : needsView ? 'Needs details' : 'Dishes'}
+        back={plainList ? undefined : { to: paths.dishes(), label: 'All dishes' }}
         actions={
-          !archivedView && (
+          plainList && (
             <ButtonLink to={paths.dishNew()} variant="primary" icon="plus">
               New dish
             </ButtonLink>
           )
         }
       />
+
+      {needsView && (
+        <p className="dishes__about cp-muted">
+          Dishes with no recipe yet. Add one from a dish’s Edit, or say there that it needs none.
+        </p>
+      )}
 
       <div className="dishes__tools">
         <div className="dishes__search">
@@ -189,7 +214,7 @@ export function DishesPage() {
         </div>
       </div>
 
-      {!archivedView && (
+      {plainList && (
         <>
           <FilterOffered options={offered} onPick={pick} />
           <FilterChosen rows={rows} onChange={(next) => update({ filter: next })} />
@@ -218,6 +243,15 @@ export function DishesPage() {
           body="Switch something off, or clear the filter."
           action={<Button onClick={() => update({ filter: NO_FILTER })}>Clear filter</Button>}
         />
+      ) : list && list.length === 0 && needle === '' && needsView ? (
+        <EmptyState
+          icon="check"
+          title="No dishes need details"
+          body="Every dish has a recipe, or is marked as needing none."
+          action={<ButtonLink to={paths.dishes()}>All dishes</ButtonLink>}
+        />
+      ) : list && list.length === 0 && needsView ? (
+        <EmptyState icon="search" title={`No dishes that need details match “${needle}”`} />
       ) : list && list.length === 0 && needle === '' && archivedView ? (
         <EmptyState
           icon="utensils"
@@ -252,7 +286,17 @@ export function DishesPage() {
       ) : (
         <>
           <p className="dishes__count cp-muted" aria-live="polite">
-            {list!.length} {list!.length === 1 ? 'dish' : 'dishes'}
+            <span>
+              {list!.length} {list!.length === 1 ? 'dish' : 'dishes'}
+            </span>
+            {plainList && needingCount > 0 && (
+              <>
+                {' · '}
+                <Link to={paths.dishesNeedingDetails()}>
+                  {needingCount} {needingCount === 1 ? 'needs' : 'need'} details
+                </Link>
+              </>
+            )}
           </p>
           <ul className={`dishes__list${wide ? ' dishes__list--grid' : ''}`}>
             {list!.map((d) => (
@@ -269,7 +313,7 @@ export function DishesPage() {
         </>
       )}
 
-      {!archivedView && archivedCount > 0 && (
+      {plainList && archivedCount > 0 && (
         <p className="dishes__archived-link">
           <Link to={paths.dishesArchived()}>Archived dishes ({archivedCount})</Link>
         </p>

@@ -56,6 +56,7 @@ import {
   Section,
   StatusLine,
   TextArea,
+  ToggleChip,
   TextField,
   useDebouncedCallback,
 } from '../../ui';
@@ -360,6 +361,9 @@ function DishForm({
   const cancel = useGoBack(dish ? paths.dish(dish.id) : paths.dishes());
 
   const [fields, setFields] = useState<Fields>(initial);
+  // "No recipe needed" (design 6.6): only a person changes it, and it starts
+  // off on a new dish. Nothing an import or a paste does touches it.
+  const [noRecipeNeeded, setNoRecipeNeeded] = useState(dish?.noRecipeNeeded ?? false);
   const [photo, setPhoto] = useState<PhotoChange>({ kind: 'keep' });
   const [nameError, setNameError] = useState<string | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
@@ -689,6 +693,7 @@ function DishForm({
         cookbookPage: f.cookbookPage,
         recipe: recipeOf(f),
         notes: f.notes,
+        noRecipeNeeded,
         photoFromUrl: photo.kind === 'fromUrl' ? photo.url : undefined,
         // What shows at Save is what is stored. Left out when the list could not
         // be read (the server then gives a new dish its tags itself), and on an
@@ -980,6 +985,19 @@ function DishForm({
             >
               This recipe is stored as plain text. Read it as ingredients and steps?
             </StatusLine>
+          )}
+          {fields.recipeText.trim() === '' && (
+            // Only while the box is empty: a dish with a recipe needs no details
+            // whatever this says (design section 5, Dishes that need details).
+            <div className="dish-form__no-recipe">
+              <ToggleChip pressed={noRecipeNeeded} onChange={setNoRecipeNeeded}>
+                No recipe needed
+              </ToggleChip>
+              <span className="cp-field__hint">
+                For a dish you know by heart or cook from a book. The app stops saying it needs
+                details.
+              </span>
+            </div>
           )}
         </div>
         <TextArea

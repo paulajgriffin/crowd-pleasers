@@ -20,6 +20,10 @@
 .dishes__archived-link {
   margin-top: var(--space-6);
 }
+/* The line under a view's title that says what it lists. */
+.dishes__about {
+  margin-bottom: var(--space-4);
+}
 .dishes__count {
   margin-bottom: var(--space-3);
   font-size: var(--text-sm);
@@ -445,6 +449,12 @@
 .dish-form__recipe {
   display: grid;
   gap: var(--space-2);
+}
+/* "No recipe needed" and its line, under the empty recipe box. */
+.dish-form__no-recipe {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
 }
 .dish-form__left-out {
   display: grid;

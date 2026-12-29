@@ -42,6 +42,11 @@ seems wrong, stop and say so; change it first, then the code.
 - `src/shared/rules.ts` — product rules as pure functions (activity, stats, search
   ranking, guards). `src/shared/views.ts` builds every view from rows using them.
   The fake Api and the server both use these, so they cannot disagree.
+  Among them: `stillToRateDates` (design section 5, Still to rate: the days of the last
+  seven that a person has given no stars to, which `views.stillToRate(personId, today)`
+  gives with their dishes) and `needsDetails(dish)` (design section 5, Dishes that need
+  details: no recipe text, `noRecipeNeeded` off, not archived), which every view that
+  gives a dish carries as `needsDetails`. Ask those, not `recipe == null`.
 - `src/shared/groceries.ts` — the grocery list's rules: reading an ingredient line into
   amount, unit and food, adding foods up, shop sections. `src/shared/cooking.ts` — the
   rules for cooking from the dish page (design section 5, Cooking amounts): a recipe's
@@ -122,6 +127,9 @@ seems wrong, stop and say so; change it first, then the code.
   `api.suggestions.get()` (`queryKeys.suggestions`), and keeps the one piece of state that
   is not the server's answer: a suggested row just put on a day holds its place until the
   picked day is done with (design section 5, Following the plan).
+  The Plan's Still to rate (`features/plan/StillToRate.tsx`) asks
+  `api.stillToRate.get(me.id)` (`queryKeys.stillToRate`): the one view that depends on
+  the person picked on the device.
 - `src/web/api/http/` — the http Api, one file per area, using `request`/`upload`
   from `client.ts`. Every request carries the usage log's headers (the picked person,
   the layout, the screen, from `api/usage-context.ts`), and an action id when a call is

@@ -385,6 +385,9 @@ function PlanRow({
     meta = 'No feedback';
   } else if (state !== 'future' && stats.ratingCount > 0) {
     meta = <Score average={stats.average} count={stats.ratingCount} showCount={false} />;
+  } else if (state !== 'past' && cook.dish.needsDetails) {
+    // Today and later: no recipe yet, and nobody has said it needs none (design 6.1).
+    meta = 'Needs details';
   }
   return (
     <div
@@ -446,6 +449,9 @@ function PlanCard({
     );
   } else if (state === 'today' && stats.ratingCount > 0) {
     meta = <Score average={stats.average} count={stats.ratingCount} />;
+  } else if (cook.dish.needsDetails) {
+    // Today and later: no recipe yet, and nobody has said it needs none (design 6.1).
+    meta = <Pill tone="muted">Needs details</Pill>;
   }
 
   const reordering = reorder?.active ?? false;
