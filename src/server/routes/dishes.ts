@@ -96,6 +96,7 @@ function dishFields(input: DishInput) {
   if (input.cookbookPage !== undefined) set.cookbookPage = input.cookbookPage;
   if (input.recipe !== undefined) set.recipe = input.recipe;
   if (input.notes !== undefined) set.notes = input.notes;
+  if (input.noRecipeNeeded !== undefined) set.noRecipeNeeded = input.noRecipeNeeded;
   return set;
 }
 
@@ -210,6 +211,7 @@ export function dishesRoutes() {
       courses: many('course'),
       cuisines: many('cuisine'),
       methods: many('method'),
+      needs: c.req.query('needs'),
     });
     return c.json(c.var.views().dishList(query, c.var.today));
   });

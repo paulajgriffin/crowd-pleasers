@@ -174,7 +174,8 @@ export const USAGE_EVENTS = {
    * `withLink`: the dish form opened with a link in its address (the share sheet).
    * `fromPage`: that link came from the browser bookmark (since 2026-12-22).
    * `shelves`: how many cards each Ideas shelf showed. `lines`, `ticked`: the
-   * grocery list as it opened.
+   * grocery list as it opened. `toRate`: how many dinners Still to rate showed
+   * on the Plan (design section 5, Still to rate; since 2026-12-28).
    */
   screen_opened: device(
     z.strictObject({
@@ -190,6 +191,7 @@ export const USAGE_EVENTS = {
         .optional(),
       lines: Count.optional(),
       ticked: Count.optional(),
+      toRate: Count.optional(),
     }),
   ),
   /** The page came back into view after a minute or more out of sight. */
@@ -214,6 +216,11 @@ export const USAGE_EVENTS = {
       found: Count,
     }),
   ),
+  /**
+   * A dinner pressed in Still to rate, on the Plan: about its day (design
+   * section 5, Still to rate). Added 2026-12-28 with Paula's OK.
+   */
+  still_to_rate_pressed: device(nothing),
   /** Cook pressed on the Plan: how many recipes the day has, and how many tabs opened. */
   cook_pressed: device(z.strictObject({ recipes: Count, opened: Count })),
   /**

@@ -151,6 +151,11 @@ export const DishRow = z.object({
    * with Paula's OK.
    */
   tagsAssignedAt: Timestamp.nullable(),
+  /**
+   * Someone has said the dish is fine without a recipe (design section 5,
+   * Dishes that need details). Added 2026-12-28 with Paula's OK.
+   */
+  noRecipeNeeded: z.boolean(),
 });
 export type DishRow = z.infer<typeof DishRow>;
 
@@ -278,6 +283,11 @@ export const DishRef = z.object({
    * icon for that site). Design section 5, Site icons. Added 2026-11-15 with Paula's OK.
    */
   siteIcon: z.string().nullable(),
+  /**
+   * The dish has no recipe text and nobody has said it needs none (design
+   * section 5, Dishes that need details). Added 2026-12-28 with Paula's OK.
+   */
+  needsDetails: z.boolean(),
 });
 export type DishRef = z.infer<typeof DishRef>;
 
@@ -365,6 +375,28 @@ export const PlanView = z.object({
 });
 export type PlanView = z.infer<typeof PlanView>;
 
+/** One dinner a person has not rated: a day and its dishes, in the day's order. */
+export const StillToRateDay = z.object({
+  date: IsoDate,
+  dishes: z.array(DishRef),
+});
+export type StillToRateDay = z.infer<typeof StillToRateDay>;
+
+/**
+ * GET /api/still-to-rate?person= — the dinners of the last seven days that
+ * this person has given no stars to, newest first (design section 5, Still to
+ * rate). Added 2026-12-28 with Paula's OK.
+ */
+export const StillToRateView = z.object({
+  today: IsoDate,
+  days: z.array(StillToRateDay),
+});
+export type StillToRateView = z.infer<typeof StillToRateView>;
+
+/** Query for GET /api/still-to-rate: whose missing stars. */
+export const StillToRateQuery = z.object({ person: Id });
+export type StillToRateQuery = z.infer<typeof StillToRateQuery>;
+
 export const DaySheetCook = z.object({
   id: Id,
   dish: DishRef,
@@ -424,6 +456,8 @@ export const DishListItem = z.object({
   stats: DishStats,
   /** Added 2026-11-15 with Paula's OK (design section 5, Archived dishes). */
   archived: z.boolean(),
+  /** As on DishRef (design section 5, Dishes that need details). Added 2026-12-28 with Paula's OK. */
+  needsDetails: z.boolean(),
 });
 export type DishListItem = z.infer<typeof DishListItem>;
 
@@ -458,6 +492,11 @@ export const DishQuery = z.object({
   courses: z.array(Course).max(DISH_FILTER_MAX).optional(),
   cuisines: z.array(FilterWord).max(DISH_FILTER_MAX).optional(),
   methods: z.array(FilterWord).max(DISH_FILTER_MAX).optional(),
+  /**
+   * `details`: only the dishes that need details (design section 5, Dishes
+   * that need details). Added 2026-12-28 with Paula's OK.
+   */
+  needs: z.literal('details').optional(),
 });
 export type DishQuery = z.infer<typeof DishQuery>;
 
@@ -648,6 +687,13 @@ export const Dish = z.object({
    * icon for that site). Design section 5, Site icons. Added 2026-11-15 with Paula's OK.
    */
   siteIcon: z.string().nullable(),
+  /**
+   * The form's "No recipe needed" switch, and whether the dish needs details:
+   * no recipe text, the switch off, and not archived (design section 5,
+   * Dishes that need details). Added 2026-12-28 with Paula's OK.
+   */
+  noRecipeNeeded: z.boolean(),
+  needsDetails: z.boolean(),
 });
 export type Dish = z.infer<typeof Dish>;
 
@@ -704,6 +750,12 @@ export const DishCreate = z.object({
    * Added 2026-12-10 with Paula's OK.
    */
   tagIds: z.array(Id).max(200).optional(),
+  /**
+   * The dish is fine without a recipe (design section 5, Dishes that need
+   * details). Left out, a new dish has it off and an edit leaves it as it was.
+   * Added 2026-12-28 with Paula's OK.
+   */
+  noRecipeNeeded: z.boolean().optional(),
 });
 export type DishCreate = z.input<typeof DishCreate>;
 

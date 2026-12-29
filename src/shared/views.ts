@@ -33,7 +33,9 @@ import {
   hasRecipeSource,
   ideaShelves,
   dishWithLink,
+  needsDetails,
   siteKey,
+  stillToRateDates,
 } from './rules';
 import type {
   Bootstrap,
@@ -63,6 +65,7 @@ import type {
   PhotoRow,
   PlanView,
   SiteRow,
+  StillToRateView,
   SuggestionsView,
   TagList,
   TagRow,
@@ -190,7 +193,13 @@ export function createViews(
   }
 
   function dishRef(dish: DishRow): DishRef {
-    return { id: dish.id, name: dish.name, cover: cover(dish.id), siteIcon: siteIconOf(dish) };
+    return {
+      id: dish.id,
+      name: dish.name,
+      cover: cover(dish.id),
+      siteIcon: siteIconOf(dish),
+      needsDetails: needsDetails(dish),
+    };
   }
 
   function statsOfDish(dishId: string, today: IsoDate): DishStats {
@@ -245,6 +254,8 @@ export function createViews(
       notes: row.notes,
       photo: photo ? photoUrls(photo) : null,
       siteIcon: siteIconOf(row),
+      noRecipeNeeded: row.noRecipeNeeded,
+      needsDetails: needsDetails(row),
     };
   }
 
@@ -294,6 +305,24 @@ export function createViews(
       };
     },
 
+    /**
+     * The dinners of the last seven days that this person has given no stars
+     * to, newest first (design section 5, Still to rate). A person who is not
+     * in the household has none.
+     */
+    stillToRate(personId: string, today: IsoDate): StillToRateView {
+      if (!peopleById.has(personId)) return { today, days: [] };
+      const hasStars = (cookId: string) =>
+        feedbackFor(cookId).some((f) => f.personId === personId && f.stars != null);
+      return {
+        today,
+        days: stillToRateDates(rows.cooks, hasStars, today).map((date) => ({
+          date,
+          dishes: cooksOn(date).map((cook) => dishRef(dishesById.get(cook.dishId)!)),
+        })),
+      };
+    },
+
     cookCard(cookId: string): CookCard | null {
       const cook = cooksById.get(cookId);
       return cook ? cookCard(cook) : null;
@@ -338,48 +367,53 @@ export function createViews(
       // (design section 5, Tags, Finding dishes).
       const searching = q.trim() !== '';
       const filtering = isFiltering(query);
-      return rows.dishes
-        .filter((d) =>
-          archived === 'hide'
-            ? d.archivedAt === null
-            : archived === 'only'
-              ? d.archivedAt !== null
-              : true,
-        )
-        .flatMap((d) => {
-          let found: 'name' | 'label' = 'name';
-          if (searching || filtering) {
-            const details = dishDetails(d);
-            const tags = tagsOf(d.id);
-            if (
-              filtering &&
-              !passesFilter({ tagIds: new Set(tags.map((t) => t.id)), ...details }, query, tagOf)
-            ) {
-              return [];
+      return (
+        rows.dishes
+          .filter((d) =>
+            archived === 'hide'
+              ? d.archivedAt === null
+              : archived === 'only'
+                ? d.archivedAt !== null
+                : true,
+          )
+          // The Needs details view (design 6.4): only the dishes that need them.
+          .filter((d) => query.needs !== 'details' || needsDetails(d))
+          .flatMap((d) => {
+            let found: 'name' | 'label' = 'name';
+            if (searching || filtering) {
+              const details = dishDetails(d);
+              const tags = tagsOf(d.id);
+              if (
+                filtering &&
+                !passesFilter({ tagIds: new Set(tags.map((t) => t.id)), ...details }, query, tagOf)
+              ) {
+                return [];
+              }
+              const by = foundBy(
+                d.name,
+                dishLabels({ tags, ...details, alsoFoundBy: alsoFoundBy(d.id) }),
+                q,
+              );
+              if (by === null) return [];
+              found = by;
             }
-            const by = foundBy(
-              d.name,
-              dishLabels({ tags, ...details, alsoFoundBy: alsoFoundBy(d.id) }),
-              q,
-            );
-            if (by === null) return [];
-            found = by;
-          }
-          return [
-            {
-              id: d.id,
-              name: d.name,
-              cover: cover(d.id),
-              siteIcon: siteIconOf(d),
-              stats: statsOfDish(d.id, today),
-              archived: d.archivedAt !== null,
-              createdAt: d.createdAt,
-              found,
-            },
-          ];
-        })
-        .sort((a, b) => archivedLast(a, b) || byNameFirst(a, b) || compare(a, b))
-        .map(({ createdAt: _added, found: _found, ...item }) => item);
+            return [
+              {
+                id: d.id,
+                name: d.name,
+                cover: cover(d.id),
+                siteIcon: siteIconOf(d),
+                stats: statsOfDish(d.id, today),
+                archived: d.archivedAt !== null,
+                needsDetails: needsDetails(d),
+                createdAt: d.createdAt,
+                found,
+              },
+            ];
+          })
+          .sort((a, b) => archivedLast(a, b) || byNameFirst(a, b) || compare(a, b))
+          .map(({ createdAt: _added, found: _found, ...item }) => item)
+      );
     },
 
     /**
@@ -438,6 +472,7 @@ export function createViews(
         siteIcon: siteIconOf(dishesById.get(d.id)!),
         stats: d.stats,
         archived: false,
+        needsDetails: needsDetails(dishesById.get(d.id)!),
       });
       return {
         today,
@@ -476,6 +511,7 @@ export function createViews(
           siteIcon: siteIconOf(dishesById.get(d.id)!),
           stats: d.stats,
           archived: false,
+          needsDetails: needsDetails(dishesById.get(d.id)!),
           reason,
         })),
       };

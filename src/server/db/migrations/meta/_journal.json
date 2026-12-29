@@ -99,6 +99,13 @@
       "when": 1798324594282,
       "tag": "0013_gluten_free_from_ingredients",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1798517611470,
+      "tag": "0014_needs_details",
+      "breakpoints": true
     }
   ]
 }

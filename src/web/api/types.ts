@@ -34,6 +34,7 @@ import type {
   PersonUpdate,
   Photo,
   PlanView,
+  StillToRateView,
   SuggestionsView,
   Tag,
   TagCreate,
@@ -150,6 +151,14 @@ export interface Api {
   internal: {
     /** GET /api/internal/dash?days= — the usage dashboards. */
     dash(days: DashDays): Promise<DashView>;
+  };
+  // --- Still to rate (design section 5, Still to rate) ---------------------------
+  stillToRate: {
+    /**
+     * GET /api/still-to-rate?person= — the dinners of the last seven days this
+     * person has given no stars to, newest first.
+     */
+    get(personId: string): Promise<StillToRateView>;
   };
   // --- Suggested dishes (design section 5, Suggestions) ------------------------
   suggestions: {

@@ -6,7 +6,7 @@ import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { addDays } from '../../src/shared/dates';
 import { normalizeDishName } from '../../src/shared/rules';
-import { DaySheet, ErrorBody, FeedbackRow, Photo } from '../../src/shared/types';
+import { DaySheet, ErrorBody, FeedbackRow, Photo, StillToRateView } from '../../src/shared/types';
 import { serverPhotoUrls } from '../../src/shared/views';
 import { viewsFor } from '../../src/server/db/rows';
 import { cook, dish, feedback, household, person, photo } from '../../src/server/db/schema';
@@ -115,6 +115,74 @@ describe('GET /days/:date', () => {
         message: 'Expected a date like 2026-11-10.',
       });
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+
+describe('GET /still-to-rate (design section 5, Still to rate)', () => {
+  async function toRate(personId: string) {
+    const res = await t.api('GET', `/still-to-rate?person=${encodeURIComponent(personId)}`);
+    expect(res.status).toBe(200);
+    return StillToRateView.parse(res.body);
+  }
+
+  it('lists the last seven days’ dinners the person has given no stars to, newest first', async () => {
+    t = await createTestServer();
+    const penny = t.make.person({ name: 'Penny' });
+    const theo = t.make.person({ name: 'Theo' });
+    const soup = t.make.dish({ name: 'Soup' });
+    const salad = t.make.dish({ name: 'Salad' });
+    const pie = t.make.dish({ name: 'Pie' });
+    const day = (n: number) => addDays(t.today, n);
+    // Yesterday: two dishes, Theo rated one. Three days back: Penny rated. A week back: nobody.
+    const y1 = t.make.cook({ dishId: soup.id, date: day(-1) });
+    t.make.cook({ dishId: salad.id, date: day(-1) });
+    const d3 = t.make.cook({ dishId: pie.id, date: day(-3) });
+    t.make.cook({ dishId: soup.id, date: day(-7) });
+    t.make.cook({ dishId: pie.id, date: day(-8) }); // too far back
+    t.make.cook({ dishId: pie.id, date: day(0) }); // today has its Rate button
+    t.make.cook({ dishId: salad.id, date: day(2) }); // not yet eaten
+    t.make.feedback({ cookId: y1.id, personId: theo.id, stars: 4 });
+    t.make.feedback({ cookId: d3.id, personId: penny.id, stars: 5 });
+    // A comment without stars is not a rating.
+    t.make.feedback({ cookId: d3.id, personId: theo.id, comment: 'Nice' });
+
+    const forPenny = await toRate(penny.id);
+    expect(forPenny.today).toBe(t.today);
+    expect(forPenny.days.map((d) => [d.date, d.dishes.map((x) => x.name)])).toEqual([
+      [day(-1), ['Soup', 'Salad']],
+      [day(-7), ['Soup']],
+    ]);
+    const forTheo = await toRate(theo.id);
+    expect(forTheo.days.map((d) => d.date)).toEqual([day(-3), day(-7)]);
+    expect(forPenny).toEqual(viewsFor(t.db, t.household).stillToRate(penny.id, t.today));
+  });
+
+  it('a day leaves the list with the person’s first star on any of its dishes', async () => {
+    t = await createTestServer();
+    const penny = t.make.person({ name: 'Penny' });
+    const first = t.make.cook({ date: addDays(t.today, -1) });
+    const second = t.make.cook({ date: addDays(t.today, -1) });
+    expect((await toRate(penny.id)).days).toHaveLength(1);
+    await t.api('PUT', `/cooks/${second.id}/feedback/${penny.id}`, { stars: 3 });
+    expect((await toRate(penny.id)).days).toEqual([]);
+    // Clearing the stars puts it back.
+    await t.api('PUT', `/cooks/${second.id}/feedback/${penny.id}`, { stars: null });
+    await t.api('PUT', `/cooks/${first.id}/feedback/${penny.id}`, { madeIt: true });
+    expect((await toRate(penny.id)).days).toHaveLength(1);
+  });
+
+  it('has nothing for someone who is not in the household, and needs a person', async () => {
+    t = await createTestServer();
+    t.make.person({ name: 'Penny' });
+    t.make.cook({ date: addDays(t.today, -1) });
+    otherHousehold();
+    expect((await toRate('other-p')).days).toEqual([]);
+    expect((await toRate('nobody')).days).toEqual([]);
+    const res = await t.api('GET', '/still-to-rate');
+    expect(res.status).toBe(400);
+    expect(errorOf(res).code).toBe('invalid');
   });
 });
 

@@ -127,6 +127,7 @@ export async function createTestServer(opts: TestServerOptions = {}) {
         updatedAt: now,
         archivedAt: null,
         tagsAssignedAt: null,
+        noRecipeNeeded: false,
         ...over,
       };
       db.insert(dish)

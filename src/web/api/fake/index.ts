@@ -156,6 +156,7 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
     if (input.cookbookPage !== undefined) dish.cookbookPage = input.cookbookPage;
     if (input.recipe !== undefined) dish.recipe = input.recipe;
     if (input.notes !== undefined) dish.notes = input.notes;
+    if (input.noRecipeNeeded !== undefined) dish.noRecipeNeeded = input.noRecipeNeeded;
     dish.updatedAt = store.now();
   }
 
@@ -223,6 +224,7 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
           updatedAt: now,
           archivedAt: null,
           tagsAssignedAt: now,
+          noRecipeNeeded: data.noRecipeNeeded ?? false,
         };
         applyDishFields(dish, data);
         rows.dishes.push(dish);
@@ -491,6 +493,12 @@ export function createFakeApi(store: FakeStore = createFakeStore()): Api {
     suggestions: {
       async get() {
         return respond(store.views().suggestions(store.today()));
+      },
+    },
+
+    stillToRate: {
+      async get(personId) {
+        return respond(store.views().stillToRate(personId, store.today()));
       },
     },
 

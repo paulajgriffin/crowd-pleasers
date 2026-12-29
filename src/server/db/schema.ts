@@ -61,6 +61,11 @@ export const dish = sqliteTable(
     archivedAt: text('archived_at'),
     /** When the app gave the dish its tags (design section 5, Tags); null until then. */
     tagsAssignedAt: text('tags_assigned_at'),
+    /**
+     * Someone has said the dish is fine without a recipe (design section 5,
+     * Dishes that need details). Off for every dish until a person turns it on.
+     */
+    noRecipeNeeded: integer('no_recipe_needed', { mode: 'boolean' }).notNull().default(false),
   },
   (t) => [uniqueIndex('dish_name_unique').on(t.householdId, t.nameKey)],
 );

@@ -13,6 +13,7 @@ import {
   ErrorBody,
   IdeasView,
   Photo,
+  PlanView,
   RECIPE_EXTRAS_MAX,
   type DishSort,
 } from '../../src/shared/types';
@@ -145,6 +146,89 @@ describe('GET /api/dishes', () => {
   });
 });
 
+describe('dishes that need details (design section 5)', () => {
+  const steps = {
+    '@context': 'https://schema.org',
+    '@type': 'Recipe',
+    recipeInstructions: 'Grill them.',
+  } as const;
+
+  it('lists only the dishes that need details with needs=details', async () => {
+    t = await createTestServer();
+    t.make.dish({ name: 'Ravioli' });
+    t.make.dish({ name: 'Hamburgers', noRecipeNeeded: true });
+    t.make.dish({ name: 'Chicken thighs', recipe: steps });
+    t.make.dish({ name: 'Old stew', archivedAt: '2026-11-01T00:00:00.000Z' });
+    t.make.dish({ name: 'Linked only', linkUrl: 'https://example.com/recipe' });
+
+    const res = await t.api('GET', '/dishes?needs=details&sort=name');
+    expect(res.status).toBe(200);
+    const list = List.parse(res.body);
+    expect(list.map((d) => d.name)).toEqual(['Linked only', 'Ravioli']);
+    expect(list.every((d) => d.needsDetails)).toBe(true);
+
+    const all = List.parse((await t.api('GET', '/dishes?sort=name')).body);
+    expect(all.map((d) => [d.name, d.needsDetails])).toEqual([
+      ['Chicken thighs', false],
+      ['Hamburgers', false],
+      ['Linked only', true],
+      ['Ravioli', true],
+    ]);
+  });
+
+  it('refuses a needs it does not know', async () => {
+    t = await createTestServer();
+    const res = await t.api('GET', '/dishes?needs=photos');
+    expect(res.status).toBe(400);
+    expect(errorOf(res.body).code).toBe('invalid');
+  });
+
+  it('a new dish can be saved as needing no recipe', async () => {
+    t = await createTestServer();
+    const res = await t.api('POST', '/dishes', { name: 'Hamburgers', noRecipeNeeded: true });
+    expect(res.status).toBe(201);
+    const d = Dish.parse(res.body);
+    expect(d).toMatchObject({ noRecipeNeeded: true, needsDetails: false });
+    expect(t.db.select().from(dish).where(eq(dish.id, d.id)).get()!.noRecipeNeeded).toBe(true);
+  });
+
+  it('an edit turns the switch on and off, and leaves it alone when it is not sent', async () => {
+    t = await createTestServer();
+    const d = t.make.dish({ name: 'Hamburgers' });
+    const on = await t.api('PATCH', `/dishes/${d.id}`, { noRecipeNeeded: true });
+    expect(Dish.parse(on.body)).toMatchObject({ noRecipeNeeded: true, needsDetails: false });
+    const other = await t.api('PATCH', `/dishes/${d.id}`, { notes: 'With pickles' });
+    expect(Dish.parse(other.body)).toMatchObject({ noRecipeNeeded: true, needsDetails: false });
+    const off = await t.api('PATCH', `/dishes/${d.id}`, { noRecipeNeeded: false });
+    expect(Dish.parse(off.body)).toMatchObject({ noRecipeNeeded: false, needsDetails: true });
+  });
+
+  it('a dish with a recipe never needs details, and the switch stands when it is emptied', async () => {
+    t = await createTestServer();
+    const d = t.make.dish({ name: 'Chicken thighs', recipe: steps, noRecipeNeeded: true });
+    const page = await t.api('GET', `/dishes/${d.id}`);
+    expect(DishDetail.parse(page.body)).toMatchObject({ needsDetails: false });
+    const emptied = await t.api('PATCH', `/dishes/${d.id}`, { recipe: null });
+    expect(Dish.parse(emptied.body)).toMatchObject({ noRecipeNeeded: true, needsDetails: false });
+    const off = await t.api('PATCH', `/dishes/${d.id}`, { noRecipeNeeded: false });
+    expect(Dish.parse(off.body)).toMatchObject({ needsDetails: true });
+  });
+
+  it('says so on the dish’s cards on the Plan', async () => {
+    t = await createTestServer();
+    const bare = t.make.dish({ name: 'Ravioli' });
+    const fine = t.make.dish({ name: 'Hamburgers', noRecipeNeeded: true });
+    t.make.cook({ dishId: bare.id });
+    t.make.cook({ dishId: fine.id });
+    const res = await t.api('GET', `/plan?from=${t.today}&to=${t.today}`);
+    const cooks = PlanView.parse(res.body).days[0]!.cooks;
+    expect(cooks.map((c) => [c.dish.name, c.dish.needsDetails])).toEqual([
+      ['Ravioli', true],
+      ['Hamburgers', false],
+    ]);
+  });
+});
+
 describe('GET /api/dishes/:id', () => {
   it('returns the dish page: stats, per-person averages, counted history newest first', async () => {
     t = await createTestServer();
@@ -248,6 +332,9 @@ describe('POST /api/dishes', () => {
       notes: null,
       photo: null,
       siteIcon: null,
+      // No recipe text, and nobody has said it needs none (design section 5).
+      noRecipeNeeded: false,
+      needsDetails: true,
     });
     const row = t.db.select().from(dish).where(eq(dish.id, d.id)).get()!;
     expect(row.tagsAssignedAt).toBe(t.clock.now.toISOString());

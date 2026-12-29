@@ -12,7 +12,7 @@ import type { PlanDay } from '../../src/shared/types';
 const card = (id: string, name: string, date = '2026-11-30') => ({
   id: `c-${id}`,
   date,
-  dish: { id, name, cover: null, siteIcon: null },
+  dish: { id, name, cover: null, siteIcon: null, needsDetails: false },
   stats: {
     average: null,
     ratingCount: 0,

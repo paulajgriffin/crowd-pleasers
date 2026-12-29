@@ -57,6 +57,7 @@ export const queryKeys = {
   tags: ['tags'] as const,
   ideas: ['ideas'] as const,
   suggestions: ['suggestions'] as const,
+  stillToRate: (personId: string) => ['still-to-rate', personId] as const,
   dash: (days: string) => ['internal-dash', days] as const,
   groceries: ['groceries'] as const,
   calendar: ['calendar'] as const,

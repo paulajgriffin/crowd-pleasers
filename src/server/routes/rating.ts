@@ -2,6 +2,7 @@
  * A3 Rating (Phase 2). Design sections 6.2, 7.
  *
  *   GET    /days/:date                      DaySheet
+ *   GET    /still-to-rate?person=           StillToRateView
  *   PUT    /cooks/:id/feedback/:personId    FeedbackPatch → stored feedback, or null
  *   POST   /cooks/:id/photos                multipart `file` → Photo
  *   DELETE /photos/:id                      204
@@ -15,6 +16,7 @@ import { isIsoDate } from '../../shared/dates';
 import { checkFeedbackAllowed, isFeedbackEmpty } from '../../shared/rules';
 import {
   FeedbackPatch,
+  StillToRateQuery,
   type DaySheetCook,
   type FeedbackRow,
   type HouseholdRow,
@@ -25,7 +27,7 @@ import {
 import { serverPhotoUrls } from '../../shared/views';
 import type { AppEnv } from '../context';
 import type { Db } from '../db/client';
-import { enforce, HttpError, jsonBody, notFound } from '../errors';
+import { enforce, HttpError, jsonBody, notFound, parse } from '../errors';
 import { cook, feedback, person, photo } from '../db/schema';
 import { readUpload } from '../photos';
 
@@ -72,6 +74,13 @@ export function ratingRoutes() {
     const date = c.req.param('date');
     if (!isIsoDate(date)) throw new HttpError('invalid', 'Expected a date like 2026-11-10.');
     return c.json(c.var.views().daySheet(date, c.var.today));
+  });
+
+  // StillToRateView: the last seven days' dinners this person has given no stars
+  // to (design section 5, Still to rate). Worked out on every request.
+  r.get('/still-to-rate', (c) => {
+    const { person: personId } = parse(StillToRateQuery, { person: c.req.query('person') });
+    return c.json(c.var.views().stillToRate(personId, c.var.today));
   });
 
   // FeedbackPatch → stored feedback, or null when emptied (row deleted).

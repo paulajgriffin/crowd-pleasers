@@ -60,6 +60,47 @@ export function isCounted(cookDate: IsoDate, active: boolean, today: IsoDate): b
 }
 
 // ---------------------------------------------------------------------------
+// Still to rate (design section 5)
+
+/** A dinner is still to rate for this many days before today, then drops off. */
+export const STILL_TO_RATE_DAYS = 7;
+
+/**
+ * The days still to rate for one person, newest first: a day before today and
+ * no more than STILL_TO_RATE_DAYS back, with at least one dish, on none of
+ * which the person has stars. Stars on any one dish take the day off.
+ */
+export function stillToRateDates(
+  cooks: Pick<CookRow, 'id' | 'date'>[],
+  hasStars: (cookId: string) => boolean,
+  today: IsoDate,
+): IsoDate[] {
+  const first = addDays(today, -STILL_TO_RATE_DAYS);
+  const rated = new Map<IsoDate, boolean>();
+  for (const c of cooks) {
+    if (c.date >= today || c.date < first) continue;
+    rated.set(c.date, (rated.get(c.date) ?? false) || hasStars(c.id));
+  }
+  return [...rated]
+    .filter(([, done]) => !done)
+    .map(([date]) => date)
+    .sort((a, b) => b.localeCompare(a));
+}
+
+// ---------------------------------------------------------------------------
+// Dishes that need details (design section 5)
+
+/**
+ * A dish needs details when it has no recipe text, nobody has said it needs
+ * none, and it is not archived.
+ */
+export function needsDetails(
+  dish: Pick<DishRow, 'recipe' | 'noRecipeNeeded' | 'archivedAt'>,
+): boolean {
+  return !hasRecipeText(dish.recipe) && !dish.noRecipeNeeded && dish.archivedAt === null;
+}
+
+// ---------------------------------------------------------------------------
 // Order within a day (design 6.1)
 
 type DayOrderFields = Pick<CookRow, 'position' | 'createdAt' | 'id'>;

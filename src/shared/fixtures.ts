@@ -219,6 +219,7 @@ const blank = {
   cookbookPage: null,
   recipe: null,
   notes: null,
+  noRecipeNeeded: false,
 };
 
 const dishSeeds: DishSeed[] = [
@@ -301,7 +302,8 @@ const dishSeeds: DishSeed[] = [
   // Older favourites and untried recipes, so every Ideas shelf (design 6.9) has dishes.
   // Pot roast is also the suggested dish that is liked and rested: well rated,
   // last had five weeks ago (design section 5, Suggestions).
-  { ...blank, id: 'd-pot-roast', name: 'Pot roast', photo: 'potRoast' },
+  // Known by heart: no recipe text, and marked as needing none (design section 5).
+  { ...blank, id: 'd-pot-roast', name: 'Pot roast', photo: 'potRoast', noRecipeNeeded: true },
   {
     ...blank,
     id: 'd-kofta',
@@ -557,8 +559,9 @@ const cookSeeds: CookSeed[] = [
     id: 'c-12',
     dishId: 'd-chicken',
     offset: -3,
+    // Penny has not rated this dinner (the ravioli neither), so it is still to
+    // rate for her while the others have rated it (design section 5, Still to rate).
     feedback: [
-      [P, 4],
       [T, 5],
       [H, 4, '', true],
     ],

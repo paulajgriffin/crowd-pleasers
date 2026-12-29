@@ -344,7 +344,13 @@ export function PlanRecipeBox({
           e.dataTransfer.setDragImage(e.currentTarget, 24, 24);
           drag.start({
             kind: 'dish',
-            dish: { id: d.id, name: d.name, cover: d.cover, siteIcon: d.siteIcon },
+            dish: {
+              id: d.id,
+              name: d.name,
+              cover: d.cover,
+              siteIcon: d.siteIcon,
+              needsDetails: d.needsDetails,
+            },
             suggested: reason?.part,
             onDropped: holdOn,
           });

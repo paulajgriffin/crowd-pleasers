@@ -17,6 +17,7 @@ export const dishes: Api['dishes'] = {
         course: q.courses,
         cuisine: q.cuisines,
         method: q.methods,
+        needs: q.needs,
       })}`,
     ),
   linked: (link) => request<LinkedDish>('GET', `/dishes/linked${query({ link })}`),

@@ -17,6 +17,7 @@ import { linkPreview } from './linkPreview';
 import { people } from './people';
 import { photos } from './photos';
 import { plan } from './plan';
+import { stillToRate } from './stillToRate';
 import { suggestions } from './suggestions';
 import { tags } from './tags';
 import { usage } from './usage';
@@ -35,6 +36,7 @@ export function createHttpApi(): Api {
     photos,
     ideas,
     suggestions,
+    stillToRate,
     internal,
     groceries,
     calendar,

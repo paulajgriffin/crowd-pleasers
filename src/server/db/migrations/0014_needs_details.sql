@@ -1,0 +1,1 @@
+ALTER TABLE `dish` ADD `no_recipe_needed` integer DEFAULT false NOT NULL;

@@ -164,6 +164,7 @@ describe('tags (0011), the Diet group (0012) and Gluten-free from the ingredient
       '0011_tags',
       '0012_diet_tags',
       '0013_gluten_free_from_ingredients',
+      '0014_needs_details',
     ]);
     for (const name of all.filter((n) => n < '0011')) run(db, name);
     db.prepare("INSERT INTO household (id, name, timezone) VALUES ('h', 'Home', 'UTC')").run();
@@ -273,5 +274,22 @@ describe('tags (0011), the Diet group (0012) and Gluten-free from the ingredient
       name: 'No gluten',
       position: 4,
     });
+  });
+
+  it('every dish there already is has No recipe needed off (0014)', () => {
+    const db = new Database(':memory:');
+    db.pragma('foreign_keys = ON');
+    for (const name of all.filter((n) => n < '0014')) run(db, name);
+    db.prepare("INSERT INTO household (id, name, timezone) VALUES ('h', 'Home', 'UTC')").run();
+    db.prepare(
+      `INSERT INTO dish (id, household_id, name, name_key, created_at, updated_at)
+       VALUES ('d', 'h', 'Hamburgers', 'hamburgers', '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')`,
+    ).run();
+
+    run(db, '0014_needs_details');
+
+    expect(db.prepare('SELECT name, no_recipe_needed FROM dish').all()).toEqual([
+      { name: 'Hamburgers', no_recipe_needed: 0 },
+    ]);
   });
 });
