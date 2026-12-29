@@ -40,6 +40,7 @@ import { withCardAt, type Dragged, type PlanDrag } from './drag';
 import { PlanDayView, useDayLabel } from './PlanDayView';
 import { PlanRecipeBox, type PickIntent } from './RecipeBox';
 import { usePhoneReorder } from './reorder';
+import { StillToRate } from './StillToRate';
 import './plan.css';
 
 /**
@@ -337,6 +338,9 @@ export function PlanPage() {
       <div className="plan plan--wide">
         <div className="plan-days">
           <PageHeader compact eyebrow="Plan" title={title} actions={earlier} />
+          <div className="plan-to-rate">
+            <StillToRate />
+          </div>
           {moveError && (
             <div className="plan-error">
               <ErrorState message={moveError} />
@@ -376,6 +380,11 @@ export function PlanPage() {
   return (
     <div className="plan plan--narrow">
       <PageHeader eyebrow="Plan" title={title} actions={reordering ? undefined : earlier} />
+      {!reordering && (
+        <div className="plan-to-rate">
+          <StillToRate />
+        </div>
+      )}
       {moveError && (
         <div className="plan-error">
           <ErrorState message={moveError} />

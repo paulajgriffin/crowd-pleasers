@@ -229,3 +229,11 @@
   font-size: var(--text-md);
   color: var(--ink);
 }
+
+/* Still to rate, above the days (design 6.1): room under it, none when it has nothing. */
+.plan-to-rate {
+  margin-bottom: var(--space-5);
+}
+.plan-to-rate:empty {
+  display: none;
+}

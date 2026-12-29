@@ -199,10 +199,10 @@ export function useUsage(): typeof usage {
 /**
  * Screens whose "screen opened" carries what they showed, known only once
  * their data has loaded: the cards on each Ideas shelf, the grocery list's
- * lines and ticks. Their event waits for `useScreenDetail`, dated when the
+ * lines and ticks, the dinners the Plan's Still to rate showed. Their event waits for `useScreenDetail`, dated when the
  * screen opened; if nothing comes it goes out without.
  */
-const AWAITS_DETAIL = new Set(['/ideas', '/groceries']);
+const AWAITS_DETAIL = new Set(['/', '/ideas', '/groceries']);
 const DETAIL_WAIT_MS = 5_000;
 
 let opening: {
