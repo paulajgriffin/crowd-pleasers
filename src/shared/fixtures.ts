@@ -548,10 +548,11 @@ const cookSeeds: CookSeed[] = [
     id: 'c-11',
     dishId: 'd-risotto',
     offset: -4,
+    // Hana has not rated this one, nor yesterday's: two dinners still to rate
+    // for her, so her button opens the list (design 6.1, Still to rate).
     feedback: [
       [P, 5, 'Used homemade stock. Much better.', true],
       [T, 5],
-      [H, 4],
     ],
     photos: ['risotto'],
   },

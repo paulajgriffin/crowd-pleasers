@@ -464,14 +464,12 @@ test('the other controls each leave their event, with what the design lists and 
   }
 });
 
-test('Still to rate: the Plan says how many dinners it showed, and a press names its day', async ({
+test('Still to rate: the Plan says how many dinners it counted, and a press names its day', async ({
   page,
 }) => {
   await page.addInitScript(() => localStorage.setItem('crowd-pleasers.person', 'p-penny'));
   await page.goto('/');
-  const list = page.getByRole('region', { name: 'Still to rate' });
-  await expect(list.getByRole('listitem')).toHaveCount(1);
-  await list.getByRole('link', { name: /^Rate / }).click();
+  await page.getByRole('link', { name: /^1 to rate/ }).click();
   await expect(page).toHaveURL(/\/days\/\d{4}-\d\d-\d\d\/rate$/);
 
   const log = await logWith(page, 'still_to_rate_pressed');

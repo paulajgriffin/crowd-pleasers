@@ -65,8 +65,8 @@ describe('fixtures through the views', () => {
   it('dish stats count cooks, average every rating, and find the last cooked date', () => {
     const risotto = views.dishDetail('d-risotto', today)!;
     expect(risotto.stats).toEqual({
-      average: 4.3, // 4,5,3,5,5,4
-      ratingCount: 6,
+      average: 4.4, // 4,5,3,5,5
+      ratingCount: 5,
       timesCooked: 2,
       lastCooked: addDays(today, -4),
     });

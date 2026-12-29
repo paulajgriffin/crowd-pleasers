@@ -63,9 +63,9 @@ describe('the still to rate view on the fixtures', () => {
     expect(day!.dishes.map((d) => d.name)).toEqual(['Grilled chicken thighs', 'Ravioli']);
   });
 
-  it('is each person’s own: Theo has rated every dinner, Hana missed yesterday’s', () => {
+  it('is each person’s own: Theo has rated every dinner, Hana missed two', () => {
     expect(daysOf('Theo')).toEqual([]);
-    expect(daysOf('Hana').map((d) => d.date)).toEqual([addDays(today, -1)]);
+    expect(daysOf('Hana').map((d) => d.date)).toEqual([addDays(today, -1), addDays(today, -4)]);
   });
 
   it('leaves out a day with only a note, today, and a dinner over a week back', () => {

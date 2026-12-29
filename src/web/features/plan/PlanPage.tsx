@@ -263,6 +263,13 @@ export function PlanPage() {
       Earlier
     </Button>
   );
+  // Still to rate sits beside the word "Plan", so it never moves tonight down (design 6.1).
+  const eyebrow = (
+    <>
+      Plan
+      <StillToRate />
+    </>
+  );
   const showMore = (
     <Button
       variant={wide ? 'quiet' : 'secondary'}
@@ -337,10 +344,7 @@ export function PlanPage() {
     return (
       <div className="plan plan--wide">
         <div className="plan-days">
-          <PageHeader compact eyebrow="Plan" title={title} actions={earlier} />
-          <div className="plan-to-rate">
-            <StillToRate />
-          </div>
+          <PageHeader compact eyebrow={eyebrow} title={title} actions={earlier} />
           {moveError && (
             <div className="plan-error">
               <ErrorState message={moveError} />
@@ -379,12 +383,11 @@ export function PlanPage() {
 
   return (
     <div className="plan plan--narrow">
-      <PageHeader eyebrow="Plan" title={title} actions={reordering ? undefined : earlier} />
-      {!reordering && (
-        <div className="plan-to-rate">
-          <StillToRate />
-        </div>
-      )}
+      <PageHeader
+        eyebrow={reordering ? 'Plan' : eyebrow}
+        title={title}
+        actions={reordering ? undefined : earlier}
+      />
       {moveError && (
         <div className="plan-error">
           <ErrorState message={moveError} />
