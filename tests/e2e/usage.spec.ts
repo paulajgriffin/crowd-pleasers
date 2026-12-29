@@ -463,3 +463,28 @@ test('the other controls each leave their event, with what the design lists and 
     expect(text, word).not.toContain(word);
   }
 });
+
+test('Still to rate: the Plan says how many dinners it showed, and a press names its day', async ({
+  page,
+}) => {
+  await page.addInitScript(() => localStorage.setItem('crowd-pleasers.person', 'p-penny'));
+  await page.goto('/');
+  const list = page.getByRole('region', { name: 'Still to rate' });
+  await expect(list.getByRole('listitem')).toHaveCount(1);
+  await list.getByRole('link', { name: /^Rate / }).click();
+  await expect(page).toHaveURL(/\/days\/\d{4}-\d\d-\d\d\/rate$/);
+
+  const log = await logWith(page, 'still_to_rate_pressed');
+  const today = log.events[0]!.eventDtLocal;
+  // Penny's one dinner still to rate is three days back (the fixtures).
+  const pressed = log.events.find((e) => e.name === 'still_to_rate_pressed')!;
+  expect(pressed).toMatchObject({
+    source: 'device',
+    personId: 'p-penny',
+    screen: '/',
+    planDtLocal: addDays(today, -3),
+    detail: {},
+  });
+  const opened = log.events.find((e) => e.name === 'screen_opened' && e.screen === '/')!;
+  expect(opened.detail).toEqual({ toRate: 1 });
+});

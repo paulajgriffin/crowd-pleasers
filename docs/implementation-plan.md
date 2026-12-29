@@ -584,3 +584,30 @@ Paula asked for latency logging after the deployed app had a slow spell that pro
 Not checked by a test: the held-up line, tried by hand with a 700 ms block ("Held up for 709ms"). Not checked at all: that Cloudflare passes `Server-Timing` through to the browser, which needs the deployed app.
 
 What it does not see: time on the way to the server (the tunnel, Cloudflare Access, the network) and time in the page. Nothing printed during a slow spell points there.
+
+## 22. After the MVP plan: still to rate, and dishes that need details (2026-12-28)
+
+Paula picked catch-up for missed ratings from the design's future work and asked for a second thing with it: a way to see which dishes are still blank apart from their name (design section 5, **Still to rate** and **Dishes that need details**; decision log, the two rows of those names). What each is for, and the rules that are hers, were put to her as choices and answered before anything was drawn. **Built 2026-12-28** by the orchestrator on `agent/to-rate-and-needs-details`, since both touch the contract, the schema and the shared rules. She was away for the build, so every choice made in it is listed in design section 13 for her to judge.
+
+What was built:
+
+- **Contract** (`src/shared/types.ts`, with Paula's OK): `StillToRateView` and its query; `noRecipeNeeded` on a dish row, on `Dish` and on the dish form's input; `needsDetails` on `DishRef`, `DishListItem` and `Dish`; `needs` on `DishQuery`. In `src/shared/usage.ts`: `toRate` on `screen_opened`, and the event `still_to_rate_pressed`.
+- **Rules** (`src/shared/rules.ts`): `stillToRateDates` with `STILL_TO_RATE_DAYS`, and `needsDetails`. `views.stillToRate(personId, today)` and the `needs` filter of `views.dishList` are built on them, so the fake Api and the server agree.
+- **Schema**: one column, `dish.no_recipe_needed`, off for every dish there is (migration `0014_needs_details`).
+- **Server**: `GET /api/still-to-rate?person=` in `routes/rating.ts`; `needs=details` and `noRecipeNeeded` in `routes/dishes.ts`.
+- **Client**: `api.stillToRate.get` (http and fake). The Plan's list is `features/plan/StillToRate.tsx`, above the days at both widths. "Needs details" is a dish's line on the Plan (`PlanDayView.tsx`), a view of the Dishes list (`DishesPage.tsx`, `/dishes?needs=details`, reached from the count line), a section on the dish page (`DishPage.tsx`) and a switch under the empty recipe box (`DishFormPage.tsx`).
+- **Kit**: `ToRateList` and `ToRateRow` (`kit:` commit), listed at `/kit`. Everything else is composed from what the kit had.
+- **Dev dataset**: Penny no longer has stars on the chicken of three days back, so that dinner (chicken and ravioli) is still to rate for her while Theo and Hana have rated it; Hana already had yesterday's unrated; Theo has none. Pot roast is marked No recipe needed. Eight dishes need details, Ravioli among them on a day to come.
+- **Tests**: `tests/rules/still-to-rate.test.ts` (11) and `tests/rules/needs-details.test.ts` (8); in `tests/server`, the view, the switch and the filter (9) and the migration (1); `tests/e2e/still-to-rate.spec.ts` (2), `tests/e2e/needs-details.spec.ts` (6) and one more in `usage.spec.ts`, each at both sizes. `pnpm check` passes (1,155 tests) and so does `pnpm e2e` on the real server (252 passed, 36 skipped).
+
+As built, where it differs from a first reading of the design or adds to it:
+
+- The Plan's "screen opened" now waits for Still to rate to load, so that it can carry how many dinners it showed (up to 5 seconds, then it goes without), as Ideas and Groceries wait for theirs.
+- On the dish page the section is "No recipe yet" and sits after the notes in the column a dish without a recipe has. The older line there ("No recipe, notes or source yet. Add them.") now shows only for an archived dish with nothing at all, since the new section says it for the rest and a dish marked No recipe needed is not asked.
+- The Dishes list's count ("17 dishes") is kept as text of its own beside the new link, so the specs that look for it did not change.
+
+Not done, and known:
+
+- Nothing marks a batch of old dishes as needing no recipe. On the home machine every dish with no recipe text will need details on the day this is deployed (design section 5, **The dishes there were before**).
+- The internal dashboards do not read the two new usage details.
+- `E2E_API=fake pnpm e2e` fails more than the four specs noted on 2026-11-15, on `main` as on this branch: the fake answers after a random 120 to 240 ms and starts afresh on every page load, which `tags.spec.ts` ("several tags are picked by typing", and at times "a tag and a detail on a dish page") and `bookmark.spec.ts` ("a dish saved earlier with only its link") do not allow for. Checked by running the two Tags specs with `main`'s Dishes page: the same failures. The run on the real server is the one that counts, and it passes.
