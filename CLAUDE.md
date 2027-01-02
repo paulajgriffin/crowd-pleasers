@@ -111,6 +111,10 @@ seems wrong, stop and say so; change it first, then the code.
   ingredient carries the ingredients to show as `foundIn` on its row of the dish list
   (each as the words before the food, and the food); draw them with the kit's
   `FoundIngredients`. Every word typed must be found somewhere.
+  `src/shared/food-kinds.ts` is the list of kinds of food (Kinds of food): the foods
+  "cheese", "beans" or "squash" stand for, and the names two foods share ("scallions",
+  "green onions"). One way, whole words, and used only for the one word left for the
+  ingredients. To teach it a food, add the word to its kind there.
 - `src/shared/fixtures.ts` — the dev dataset (design section 10), relative to today.
 - `src/web/api` — the `Api` interface. Screens get it with `useApi()` and never call
   `fetch`. `VITE_API=http` (default) uses the real server; `VITE_API=fake` runs entirely
@@ -205,6 +209,9 @@ server), never from the device clock.
 - `pnpm db:assign-tags` — list the dishes never given tags (added before there were
   any), and those given tags before there were diets, with what each would get;
   `--write` gives them (design section 5, Tags).
+- `pnpm db:food-kinds` — what the kinds of food find in the household's own ingredient
+  lists, and the foods in no kind, most used first (`--all` for every one), to see what
+  `src/shared/food-kinds.ts` misses. Changes nothing (design section 5, Kinds of food).
 - `pnpm build` then `pnpm start` — production: one server on `PORT` serving everything
 - `pnpm check` — typecheck, lint, format check, unit tests
 - `pnpm e2e` — Playwright at phone and desktop sizes against the real server (reset before
