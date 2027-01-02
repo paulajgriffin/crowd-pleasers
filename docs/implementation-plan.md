@@ -613,3 +613,29 @@ Not done, and known:
 - Nothing marks a batch of old dishes as needing no recipe. On the home machine every dish with no recipe text will need details on the day this is deployed (design section 5, **The dishes there were before**).
 - The internal dashboards do not read the two new usage details.
 - `E2E_API=fake pnpm e2e` fails more than the four specs noted on 2026-11-15, on `main` as on this branch: the fake answers after a random 120 to 240 ms and starts afresh on every page load, which `tags.spec.ts` ("several tags are picked by typing", and at times "a tag and a detail on a dish page") and `bookmark.spec.ts` ("a dish saved earlier with only its link") do not allow for. Checked by running the two Tags specs with `main`'s Dishes page: the same failures. The run on the real server is the one that counts, and it passes.
+
+## 23. After the MVP plan: search by ingredient (2027-01-01)
+
+Paula picked search by ingredient from the design's future work (design section 5, **Search by ingredient**; decision log). Asked what it is for before anything was drawn, she chose: one rule for using up a food and for finding a half-remembered dish; every word typed found, as with tags; and a result that names the ingredient it was found by. One session built it on branch `agent/search-by-ingredient`, acting as the orchestrator for the contract.
+
+What was built:
+
+- **Contract** (`src/shared/types.ts`): `FoundIngredient` (`before`, `food`) and `foundIn` on `DishListItem`, which Paula's third choice needs. In `src/shared/usage.ts`, `byIngredient` on the search event, optional. No schema change and no new route.
+- **Rules** (`src/shared/search.ts`, new): `foundInIngredients(lines, words)`, `findDish(dish, q)` and `foundRank`. Built on `foundBy` and the new `wordsNotFound` in `tags.ts`, and on the grocery reader, from which `plainWords` was split out of `foodWords`. `views.dishList` asks `findDish`, so the fake Api and the server agree, and by relevance puts dishes found by an ingredient after those found by a tag or detail.
+- **Client**: the found ingredient in the phone's add dialog and the desktop recipe box (`features/plan/AddDish.tsx`, `RecipeBox.tsx`), in place of the average and last cooked, and on the Dishes list (`features/dishes/DishesPage.tsx`) after them. `useSearchReport` (`src/web/app/usage.ts`) now takes the dishes found and reports how many were found by an ingredient.
+- **Kit**: `FoundIngredients` beside `Picked` in `MealCard.tsx` (`kit:` commit), shown at `/kit` in the recipe box's rows.
+- **Tests**: `tests/rules/search.test.ts` (13); one more in `tests/server/dishes.test.ts`; `tests/e2e/search-by-ingredient.spec.ts` (2, each at both sizes), and a second search in `tests/e2e/usage.spec.ts`. Two older tests changed, since a search for "chi" or "CHICK" now also finds Classic risotto by its chicken stock: `tests/rules/views.test.ts` and `tests/e2e/dishes.spec.ts`.
+- **Checks** (2027-01-01): `pnpm check` passes (53 files, 1,169 tests). `pnpm e2e` on the real server: 260 passed, 36 skipped, none failed. A first full run had failed one older test at both sizes, `dishes.spec.ts` "the list searches and sorts", whose search for "CHICK" now finds three dishes; it was updated. On the fake Api only `search-by-ingredient.spec.ts` was run, and passes.
+
+As built, where it differs from a first reading of the design or adds to it:
+
+- In the recipe box a dish that is already planned shows the day it is on and then the ingredient, so that it still says why it came up. (The design's first wording had the day alone; it was changed before the screens were committed.)
+- The grocery reader does not know "ribs" as a unit, so "2 ribs celery" is read as the food "ribs celery": the line is shown whole with "ribs celery" picked out, and a search for "ribs" finds it. "2 stalks celery" is read as celery. The reader was left as it is: a change there changes the grocery list too.
+- While a search is catching up with the typing, the Plan's search shows only the dishes found by name, as it has for tags: a dish found by an ingredient appears once the answer for the text as typed has come (about a tenth of a second after the typing stops).
+- A line is read by the grocery reader only when one of the words typed is somewhere in it, so a search reads few lines. It was not timed on the home machine's data.
+
+Not done, and known:
+
+- The search has not been tried on the household's own dishes. How many of them have an ingredient list to look in has not been counted.
+- The internal dashboards do not read the new count.
+- No mockup was drawn: the form of the ingredient line is in design section 13 for Paula to judge from the screenshots and from use.

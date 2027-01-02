@@ -104,6 +104,13 @@ seems wrong, stop and say so; change it first, then the code.
   (`suitableForDiet`). A wrong diet tells someone a dish is safe for them, so
   **a rule here must give nothing when in doubt**. `answersFor` lets a stricter diet answer
   for a looser one in the filter and in search. The group's stored name is still `free`.
+- `src/shared/search.ts` — search by ingredient (design section 5, Search by ingredient):
+  `findDish(dish, q)` says how a search finds a dish, by its name, by a tag or detail
+  (`foundBy` in `tags.ts`), or by the foods in its ingredient list, which the grocery
+  reader gives, so amounts, units and preparation are never searched. A dish found by an
+  ingredient carries the ingredients to show as `foundIn` on its row of the dish list
+  (each as the words before the food, and the food); draw them with the kit's
+  `FoundIngredients`. Every word typed must be found somewhere.
 - `src/shared/fixtures.ts` — the dev dataset (design section 10), relative to today.
 - `src/web/api` — the `Api` interface. Screens get it with `useApi()` and never call
   `fetch`. `VITE_API=http` (default) uses the real server; `VITE_API=fake` runs entirely
