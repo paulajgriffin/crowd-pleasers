@@ -117,6 +117,27 @@ describe('GET /api/dishes', () => {
     expect(List.parse(res.body).map((d) => d.name)).toEqual(['Ravioli', 'Mushroom ravioli']);
   });
 
+  it('searches the ingredient lists too, after names, and says which ingredient (design section 5)', async () => {
+    t = await createTestServer();
+    const withList = (recipeIngredient: string[]) => ({ ...mixBake, recipeIngredient });
+    t.make.dish({ name: 'Sunday soup', recipe: withList(['2 stalks celery, sliced', '1 onion']) });
+    t.make.dish({ name: 'Celery salad', recipe: withList(['1 head celery']) });
+    t.make.dish({ name: 'Ravioli' });
+    const found = List.parse((await t.api('GET', '/dishes?q=celery')).body);
+    expect(found.map((d) => [d.name, d.foundIn])).toEqual([
+      ['Celery salad', []],
+      ['Sunday soup', [{ before: '2 stalks ', food: 'celery' }]],
+    ]);
+    // Every word typed must be found: the onion is in the soup alone, and nothing has both with leek.
+    const both = List.parse((await t.api('GET', '/dishes?q=celery%20onion')).body);
+    expect(both.map((d) => d.name)).toEqual(['Sunday soup']);
+    expect(both[0]!.foundIn).toHaveLength(2);
+    expect(List.parse((await t.api('GET', '/dishes?q=celery%20leek')).body)).toEqual([]);
+    // Without a search no row carries an ingredient.
+    const all = List.parse((await t.api('GET', '/dishes')).body);
+    expect(all.every((d) => d.foundIn.length === 0)).toBe(true);
+  });
+
   it('rejects an unknown sort', async () => {
     t = await createTestServer();
     const res = await t.api('GET', '/dishes?sort=price');

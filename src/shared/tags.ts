@@ -425,12 +425,21 @@ export function foundBy(
 ): 'name' | 'label' | null {
   const needle = lower(q.trim());
   if (needle === '' || lower(name).includes(needle)) return 'name';
+  return wordsNotFound(name, labels, q).length === 0 ? 'label' : null;
+}
+
+/**
+ * The words typed that are neither in the dish's name nor begin a word of one
+ * of its labels: what is left for its ingredients to account for (design
+ * section 5, Search by ingredient).
+ */
+export function wordsNotFound(name: string, labels: readonly string[], q: string): string[] {
   const inName = lower(name);
   const labelWords = labels.flatMap(wordsOf);
-  const typed = needle.split(/\s+/).filter(Boolean);
-  return typed.every((word) => inName.includes(word) || labelWords.some((l) => l.startsWith(word)))
-    ? 'label'
-    : null;
+  return lower(q.trim())
+    .split(/\s+/)
+    .filter(Boolean)
+    .filter((word) => !inName.includes(word) && !labelWords.some((l) => l.startsWith(word)));
 }
 
 /**

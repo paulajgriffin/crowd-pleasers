@@ -478,7 +478,7 @@ Added 2027-01-01 at Paula's request, from section 11. Search finds a dish by wha
 
 **Usage.** A search is reported as before, with how many of the dishes found were found by an ingredient (**Usage log**). Never the words.
 
-**Contract and schema.** No change to the schema, and no new route. To the contract frozen on 2026-11-10 it adds `foundIn` on a row of the dish list, and so on the suggested dishes, which are such rows: the ingredients the search found the dish by, each as the words before the food and the food, empty when there is no search and for a dish found another way. Paula's third choice needs it; it was added on 2027-01-01 and reported to her with the build. The usage log's search event gains one optional count.
+**Contract and schema.** No change to the schema, and no new route. To the contract frozen on 2026-11-10 it adds `foundIn` on a row of the dish list: the ingredients the search found the dish by, each as the words before the food and the food, empty when there is no search and for a dish found another way. The Ideas shelves and the suggested dishes are such rows too, and carry it empty. Paula's third choice needs it; it was added on 2027-01-01 and reported to her with the build. The usage log's search event gains one optional count.
 
 ### Pasted recipe text
 

@@ -198,8 +198,12 @@ export const USAGE_EVENTS = {
   app_shown: device(nothing),
   /** About the person picked (the subject). */
   person_picked: device(nothing),
-  /** On the Plan or the Dishes list (the screen says which). Never the words. */
-  dishes_searched: device(z.strictObject({ found: Count })),
+  /**
+   * On the Plan or the Dishes list (the screen says which): how many dishes were found,
+   * and how many of those by an ingredient (design section 5, Search by ingredient; since
+   * 2027-01-01, a page loaded before then does not send it). Never the words.
+   */
+  dishes_searched: device(z.strictObject({ found: Count, byIngredient: Count.optional() })),
   /**
    * The Dishes list filtered (design 6.4): how many courses, cuisines, methods and tags are
    * switched on, and how many dishes were found. Never which. Added 2026-12-10.

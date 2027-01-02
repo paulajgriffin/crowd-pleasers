@@ -105,6 +105,7 @@ describe('fixtures through the views', () => {
       'Sheet-pan gnocchi with sausage', // cooked yesterday
       'Grilled chicken thighs', // 3 days ago
       'Burst tomato galette with corn and zucchini', // 7 days ago (tonight's has no feedback yet)
+      'Classic risotto', // found by an ingredient, so last: "6 cups chicken stock"
     ]);
     const byName = views.dishList({}, today).map((d) => d.name);
     expect(byName[0]).toBe('Black bean soup with toasted cumin seed crema');

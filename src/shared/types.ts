@@ -443,6 +443,15 @@ export const DISH_FILTER_MAX = 100;
 export const DISH_FILTER_WORD_MAX = 60;
 const FilterWord = z.string().trim().min(1).max(DISH_FILTER_WORD_MAX);
 
+/**
+ * An ingredient a search found a dish by (design section 5, Search by
+ * ingredient): the line as the recipe writes it, up to the end of its food.
+ * `before` is what comes before the food ("2 ribs "), `food` the food as
+ * written ("celery"). Added 2027-01-01.
+ */
+export const FoundIngredient = z.object({ before: z.string(), food: z.string() });
+export type FoundIngredient = z.infer<typeof FoundIngredient>;
+
 /** One row of GET /api/dishes. */
 export const DishListItem = z.object({
   id: Id,
@@ -458,6 +467,13 @@ export const DishListItem = z.object({
   archived: z.boolean(),
   /** As on DishRef (design section 5, Dishes that need details). Added 2026-12-28 with Paula's OK. */
   needsDetails: z.boolean(),
+  /**
+   * The ingredients the search found this dish by, in the recipe's order: one
+   * for the words typed that neither its name nor a tag or detail accounts
+   * for. Empty when there is no search, and for a dish found by its name, tags
+   * or details (design section 5, Search by ingredient). Added 2027-01-01.
+   */
+  foundIn: z.array(FoundIngredient),
 });
 export type DishListItem = z.infer<typeof DishListItem>;
 

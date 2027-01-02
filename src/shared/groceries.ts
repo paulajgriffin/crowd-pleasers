@@ -408,9 +408,9 @@ function singular(word: string): string {
   return word;
 }
 
-/** A food's words, lower-cased, without punctuation, each in the singular. */
-export function foodWords(food: string): string[] {
-  return food
+/** A text's words as written: lower-cased, without accents or punctuation. */
+export function plainWords(text: string): string[] {
+  return text
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -418,8 +418,12 @@ export function foodWords(food: string): string[] {
     .replace(/[^a-z0-9-]+/g, ' ')
     .trim()
     .split(/\s+/)
-    .filter(Boolean)
-    .map(singular);
+    .filter(Boolean);
+}
+
+/** A food's words, lower-cased, without punctuation, each in the singular. */
+export function foodWords(food: string): string[] {
+  return plainWords(food).map(singular);
 }
 
 function pluralize(food: string): string {

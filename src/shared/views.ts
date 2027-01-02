@@ -8,12 +8,12 @@
 import { addDays, dateRange, todayIn } from './dates';
 import { dishDetails } from './details';
 import { GROCERY_DAYS } from './groceries';
+import { findDish, foundRank, type Found } from './search';
 import { suggestDishes } from './suggestions';
 import { DIET_ANSWERS_FOR, type DietKey } from './diets';
 import {
   byTagOrder,
   dishLabels,
-  foundBy,
   hasOrAnswersFor,
   isAutoTag,
   isFiltering,
@@ -360,11 +360,12 @@ export function createViews(
       // `last`: archived dishes after all the others, each group in the sort's order.
       const archivedLast = (a: { archived: boolean }, b: { archived: boolean }) =>
         Number(a.archived) - Number(b.archived);
-      // By relevance, a dish found by its name comes before one found by a tag or detail.
-      const byNameFirst = (a: { found: string }, b: { found: string }) =>
-        sort === 'relevance' ? Number(a.found !== 'name') - Number(b.found !== 'name') : 0;
-      // Tags and details are read only when the search or the filter needs them
-      // (design section 5, Tags, Finding dishes).
+      // By relevance, a dish found by its name comes before one found by a tag or detail,
+      // and that before one found by an ingredient (design section 5, Search by ingredient).
+      const byNameFirst = (a: { by: Found['by'] }, b: { by: Found['by'] }) =>
+        sort === 'relevance' ? foundRank(a.by) - foundRank(b.by) : 0;
+      // Tags, details and ingredients are read only when the search or the filter needs
+      // them (design section 5, Tags, Finding dishes).
       const searching = q.trim() !== '';
       const filtering = isFiltering(query);
       return (
@@ -379,7 +380,7 @@ export function createViews(
           // The Needs details view (design 6.4): only the dishes that need them.
           .filter((d) => query.needs !== 'details' || needsDetails(d))
           .flatMap((d) => {
-            let found: 'name' | 'label' = 'name';
+            let found: Found = { by: 'name', foundIn: [] };
             if (searching || filtering) {
               const details = dishDetails(d);
               const tags = tagsOf(d.id);
@@ -389,9 +390,12 @@ export function createViews(
               ) {
                 return [];
               }
-              const by = foundBy(
-                d.name,
-                dishLabels({ tags, ...details, alsoFoundBy: alsoFoundBy(d.id) }),
+              const by = findDish(
+                {
+                  name: d.name,
+                  labels: dishLabels({ tags, ...details, alsoFoundBy: alsoFoundBy(d.id) }),
+                  ingredients: d.recipe?.recipeIngredient ?? [],
+                },
                 q,
               );
               if (by === null) return [];
@@ -406,13 +410,14 @@ export function createViews(
                 stats: statsOfDish(d.id, today),
                 archived: d.archivedAt !== null,
                 needsDetails: needsDetails(d),
+                foundIn: found.foundIn,
                 createdAt: d.createdAt,
-                found,
+                by: found.by,
               },
             ];
           })
           .sort((a, b) => archivedLast(a, b) || byNameFirst(a, b) || compare(a, b))
-          .map(({ createdAt: _added, found: _found, ...item }) => item)
+          .map(({ createdAt: _added, by: _by, ...item }) => item)
       );
     },
 
@@ -473,6 +478,7 @@ export function createViews(
         stats: d.stats,
         archived: false,
         needsDetails: needsDetails(dishesById.get(d.id)!),
+        foundIn: [],
       });
       return {
         today,
@@ -512,6 +518,7 @@ export function createViews(
           stats: d.stats,
           archived: false,
           needsDetails: needsDetails(dishesById.get(d.id)!),
+          foundIn: [],
           reason,
         })),
       };
