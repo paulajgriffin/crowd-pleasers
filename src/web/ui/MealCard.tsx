@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from 'react';
+import { Fragment, type HTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { DishRef } from '../../shared/types';
 import { PhotoTile } from './Photo';
@@ -50,6 +50,31 @@ export function MealCard({
  */
 export function Picked({ children }: { children: ReactNode }) {
   return <b className="cp-picked">{children}</b>;
+}
+
+/**
+ * The ingredients a search found a dish by (design section 5, Search by
+ * ingredient), as one piece of a dish's line: each as the recipe writes it up
+ * to its food, the food picked out, with commas between ("1 pound **chicken
+ * thighs**, 5 ounces **spinach**"). Works in a DishRow's or a DishCard's meta
+ * and in a ResultLine's.
+ */
+export function FoundIngredients({
+  items,
+}: {
+  items: readonly { before: string; food: string }[];
+}) {
+  return (
+    <span>
+      {items.map((item, i) => (
+        <Fragment key={i}>
+          {i > 0 && ', '}
+          {item.before}
+          <Picked>{item.food}</Picked>
+        </Fragment>
+      ))}
+    </span>
+  );
 }
 
 /**

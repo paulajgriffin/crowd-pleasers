@@ -30,6 +30,7 @@ import {
   PhotoGallery,
   RaterList,
   RaterRow,
+  FoundIngredients,
   Picked,
   RecipeBox,
   RecipeBoxDish,
@@ -225,7 +226,13 @@ function RecipeBoxKit({ dishes }: { dishes: DishListItem[] }) {
     </>,
     'Added 4 weeks ago',
     'On Thu, Nov 26',
-    'Last had 5 weeks ago',
+    <FoundIngredients
+      key="found"
+      items={[
+        { before: '1 pound ', food: 'chicken thighs' },
+        { before: '5 ounces ', food: 'spinach' },
+      ]}
+    />,
   ];
   return (
     <>
@@ -297,7 +304,7 @@ function RecipeBoxKit({ dishes }: { dishes: DishListItem[] }) {
           </div>
         </div>
       </Specimen>
-      <Specimen title="RecipeBox: a first list of rows ahead of its own dishes, with a control that shows the rest; Picked: a food picked out in a row's line; oneLine: a row's line cut short beside Add (the second box)">
+      <Specimen title="RecipeBox: a first list of rows ahead of its own dishes, with a control that shows the rest; Picked: a food picked out in a row's line; FoundIngredients: the ingredients a search found a dish by (the last row); oneLine: a row's line cut short beside Add (the second box)">
         <div className="kit-boxes">
           <div className="kit-box kit-box--cards">
             <RecipeBox
