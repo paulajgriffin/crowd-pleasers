@@ -84,8 +84,14 @@ test('the list searches and sorts', async ({ page }, testInfo) => {
 
   const search = page.getByRole('searchbox', { name: 'Search dishes' });
   await search.fill('CHICK');
-  await expect(page.getByText('2 dishes', { exact: true })).toBeVisible();
-  expect((await dishNames(page)).sort()).toEqual(['Chicken makhani', 'Grilled chicken thighs']);
+  // Two by name, and the risotto by an ingredient: its chicken stock (design section 5,
+  // Search by ingredient).
+  await expect(page.getByText('3 dishes', { exact: true })).toBeVisible();
+  expect((await dishNames(page)).sort()).toEqual([
+    'Chicken makhani',
+    'Classic risotto',
+    'Grilled chicken thighs',
+  ]);
 
   // Search and sort survive opening a dish and coming back.
   await page.getByRole('link', { name: 'Chicken makhani' }).click();
