@@ -26,6 +26,7 @@ import {
   Button,
   Dialog,
   ErrorState,
+  FoundIngredients,
   IconButton,
   PhotoTile,
   ResultLine,
@@ -72,8 +73,9 @@ export function AddDishButton({
 /**
  * The search of "Add from the day": the field's text, and the dishes whose
  * name contains it, names starting with it first, then most recently cooked,
- * then those found by a tag or detail (design section 5, Tags), archived
- * dishes last (design 6.1). `scope` is what the search is for (a
+ * then those found by a tag or detail (design section 5, Tags), then those
+ * found by an ingredient (Search by ingredient), archived dishes last (design
+ * 6.1). `scope` is what the search is for (a
  * day): the field starts empty again when it changes.
  */
 export function useDishSearch(scope = '') {
@@ -98,8 +100,9 @@ export function useDishSearch(scope = '') {
   // Results fetched for an earlier, shorter text are still right once filtered
   // by the current text; the "new dish" row waits until the search has caught up.
   const settled = q !== '' && query === q && !search.isPlaceholderData && search.isSuccess;
-  // (Only by name: a dish found by a tag or detail shows once the search has caught up,
-  // since the page cannot tell which those are. Design section 5, Tags, Finding dishes.)
+  // (Only by name: a dish found by a tag, a detail or an ingredient shows once the search
+  // has caught up, since the page cannot tell which those are. Design section 5, Tags,
+  // Finding dishes.)
   const dishes =
     q === ''
       ? []
@@ -285,7 +288,7 @@ function AddDishSearch({
   const add = useAddToDay(date, search.clear);
   const { q, settled, exists } = search;
   // How many were found, never the words (design section 5, Usage log).
-  useSearchReport(q, settled ? search.dishes.length : undefined, { planDate: date });
+  useSearchReport(q, settled ? search.dishes : undefined, { planDate: date });
   const dishes = search.dishes.slice(0, MAX_RESULTS);
   const choose = add.choose;
 
@@ -302,7 +305,21 @@ function AddDishSearch({
         <ResultLine
           media={<PhotoTile photo={d.cover} name={d.name} variant="thumb" />}
           title={d.name}
-          meta={already ? 'already on this day' : d.archived ? `Archived · ${stats}` : stats}
+          meta={
+            already ? (
+              'already on this day'
+            ) : d.foundIn.length > 0 ? (
+              // Found by an ingredient: the line says which (design section 5, Search by ingredient).
+              <>
+                {d.archived && 'Archived · '}
+                <FoundIngredients items={d.foundIn} />
+              </>
+            ) : d.archived ? (
+              `Archived · ${stats}`
+            ) : (
+              stats
+            )
+          }
         />
       ),
     };

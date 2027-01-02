@@ -346,23 +346,35 @@ const SEARCH_PAUSE_MS = 1_500;
  * Report a search for dishes, on the Plan or the Dishes list: how many were
  * found, never the words. One event for each search that was paused on, or
  * that ended (the field cleared, a result picked, the screen left) before a
- * pause. `found` is undefined while the results are not known.
+ * pause. `found` is the dishes found, each with the ingredients it was found
+ * by (design section 5, Search by ingredient): the event says how many had
+ * any. It is undefined while the results are not known.
  */
 export function useSearchReport(
   query: string,
-  found: number | undefined,
+  found: readonly { foundIn: readonly unknown[] }[] | undefined,
   about: UsageAbout = {},
 ): void {
-  const latest = useRef<{ query: string; found: number; about: UsageAbout } | null>(null);
+  const latest = useRef<{
+    query: string;
+    found: number;
+    byIngredient: number;
+    about: UsageAbout;
+  } | null>(null);
   const reported = useRef<string | null>(null);
   const report = () => {
     const search = latest.current;
     if (!search || reported.current === search.query) return;
     reported.current = search.query;
-    track('dishes_searched', search.about, { found: search.found });
+    track('dishes_searched', search.about, {
+      found: search.found,
+      byIngredient: search.byIngredient,
+    });
   };
   const text = query.trim();
   const day = about.planDate ?? null;
+  const count = found?.length;
+  const byIngredient = found?.filter((d) => d.foundIn.length > 0).length;
 
   useEffect(() => {
     if (text === '') {
@@ -371,10 +383,10 @@ export function useSearchReport(
       reported.current = null;
       return;
     }
-    if (found === undefined) return;
-    latest.current = { query: text, found, about: { planDate: day } };
+    if (count === undefined || byIngredient === undefined) return;
+    latest.current = { query: text, found: count, byIngredient, about: { planDate: day } };
     const timer = window.setTimeout(report, SEARCH_PAUSE_MS);
     return () => window.clearTimeout(timer);
-  }, [text, found, day]);
+  }, [text, count, byIngredient, day]);
   useEffect(() => report, []);
 }

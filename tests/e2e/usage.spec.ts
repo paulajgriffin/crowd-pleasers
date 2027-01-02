@@ -318,6 +318,11 @@ test('the other controls each leave their event, with what the design lists and 
   await search.fill('GRILL');
   await expect(page.getByRole('main').getByRole('article')).toHaveCount(1);
   await search.fill('');
+  // And one that finds dishes by an ingredient (design section 5, Search by ingredient).
+  await expect(page.getByRole('main').getByRole('article')).not.toHaveCount(1);
+  await search.fill('cheddar');
+  await expect(page.getByRole('main').getByRole('article')).toHaveCount(2);
+  await search.fill('');
 
   // The dish page: Keep screen on, the multiple, the recipe's link.
   await page.getByRole('main').getByRole('link', { name: SOUP }).first().click();
@@ -403,9 +408,12 @@ test('the other controls each leave their event, with what the design lists and 
     screen: '/dishes/new',
     detail: { withLink: true },
   });
-  expect(named('dishes_searched').filter((e) => e.screen === '/dishes')).toMatchObject([
-    { detail: { found: 1 } },
+  // How many were found, and how many of those by an ingredient. Never the words.
+  expect(details('dishes_searched').slice(0, 2)).toEqual([
+    { found: 1, byIngredient: 0 },
+    { found: 2, byIngredient: 2 },
   ]);
+  expect(named('dishes_searched').filter((e) => e.screen === '/dishes')).toHaveLength(2);
   expect(named('screen_opened').find((e) => e.screen === '/dishes/:id')).toMatchObject({
     dishId: 'd-soup',
   });
@@ -459,7 +467,7 @@ test('the other controls each leave their event, with what the design lists and 
   // Never the words: what was searched for, typed or added by hand. ("lemon" is
   // left out: the fixtures' ids are words, and Lemon pasta's is `d-lemon-pasta`.)
   const text = JSON.stringify(log.events).toLowerCase();
-  for (const word of ['grill', 'zarzuela', 'apples', 'smittenkitchen.com/2010']) {
+  for (const word of ['grill', 'cheddar', 'zarzuela', 'apples', 'smittenkitchen.com/2010']) {
     expect(text, word).not.toContain(word);
   }
 });

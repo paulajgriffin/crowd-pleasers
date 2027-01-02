@@ -21,6 +21,7 @@ import {
   DishCard,
   EmptyState,
   ErrorState,
+  FoundIngredients,
   Loading,
   PageHeader,
   Score,
@@ -128,10 +129,7 @@ export function DishesPage() {
     );
   }, [chosenKey, foundCount, track]);
   // How many were found, never the words (design section 5, Usage log).
-  useSearchReport(
-    needle,
-    dishes.isSuccess && !dishes.isPlaceholderData ? dishes.data.length : undefined,
-  );
+  useSearchReport(needle, dishes.isSuccess && !dishes.isPlaceholderData ? dishes.data : undefined);
   // For the "Archived dishes (3)" link under the full list.
   const archived = useQuery({
     queryKey: queryKeys.dishes('', DEFAULT_SORT, 'only'),
@@ -325,12 +323,22 @@ export function DishesPage() {
 function DishMeta({ dish }: { dish: DishListItem }) {
   const { today } = useSession();
   const { stats } = dish;
-  if (stats.timesCooked === 0) return <span>Never cooked</span>;
+  // Found by an ingredient: it follows the dish's numbers (design section 5, Search by ingredient).
+  const found = dish.foundIn.length > 0 ? <FoundIngredients items={dish.foundIn} /> : null;
+  if (stats.timesCooked === 0) {
+    return (
+      <>
+        <span>Never cooked</span>
+        {found}
+      </>
+    );
+  }
   return (
     <>
       <Score average={stats.average} count={stats.ratingCount} emptyText="No ratings" />
       <span>Cooked {stats.timesCooked}×</span>
       {stats.lastCooked && <span>Last cooked {formatAgo(stats.lastCooked, today)}</span>}
+      {found}
     </>
   );
 }

@@ -39,6 +39,7 @@ import {
   AddSlot,
   ButtonLink,
   ErrorState,
+  FoundIngredients,
   Loading,
   Picked,
   RecipeBox,
@@ -162,7 +163,7 @@ export function PlanRecipeBox({
       : (all.data ?? []).filter((d) => !suggestedIds.has(d.id));
   const showSuggested = !searching && !loading && suggested.length > 0;
   // How many were found, never the words (design section 5, Usage log).
-  useSearchReport(search.q, search.settled ? search.dishes.length : undefined, { planDate: date });
+  useSearchReport(search.q, search.settled ? search.dishes : undefined, { planDate: date });
   const onDay = new Set(picked?.cooks.map((c) => c.dish.id));
   const canAddNew = picked != null && search.settled && !search.exists;
   const dayNameShort = picked ? formatWeekdayLong(picked.date) : '';
@@ -392,7 +393,9 @@ function SuggestedMeta({
 
 /**
  * The line under a dish's name: the day it is already on, else its dish
- * average and when it was last cooked, else "Never made".
+ * average and when it was last cooked, else "Never made". A dish a search
+ * found by an ingredient shows that ingredient in place of its average and
+ * last cooked, after the day it is on (design section 5, Search by ingredient).
  */
 function BoxMeta({
   dish,
@@ -405,6 +408,9 @@ function BoxMeta({
 }) {
   const { stats } = dish;
   const archived = dish.archived ? <span>Archived</span> : null;
+  // Found by an ingredient: the line says which, so that a dish whose name
+  // does not have the word says why it came up.
+  const found = dish.foundIn.length > 0 ? <FoundIngredients items={dish.foundIn} /> : null;
   if (plannedOn) {
     return (
       <>
@@ -412,6 +418,15 @@ function BoxMeta({
         <span>
           On {formatWeekday(plannedOn)}, {formatMonthDay(plannedOn)}
         </span>
+        {found}
+      </>
+    );
+  }
+  if (found) {
+    return (
+      <>
+        {archived}
+        {found}
       </>
     );
   }
