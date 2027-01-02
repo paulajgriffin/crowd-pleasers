@@ -5,8 +5,10 @@
  *
  * Built on the tag search (`foundBy`, `wordsNotFound` in `tags.ts`) and on the
  * grocery reader, which says what a line's food is: its amount, unit, size and
- * preparation are never searched.
+ * preparation are never searched. A word that names a kind of food also finds
+ * the foods of that kind (`food-kinds.ts`): "cheese" finds cheddar.
  */
+import { foodsMeantBy, isFoodMeant, mayHaveFoodMeant } from './food-kinds';
 import { foodWords, plainWords, readIngredient } from './groceries';
 import { foundBy, wordsNotFound } from './tags';
 
@@ -109,11 +111,34 @@ export function foundInIngredients(
 }
 
 /**
+ * The first ingredient line with a food of the kind these words name, or null:
+ * "cheese" is found in "12 ounces cheddar", and "green onions" in "3 scallions"
+ * (design section 5, Kinds of food). Only for the words taken together: one
+ * word that is a kind, or all of them as one food's name. With two or more
+ * words that are not one name, each is looked for as written, since "black
+ * beans" and "fish sauce" are foods of their own.
+ */
+export function foundByKind(
+  lines: readonly string[],
+  words: readonly string[],
+): FoundIngredient[] | null {
+  const meant = foodsMeantBy(words);
+  if (!meant) return null;
+  for (const line of lines) {
+    if (!mayHaveFoodMeant(line, meant)) continue;
+    const food = foodOf(line);
+    if (food !== null && isFoodMeant(food, meant)) return [shown(line, food)];
+  }
+  return null;
+}
+
+/**
  * How a search finds a dish, or null when it does not. By `name` when the
  * name contains the text (or there is no text). By `label` when every word
  * typed is in the name or begins a word of a tag or detail. By `ingredient`
  * when the words left over each begin a word of a food in its ingredient
- * list: those ingredients are `foundIn`.
+ * list, or name a kind that one of its foods is of: those ingredients are
+ * `foundIn`. A food that has the word itself is shown before one of its kind.
  */
 export function findDish(
   dish: { name: string; labels: readonly string[]; ingredients: readonly string[] },
@@ -121,7 +146,8 @@ export function findDish(
 ): Found | null {
   const by = foundBy(dish.name, dish.labels, q);
   if (by !== null) return { by, foundIn: [] };
-  const foundIn = foundInIngredients(dish.ingredients, wordsNotFound(dish.name, dish.labels, q));
+  const left = wordsNotFound(dish.name, dish.labels, q);
+  const foundIn = foundInIngredients(dish.ingredients, left) ?? foundByKind(dish.ingredients, left);
   return foundIn ? { by: 'ingredient', foundIn } : null;
 }
 

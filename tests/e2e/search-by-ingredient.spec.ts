@@ -58,6 +58,18 @@ test('the Dishes list finds dishes by an ingredient, and each says which', async
   // Singular and plural are one, and a word need only begin the food's.
   await search.fill('bun');
   await expect(cards(page).filter({ hasText: 'Hamburgers' })).toContainText('4 hamburger buns');
+
+  // A kind of food finds the foods of that kind: no list here says "cheese" but the cheesecake's.
+  await search.fill('cheese');
+  await expect(cards(page).filter({ hasText: 'Hamburgers' })).toContainText('4 slices cheddar');
+  await expect(cards(page).filter({ hasText: 'Classic risotto' })).toContainText(
+    '1 ounce Parmesan',
+  );
+  await look(page, testInfo.outputPath('dishes-found-by-kind.png'));
+  // One way: a cheddar is a cheese, and a cheese is not a cheddar.
+  await search.fill('cheddar');
+  await expect(page.getByText('2 dishes', { exact: true })).toBeVisible();
+  await expect(cards(page).filter({ hasText: 'Classic risotto' })).toHaveCount(0);
 });
 
 test('the Plan’s search finds them too, after the dishes found by name', async ({
