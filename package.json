@@ -23,6 +23,7 @@
     "db:restore": "tsx src/server/scripts/restore.ts",
     "db:reread-links": "tsx src/server/scripts/reread-links.ts",
     "db:assign-tags": "tsx src/server/scripts/assign-tags.ts",
+    "db:food-kinds": "tsx src/server/scripts/food-kinds.ts",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
