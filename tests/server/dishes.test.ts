@@ -119,7 +119,13 @@ describe('GET /api/dishes', () => {
 
   it('searches the ingredient lists too, after names, and says which ingredient (design section 5)', async () => {
     t = await createTestServer();
-    const withList = (recipeIngredient: string[]) => ({ ...mixBake, recipeIngredient });
+    const withList = (recipeIngredient: string[]) =>
+      ({
+        '@context': 'https://schema.org',
+        '@type': 'Recipe',
+        recipeIngredient,
+        recipeInstructions: 'Cook.',
+      }) as const;
     t.make.dish({ name: 'Sunday soup', recipe: withList(['2 stalks celery, sliced', '1 onion']) });
     t.make.dish({ name: 'Celery salad', recipe: withList(['1 head celery']) });
     t.make.dish({ name: 'Ravioli' });
